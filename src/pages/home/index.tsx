@@ -31,6 +31,7 @@ import {
     type ActionSheetItemData,
     EditExpenseModal,
     type EditExpenseItem,
+    AmbientBudgetCard,
 } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { parseCustomDate, formatPurchaseTime, getCategoryMeta } from '../../utils/formatters';
@@ -40,6 +41,7 @@ import {
     type PairwiseSettlementRef,
 } from '../../utils/pairwiseNetting';
 import { shouldAnimateCard, resetAnimationSanityRegistry } from '../../utils/animationSanity';
+import { shareOrCopySettlementReport } from '../../utils/settlementReport';
 
 const QrScannerModal = lazy(() => import('../../components/QRScanner/QrScannerModal'));
 import {
@@ -118,10 +120,23 @@ export function Dashboard() {
     }, [peopleDetails]);
 
     useEffect(() => {
-        const handleConfirmReceivedParam = () => {
-            if (typeof window === 'undefined' || !window.location.search.includes('confirm-received')) return;
+        const handleUrlActionParams = () => {
+            if (typeof window === 'undefined') return;
             const params = new URLSearchParams(window.location.search);
             const action = params.get('action');
+
+            if (action === 'scan') {
+                setShowQrScanner(true);
+                const cleanUrl = new URL(window.location.href);
+                cleanUrl.searchParams.delete('action');
+                window.history.replaceState(
+                    {},
+                    '',
+                    cleanUrl.pathname + (cleanUrl.searchParams.toString() ? `?${cleanUrl.searchParams.toString()}` : '')
+                );
+                return;
+            }
+
             if (action === 'confirm-received') {
                 const from = params.get('from')?.trim() || '';
                 const to = params.get('to')?.trim() || '';
@@ -168,16 +183,17 @@ export function Dashboard() {
             }
         };
 
-        handleConfirmReceivedParam();
-        window.addEventListener('popstate', handleConfirmReceivedParam);
+        handleUrlActionParams();
+        window.addEventListener('popstate', handleUrlActionParams);
         return () => {
-            window.removeEventListener('popstate', handleConfirmReceivedParam);
+            window.removeEventListener('popstate', handleUrlActionParams);
         };
     }, [setActivePerson]);
 
-    // Reset animation sanity registry on context switch (switching room or active person)
+    // Reset animation sanity registry and category filter on context switch (switching room or active person)
     useEffect(() => {
         resetAnimationSanityRegistry();
+        setSelectedCategory('ALL');
     }, [activeGroup?.groupId, activePerson]);
 
     const visibleSplits = useMemo(
@@ -318,6 +334,11 @@ export function Dashboard() {
         };
     }, [spendings, recordedSplitsSum, recordedSplitsTodaySum, personalDirectExpenses, userSplitItems, allSplits, activePerson]);
 
+    const totalGroupSpend = useMemo(
+        () => activeSplits.reduce((sum, s) => sum + (s.totalAmount || 0), 0),
+        [activeSplits]
+    );
+
     // Combined activity items for activePerson
     const allPersonalItems = useMemo(() => {
         return [
@@ -357,8 +378,38 @@ export function Dashboard() {
         });
     }, [personalDirectExpenses, userSplitItems, activePerson]);
 
+    // State for instant category filtering on Dashboard
+    const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+
+    // Reset category filter when switching person or room to avoid stranded empty lists
+    useEffect(() => {
+        setSelectedCategory('ALL');
+    }, [activePerson, activeGroup?.groupId]);
+
+    const availableCategories = useMemo(() => {
+        const counts = new Map<string, number>();
+        allPersonalItems.forEach((item) => {
+            const cat = item.category?.trim() || 'General';
+            counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
+        return Array.from(counts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .map(([category, count]) => ({ category, count }));
+    }, [allPersonalItems]);
+
+    const filteredPersonalItems = useMemo(() => {
+        if (selectedCategory === 'ALL') return allPersonalItems;
+        const target = selectedCategory.toLowerCase();
+        return allPersonalItems.filter(
+            (item) => (item.category?.trim() || 'General').toLowerCase() === target
+        );
+    }, [allPersonalItems, selectedCategory]);
+
     // Recent 10 items for the home overview dashboard
-    const combinedRecentItems = useMemo(() => allPersonalItems.slice(0, 10), [allPersonalItems]);
+    const combinedRecentItems = useMemo(
+        () => filteredPersonalItems.slice(0, 10),
+        [filteredPersonalItems]
+    );
 
     // Calculate pairwise-netted personal settlements across active splits
     const pairwiseBalances = useMemo(
@@ -526,6 +577,18 @@ export function Dashboard() {
         } finally {
             setSettlingKey(null);
         }
+    };
+
+    const handleShareSettlementReport = () => {
+        const groupName = activeGroup?.name || tripInfo?.title || 'Trip';
+        void shareOrCopySettlementReport(
+            {
+                groupName,
+                activeSplits,
+                peopleDetails,
+            },
+            showToast
+        );
     };
 
     const handleRemindDebtor = async ({
@@ -880,6 +943,17 @@ export function Dashboard() {
                 )}
             </div>
 
+            {/* Ambient Room Target Budget & Daily Burn-Rate Indicator */}
+            <AmbientBudgetCard
+                targetBudget={activeGroup?.targetBudget}
+                totalSpend={totalGroupSpend}
+                roomName={activeGroup?.name || tripInfo?.title || 'Room'}
+                isOwner={activeGroup?.isOwner}
+                onSetBudget={() => {
+                    setActiveTab('groups');
+                }}
+            />
+
             {/* Quick Action Buttons */}
             <div className="flex items-center gap-2.5">
                 {canAddExpense && (
@@ -1025,15 +1099,26 @@ export function Dashboard() {
                                 ? 'Action Required on Splits'
                                 : 'Mutual Split Offsets'}
                         </h2>
-                        <span className="text-xs text-primary font-semibold">
-                            {groupedOwedList.length + groupedOwedToMeList.length > 0
-                                ? `${groupedOwedList.length + groupedOwedToMeList.length} ${
-                                      groupedOwedList.length + groupedOwedToMeList.length === 1
-                                          ? 'Balance'
-                                          : 'Balances'
-                                  }`
-                                : `${mutualZeroOffsets.length} Cancelled ₹0`}
-                        </span>
+                        <div className="flex items-center gap-2">
+                            <button
+                                type="button"
+                                onClick={handleShareSettlementReport}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-primary bg-primary/10 hover:bg-primary/15 border border-primary/20 rounded-xl transition-colors shadow-2xs cursor-pointer active:scale-95"
+                                title="Share group settlement report to WhatsApp or clipboard"
+                            >
+                                <AppIcon name="share" className="text-sm text-primary" />
+                                <span>Report</span>
+                            </button>
+                            <span className="text-xs text-primary font-semibold">
+                                {groupedOwedList.length + groupedOwedToMeList.length > 0
+                                    ? `${groupedOwedList.length + groupedOwedToMeList.length} ${
+                                          groupedOwedList.length + groupedOwedToMeList.length === 1
+                                              ? 'Balance'
+                                              : 'Balances'
+                                      }`
+                                    : `${mutualZeroOffsets.length} Cancelled ₹0`}
+                            </span>
+                        </div>
                     </div>
 
                     {/* What you owe (Pairwise Netted) */}
@@ -1689,8 +1774,9 @@ export function Dashboard() {
                             <span className="inline-block h-3 w-28 rounded bg-outline-variant/25 animate-pulse mt-1" />
                         ) : (
                             <span className="text-[11px] text-on-surface-variant font-mono block truncate">
-                                {combinedRecentItems.length} of {allPersonalItems.length}{' '}
-                                {allPersonalItems.length === 1 ? 'item' : 'items'} • {activePerson}
+                                {combinedRecentItems.length} of {filteredPersonalItems.length}{' '}
+                                {filteredPersonalItems.length === 1 ? 'item' : 'items'}
+                                {selectedCategory !== 'ALL' ? ` (${selectedCategory})` : ''} • {activePerson}
                             </span>
                         )}
                     </div>
@@ -1709,11 +1795,74 @@ export function Dashboard() {
                     </button>
                 </div>
 
+                {/* Instant Category Filter Pills */}
+                {!isDataLoading && availableCategories.length > 1 && (
+                    <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 -mx-1 px-1">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                triggerHaptic('selection');
+                                setSelectedCategory('ALL');
+                            }}
+                            className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                                selectedCategory === 'ALL'
+                                    ? 'bg-primary text-on-primary font-bold shadow-2xs scale-[1.02]'
+                                    : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-outline-variant/30'
+                            }`}
+                        >
+                            All ({allPersonalItems.length})
+                        </button>
+                        {availableCategories.map(({ category, count }) => {
+                            const isSelected = selectedCategory.toLowerCase() === category.toLowerCase();
+                            const meta = getCategoryMeta(category);
+                            return (
+                                <button
+                                    key={category}
+                                    type="button"
+                                    onClick={() => {
+                                        triggerHaptic('selection');
+                                        setSelectedCategory(isSelected ? 'ALL' : category);
+                                    }}
+                                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                                        isSelected
+                                            ? 'bg-primary text-on-primary font-bold shadow-2xs scale-[1.02]'
+                                            : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-outline-variant/30'
+                                    }`}
+                                >
+                                    <AppIcon name={meta.icon} className="text-[14px]" />
+                                    <span>{category}</span>
+                                    <span
+                                        className={`text-[10px] font-mono ${
+                                            isSelected ? 'text-on-primary/80 font-bold' : 'text-on-surface-variant/75'
+                                        }`}
+                                    >
+                                        ({count})
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                )}
+
                 {isDataLoading ? (
                     <RecentExpensesSkeleton />
-                ) : !combinedRecentItems.length ? (
+                ) : !allPersonalItems.length ? (
                     <div className="bg-surface-container-lowest p-6 rounded-2xl text-center text-xs text-on-surface-variant border border-outline-variant/30">
                         No expenses or split shares recorded for {activePerson} yet.
+                    </div>
+                ) : !combinedRecentItems.length ? (
+                    <div className="bg-surface-container-lowest p-6 rounded-2xl text-center text-xs text-on-surface-variant border border-outline-variant/30 space-y-2">
+                        <p>No expenses found in category "{selectedCategory}".</p>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                triggerHaptic('light');
+                                setSelectedCategory('ALL');
+                            }}
+                            className="text-xs font-semibold text-primary underline cursor-pointer"
+                        >
+                            Show all categories
+                        </button>
                     </div>
                 ) : (
                     <div className="space-y-2.5">

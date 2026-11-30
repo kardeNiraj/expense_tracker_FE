@@ -27,11 +27,12 @@ import type { Split } from '../../api/types';
 import { triggerHaptic } from '../../utils/haptics';
 import { getCategoryMeta } from '../../utils/formatters';
 import {
-    computeGroupPairwiseNetBalances,
     computePersonalPairwiseBalances,
     type MutualZeroOffsetPair,
 } from '../../utils/pairwiseNetting';
 import { shouldAnimateCard, resetAnimationSanityRegistry } from '../../utils/animationSanity';
+import { shareOrCopySettlementReport } from '../../utils/settlementReport';
+import { exportToCsv, printLedgerStatement, getPersonShareInSplit } from '../../utils/ledgerExport';
 
 export function SplitsPage() {
     const {
@@ -416,46 +417,57 @@ export function SplitsPage() {
     };
 
     const handleShareGroupTripSummary = () => {
-        triggerHaptic('medium');
-        const { pairs, cancelledPairs, rawPendingCount } = computeGroupPairwiseNetBalances(
+        const groupName = activeGroup?.name || tripInfo?.title || 'Trip';
+        void shareOrCopySettlementReport(
+            {
+                groupName,
+                activeSplits,
+                peopleDetails,
+            },
+            showToast
+        );
+    };
+
+    const handleExportCsv = () => {
+        const roomName = activeGroup?.name || tripInfo?.title || 'Trip';
+        const items = activeSplits.map((s) => ({
+            id: s.splitId,
+            description: s.description,
+            category: s.category || 'General',
+            amount: getPersonShareInSplit(s, activePerson),
+            timestamp: s.timestamp,
+            type: 'SPLIT',
+            paidBy: s.paidBy,
+            totalBill: s.totalAmount,
+        }));
+        exportToCsv({
+            roomName,
+            activePerson,
+            items,
+        });
+        showToast('Splits CSV downloaded!', 'download');
+    };
+
+    const handlePrintStatement = () => {
+        const roomName = activeGroup?.name || tripInfo?.title || 'Trip';
+        const items = activeSplits.map((s) => ({
+            id: s.splitId,
+            description: s.description,
+            category: s.category || 'General',
+            amount: getPersonShareInSplit(s, activePerson),
+            timestamp: s.timestamp,
+            type: 'SPLIT',
+            paidBy: s.paidBy,
+            totalBill: s.totalAmount,
+        }));
+        printLedgerStatement({
+            roomName,
+            activePerson,
+            items,
             activeSplits,
-            peopleDetails
-        );
-
-        if (rawPendingCount === 0) {
-            showToast('No pending dues to settle across the group!', 'check_circle');
-            return;
-        }
-
-        if (pairs.length === 0) {
-            showToast('All pending dues cancel out to ₹0 pairwise!', 'check_circle');
-            return;
-        }
-
-        const tripTitle = tripInfo?.title || 'Trip';
-        const totalTripSpend = activeSplits.reduce((sum, s) => sum + s.totalAmount, 0);
-
-        const lines = pairs.map(
-            (item) =>
-                `• *${item.from}* owes *₹${item.amount.toLocaleString('en-IN')}* to *${item.to}*${
-                    item.hasMutualOffset
-                        ? ` (after ₹${item.offsetAmount.toLocaleString('en-IN')} offset)`
-                        : ''
-                }${item.toUpiId ? ` (UPI: ${item.toUpiId})` : ''}`
-        );
-
-        const cancelledNote =
-            cancelledPairs.length > 0
-                ? `\n\n🔄 *Cancelled to ₹0:* ${cancelledPairs
-                      .map((c) => `${c.personA} ↔ ${c.personB} (₹${c.offsetAmount.toLocaleString('en-IN')})`)
-                      .join(', ')}`
-                : '';
-
-        const summaryText = `🏕️ *${tripTitle} - Group Settle-Up Summary* 🏕️\n\n📊 *Total Active Spend:* ₹${totalTripSpend.toLocaleString('en-IN')}\n\n*Pending Dues:*\n${lines.join('\n')}${cancelledNote}\n\n📲 *View & settle on SplitNest:* ${window.location.origin}`;
-
-        const waUrl = `https://wa.me/?text=${encodeURIComponent(summaryText)}`;
-        window.open(waUrl, '_blank', 'noopener,noreferrer');
-        showToast('Trip settle-up summary opened in WhatsApp!', 'chat');
+            pairwiseBalances,
+        });
+        showToast('Statement opened for printing / PDF save!', 'print');
     };
 
     const handleCopyText = (text?: string, message = 'Summary copied to clipboard!') => {
@@ -699,6 +711,30 @@ export function SplitsPage() {
                         </div>
                     </button>
                 )
+            )}
+
+            {/* Quick Export Actions */}
+            {activeSplits.length > 0 && (
+                <div className="flex items-center justify-end gap-2 px-1">
+                    <button
+                        type="button"
+                        onClick={handleExportCsv}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface bg-surface-container hover:bg-surface-container-high rounded-xl transition-colors cursor-pointer shadow-2xs"
+                        title="Download Splits CSV"
+                    >
+                        <AppIcon name="table_view" className="text-sm text-emerald-600" />
+                        <span>Export CSV</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={handlePrintStatement}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface bg-surface-container hover:bg-surface-container-high rounded-xl transition-colors cursor-pointer shadow-2xs"
+                        title="Print Trip Statement"
+                    >
+                        <AppIcon name="print" className="text-sm text-primary" />
+                        <span>Print PDF</span>
+                    </button>
+                </div>
             )}
 
             {/* Zero-Net Cancelled Mutual Offset Banner */}

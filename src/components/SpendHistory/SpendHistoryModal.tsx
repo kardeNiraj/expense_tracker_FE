@@ -1,5 +1,12 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useSpendings, useSplits, usePeople, useDeleteExpenseMutation } from '../../api';
+import {
+    useSpendings,
+    useSplits,
+    usePeople,
+    usePeopleDetails,
+    useTripInfo,
+    useDeleteExpenseMutation,
+} from '../../api';
 import { useExpense } from '../../context';
 import { Avatar } from '../Avatar';
 import { triggerHaptic } from '../../utils/haptics';
@@ -20,6 +27,8 @@ import {
 } from '../Gestures';
 import { EditExpenseModal, type EditExpenseItem } from '../EditExpenseModal/EditExpenseModal';
 import { shouldAnimateCard, resetAnimationSanityRegistry } from '../../utils/animationSanity';
+import { exportToCsv, printLedgerStatement } from '../../utils/ledgerExport';
+import { computePersonalPairwiseBalances } from '../../utils/pairwiseNetting';
 
 interface SpendHistoryModalProps {
     isOpen: boolean;
@@ -52,6 +61,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
 }) => {
     const {
         activePerson,
+        activeGroup,
         claimedPerson: contextClaimed,
         isSwitcherUnlocked,
         isRoomArchived,
@@ -65,10 +75,15 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
         : effectiveClaimed;
 
     const { data: people = [] } = usePeople();
+    const { data: tripInfo } = useTripInfo();
+    const { data: peopleDetails = [] } = usePeopleDetails();
+
     const [selectedPerson, setSelectedPerson] = useState<string>(defaultPerson);
     const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
+    const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
     const [typeFilter, setTypeFilter] = useState<'ALL' | 'PERSONAL' | 'SPLIT'>('ALL');
     const [searchQuery, setSearchQuery] = useState('');
+    const [showExportMenu, setShowExportMenu] = useState(false);
     const deleteExpenseMutation = useDeleteExpenseMutation();
     const [expenseToDelete, setExpenseToDelete] = useState<{
         id: string;
@@ -80,9 +95,10 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
     const [actionSheetItem, setActionSheetItem] = useState<ActionSheetItemData | null>(null);
     const [expenseToEdit, setExpenseToEdit] = useState<EditExpenseItem | null>(null);
 
-    // Reset animation sanity on person switch so fresh views cascade smoothly
+    // Reset animation sanity & category filter on person switch so fresh views cascade smoothly
     useEffect(() => {
         resetAnimationSanityRegistry();
+        setSelectedCategory('ALL');
     }, [selectedPerson]);
 
     const canDeleteThisProfile =
@@ -261,10 +277,28 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
         return list;
     }, [allUnifiedTransactions]);
 
-    // 6. Filtered transactions according to selectedMonth, typeFilter, and searchQuery
+    // 5b. Available categories across the unified transactions with occurrence counts
+    const availableCategories = useMemo(() => {
+        const counts = new Map<string, number>();
+        allUnifiedTransactions.forEach((item) => {
+            const cat = item.category || 'General';
+            counts.set(cat, (counts.get(cat) || 0) + 1);
+        });
+        return Array.from(counts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .map(([category, count]) => ({ category, count }));
+    }, [allUnifiedTransactions]);
+
+    // 6. Filtered transactions according to selectedMonth, selectedCategory, typeFilter, and searchQuery
     const filteredTransactions = useMemo(() => {
         return allUnifiedTransactions.filter((item) => {
             if (selectedMonth !== 'ALL' && item.month !== selectedMonth) {
+                return false;
+            }
+            if (
+                selectedCategory !== 'ALL' &&
+                (item.category || 'General').toLowerCase() !== selectedCategory.toLowerCase()
+            ) {
                 return false;
             }
             if (typeFilter === 'PERSONAL' && item.type !== 'PERSONAL') {
@@ -284,7 +318,40 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
             }
             return true;
         });
-    }, [allUnifiedTransactions, selectedMonth, typeFilter, searchQuery]);
+    }, [allUnifiedTransactions, selectedMonth, selectedCategory, typeFilter, searchQuery]);
+
+    const pairwiseBalances = useMemo(() => {
+        const activeSplits = allSplits.filter(
+            (s) => (s.status || 'ACTIVE').toUpperCase() !== 'DELETED'
+        );
+        return computePersonalPairwiseBalances(activeSplits, selectedPerson, peopleDetails);
+    }, [allSplits, selectedPerson, peopleDetails]);
+
+    const handleExportCsv = () => {
+        setShowExportMenu(false);
+        const roomName = activeGroup?.name || tripInfo?.title || 'Trip';
+        exportToCsv({
+            roomName,
+            activePerson: selectedPerson,
+            items: filteredTransactions,
+        });
+        showToast('CSV ledger downloaded!', 'download');
+    };
+
+    const handlePrintStatement = () => {
+        setShowExportMenu(false);
+        const roomName = activeGroup?.name || tripInfo?.title || 'Trip';
+        printLedgerStatement({
+            roomName,
+            activePerson: selectedPerson,
+            items: filteredTransactions,
+            activeSplits: allSplits.filter(
+                (s) => (s.status || 'ACTIVE').toUpperCase() !== 'DELETED'
+            ),
+            pairwiseBalances,
+        });
+        showToast('Ledger statement opened for printing / PDF save!', 'print');
+    };
 
     // 7. Month-Wise Grouping of the filtered transactions
     const monthGroups = useMemo(() => {
@@ -386,20 +453,62 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                         </p>
                     </div>
 
-                    <button
-                        type="button"
-                        onClick={handleRefresh}
-                        disabled={isSpendingsFetching}
-                        className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-colors cursor-pointer disabled:opacity-50"
-                        title="Refresh transactions"
-                    >
-                        <AppIcon
-                            name="refresh"
-                            className={`text-[19px] ${
-                                isSpendingsFetching ? 'animate-spin text-primary' : ''
-                            }`}
-                        />
-                    </button>
+                    <div className="flex items-center gap-1.5 relative">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                triggerHaptic('light');
+                                setShowExportMenu((prev) => !prev);
+                            }}
+                            className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-colors cursor-pointer"
+                            title="Export CSV or PDF Ledger"
+                        >
+                            <AppIcon name="download" className="text-[19px]" />
+                        </button>
+
+                        {showExportMenu && (
+                            <>
+                                <div
+                                    className="fixed inset-0 z-40"
+                                    onClick={() => setShowExportMenu(false)}
+                                    aria-hidden="true"
+                                />
+                                <div className="absolute right-0 top-11 z-50 w-56 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-xl p-1.5 space-y-1 animate-card-soft">
+                                    <button
+                                        type="button"
+                                        onClick={handleExportCsv}
+                                        className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2 cursor-pointer"
+                                    >
+                                        <AppIcon name="table_view" className="text-[18px] text-emerald-600" />
+                                        <span>Download CSV (.csv)</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handlePrintStatement}
+                                        className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2 cursor-pointer"
+                                    >
+                                        <AppIcon name="print" className="text-[18px] text-primary" />
+                                        <span>Print / Save PDF</span>
+                                    </button>
+                                </div>
+                            </>
+                        )}
+
+                        <button
+                            type="button"
+                            onClick={handleRefresh}
+                            disabled={isSpendingsFetching}
+                            className="w-9 h-9 rounded-xl bg-surface-container hover:bg-surface-container-high flex items-center justify-center text-on-surface transition-colors cursor-pointer disabled:opacity-50"
+                            title="Refresh transactions"
+                        >
+                            <AppIcon
+                                name="refresh"
+                                className={`text-[19px] ${
+                                    isSpendingsFetching ? 'animate-spin text-primary' : ''
+                                }`}
+                            />
+                        </button>
+                    </div>
                 </div>
 
                 {/* User Identity / Privacy Badge Bar */}
@@ -640,6 +749,50 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                             );
                         })}
                     </div>
+
+                    {/* Category Filter Selector Pills */}
+                    {availableCategories.length > 1 && (
+                        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    triggerHaptic('selection');
+                                    setSelectedCategory('ALL');
+                                }}
+                                className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                                    selectedCategory === 'ALL'
+                                        ? 'bg-secondary text-on-secondary font-bold shadow-2xs'
+                                        : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant'
+                                }`}
+                            >
+                                All Categories
+                            </button>
+                            {availableCategories.map(({ category, count }) => {
+                                const isSelected =
+                                    selectedCategory.toLowerCase() === category.toLowerCase();
+                                const meta = getCategoryMeta(category);
+                                return (
+                                    <button
+                                        key={category}
+                                        type="button"
+                                        onClick={() => {
+                                            triggerHaptic('selection');
+                                            setSelectedCategory(isSelected ? 'ALL' : category);
+                                        }}
+                                        className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer flex items-center gap-1 ${
+                                            isSelected
+                                                ? 'bg-secondary text-on-secondary font-bold shadow-2xs'
+                                                : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant'
+                                        }`}
+                                    >
+                                        <AppIcon name={meta.icon} className="text-[13px]" />
+                                        <span>{category}</span>
+                                        <span className="opacity-75 text-[10px]">({count})</span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
                 </div>
 
                 {/* Main Transaction Body */}

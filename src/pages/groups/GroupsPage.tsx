@@ -64,6 +64,7 @@ export const GroupsPage: React.FC = () => {
     const [newName, setNewName] = useState('');
     const [newSubtitle, setNewSubtitle] = useState('');
     const [newIcon, setNewIcon] = useState<string>('groups');
+    const [newTargetBudget, setNewTargetBudget] = useState('');
     const [memberDraft, setMemberDraft] = useState('');
     const [initialMembers, setInitialMembers] = useState<string[]>([]);
 
@@ -78,6 +79,7 @@ export const GroupsPage: React.FC = () => {
     const [editName, setEditName] = useState('');
     const [editSubtitle, setEditSubtitle] = useState('');
     const [editIcon, setEditIcon] = useState('groups');
+    const [editTargetBudget, setEditTargetBudget] = useState('');
     const [addMemberName, setAddMemberName] = useState('');
     const [addMemberUpi, setAddMemberUpi] = useState('');
     const [copiedType, setCopiedType] = useState<string | null>(null);
@@ -246,18 +248,33 @@ export const GroupsPage: React.FC = () => {
         setEditName(activeGroup.name);
         setEditSubtitle(activeGroup.subtitle || '');
         setEditIcon(activeGroup.icon || 'groups');
+        setEditTargetBudget(
+            activeGroup.targetBudget ? String(activeGroup.targetBudget) : ''
+        );
         setShowEditRoomModal(true);
     };
 
     const handleSaveRoomEdit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!activeGroup || !editName.trim() || isFormerActiveGroup) return;
+        if (editTargetBudget.trim()) {
+            const num = Number(editTargetBudget);
+            if (isNaN(num) || num < 0) {
+                showToast('Target budget must be a positive number', 'warning');
+                return;
+            }
+        }
         try {
+            const parsedBudget = editTargetBudget.trim() ? Number(editTargetBudget) : null;
             await updateMutation.mutateAsync({
                 groupId: activeGroup.groupId,
                 name: editName.trim(),
                 subtitle: editSubtitle.trim(),
                 icon: editIcon,
+                targetBudget:
+                    parsedBudget !== null && !isNaN(parsedBudget) && parsedBudget >= 0
+                        ? parsedBudget
+                        : null,
             });
             triggerHaptic('success');
             showToast('Room details updated!');
@@ -307,17 +324,30 @@ export const GroupsPage: React.FC = () => {
             showToast('Room name must be at least 2 characters', 'warning');
             return;
         }
+        if (newTargetBudget.trim()) {
+            const num = Number(newTargetBudget);
+            if (isNaN(num) || num < 0) {
+                showToast('Target budget must be a positive number', 'warning');
+                return;
+            }
+        }
         try {
+            const parsedBudget = newTargetBudget.trim() ? Number(newTargetBudget) : null;
             const created = await createMutation.mutateAsync({
                 name: newName.trim(),
                 ...(newSubtitle.trim() ? { subtitle: newSubtitle.trim() } : {}),
                 icon: newIcon,
+                targetBudget:
+                    parsedBudget !== null && !isNaN(parsedBudget) && parsedBudget >= 0
+                        ? parsedBudget
+                        : null,
                 initialMembers,
             });
             triggerHaptic('success');
             setShowCreateModal(false);
             setNewName('');
             setNewSubtitle('');
+            setNewTargetBudget('');
             setInitialMembers([]);
             setCreatedTokenResult(null);
             onJoinedOrCreatedGroup(created);
@@ -553,6 +583,7 @@ export const GroupsPage: React.FC = () => {
                                     </div>
                                     <span className="text-[11px] text-on-surface-variant block truncate mt-0.5">
                                         {g.memberCount} members • {g.myMemberName || user?.name}
+                                        {g.targetBudget ? ` • Target: ₹${g.targetBudget.toLocaleString('en-IN')}` : ''}
                                         {roomStatus === 'ACTIVE' && (g.roomCode || g.inviteCode) ? (
                                             <>
                                                 {' '}
@@ -734,6 +765,30 @@ export const GroupsPage: React.FC = () => {
                                 <p className="text-[11px] text-on-surface-variant truncate">
                                     {activeGroup.subtitle}
                                 </p>
+                                {activeGroup.targetBudget ? (
+                                    <div className="flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 text-[11px] font-semibold w-fit">
+                                        <AppIcon name="savings" className="text-[14px]" />
+                                        <span>Target Budget: ₹{activeGroup.targetBudget.toLocaleString('en-IN')}</span>
+                                        {activeGroup.isOwner && (
+                                            <button
+                                                type="button"
+                                                onClick={openEditRoom}
+                                                className="ml-1 text-[10px] underline font-bold hover:opacity-85 cursor-pointer"
+                                            >
+                                                Edit
+                                            </button>
+                                        )}
+                                    </div>
+                                ) : activeGroup.isOwner && (activeGroup.status || 'ACTIVE').toUpperCase() !== 'CLOSED' ? (
+                                    <button
+                                        type="button"
+                                        onClick={openEditRoom}
+                                        className="flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-primary border border-outline-variant/30 text-[11px] font-semibold transition-colors cursor-pointer w-fit"
+                                    >
+                                        <AppIcon name="savings" className="text-[14px] text-primary" />
+                                        <span>+ Set Room Target Budget</span>
+                                    </button>
+                                ) : null}
                             </div>
                             <div className="flex items-center gap-1.5 shrink-0">
                                 {activeGroup.isOwner &&
@@ -1344,6 +1399,27 @@ export const GroupsPage: React.FC = () => {
                             />
                         </div>
 
+                        <div className="space-y-1">
+                            <label
+                                htmlFor="create-room-target-budget"
+                                className="text-[11px] font-semibold text-on-surface-variant flex items-center justify-between"
+                            >
+                                <span>Target Budget (₹)</span>
+                                <span className="text-[10px] text-on-surface-variant/70 font-normal">Optional</span>
+                            </label>
+                            <input
+                                id="create-room-target-budget"
+                                type="number"
+                                min="0"
+                                step="100"
+                                value={newTargetBudget}
+                                onChange={(e) => setNewTargetBudget(e.target.value)}
+                                placeholder="e.g. 50000"
+                                aria-label="Target Budget in Rupees"
+                                className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs text-on-surface font-mono focus:outline-none focus:border-primary"
+                            />
+                        </div>
+
                         <div className="space-y-1.5">
                             <label className="text-[11px] font-semibold text-on-surface-variant block">
                                 Icon
@@ -1588,17 +1664,22 @@ export const GroupsPage: React.FC = () => {
                         onClick={(e) => e.stopPropagation()}
                         className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/30 p-5 pb-safe shadow-2xl space-y-3.5"
                     >
-                        <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
-                            <h3 className="text-base font-bold text-on-surface font-headline">
-                                Edit Room Details
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={() => setShowEditRoomModal(false)}
-                                className="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center cursor-pointer"
-                            >
-                                <AppIcon name="close" className="text-[18px]" />
-                            </button>
+                        <div className="pb-2 border-b border-outline-variant/20">
+                            <div className="flex items-center justify-between">
+                                <h3 className="text-base font-bold text-on-surface font-headline">
+                                    Edit Room Details
+                                </h3>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowEditRoomModal(false)}
+                                    className="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center cursor-pointer"
+                                >
+                                    <AppIcon name="close" className="text-[18px]" />
+                                </button>
+                            </div>
+                            <p className="text-[11px] text-on-surface-variant mt-0.5">
+                                Update room name, icon, and target spending budget.
+                            </p>
                         </div>
 
                         <div className="space-y-1">
@@ -1624,6 +1705,33 @@ export const GroupsPage: React.FC = () => {
                                 onChange={(e) => setEditSubtitle(e.target.value)}
                                 className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs"
                             />
+                        </div>
+
+                        <div className="space-y-1">
+                            <label
+                                htmlFor="edit-room-target-budget"
+                                className="text-[11px] font-semibold text-on-surface-variant flex items-center justify-between"
+                            >
+                                <span className="flex items-center gap-1">
+                                    <AppIcon name="savings" className="text-[14px] text-primary" />
+                                    <span>Target Budget (₹)</span>
+                                </span>
+                                <span className="text-[10px] text-on-surface-variant/70 font-normal">Optional</span>
+                            </label>
+                            <input
+                                id="edit-room-target-budget"
+                                type="number"
+                                min="0"
+                                step="100"
+                                value={editTargetBudget}
+                                onChange={(e) => setEditTargetBudget(e.target.value)}
+                                placeholder="e.g. 50000"
+                                aria-label="Target Budget in Rupees"
+                                className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs font-mono"
+                            />
+                            <p className="text-[10px] text-on-surface-variant/75">
+                                Set a budget to power the ambient burn-rate pacing ring on your dashboard.
+                            </p>
                         </div>
 
                         <div className="grid grid-cols-4 gap-2">

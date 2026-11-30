@@ -68,9 +68,20 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         Boolean(getActiveAdminToken())
     );
     const [activePerson, setActivePersonState] = useState<string>(readInitialActivePerson);
-    const [activeTab, setActiveTabState] = useState<AppTab>(() =>
-        typeof window !== 'undefined' ? getTabFromPathname(window.location.pathname) : 'dashboard'
-    );
+    const [activeTab, setActiveTabState] = useState<AppTab>(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            const tabParam = params.get('tab');
+            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'groups', 'admin', 'privacy', 'terms'].includes(tabParam)) {
+                return tabParam as AppTab;
+            }
+            const actionParam = params.get('action');
+            if (actionParam === 'add') return 'add';
+            if (actionParam === 'groups') return 'groups';
+            return getTabFromPathname(window.location.pathname);
+        }
+        return 'dashboard';
+    });
     const [focusedSplitId, setFocusedSplitIdState] = useState<string | null>(() => {
         if (typeof window === 'undefined') return null;
         return new URLSearchParams(window.location.search).get('splitId')?.trim() || null;
@@ -254,6 +265,19 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }, ENV.TOAST_DURATION_MS);
     }, []);
 
+    const [addIntent, setAddIntent] = useState<'group' | 'single' | 'voice' | 'scan' | null>(null);
+
+    const openAddWithIntent = useCallback((intent: 'group' | 'single' | 'voice' | 'scan') => {
+        setAddIntent(intent);
+        activeTabRef.current = 'add';
+        setActiveTabState('add');
+        pushTabPath('add');
+    }, []);
+
+    const consumeAddIntent = useCallback(() => {
+        setAddIntent(null);
+    }, []);
+
     const setActiveTab = useCallback((tab: AppTab) => {
         activeTabRef.current = tab;
         setActiveTabState(tab);
@@ -275,10 +299,40 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     useEffect(() => {
         if (typeof window === 'undefined') return;
+        const params = new URLSearchParams(window.location.search);
+        const actionParam = params.get('action');
+        if (actionParam === 'add' || actionParam === 'groups') {
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('action');
+            const targetPath = actionParam === 'add' ? '/add' : '/groups';
+            window.history.replaceState(
+                { tab: actionParam },
+                '',
+                targetPath + (cleanUrl.searchParams.toString() ? `?${cleanUrl.searchParams.toString()}` : '')
+            );
+        }
+    }, []);
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
         const handlePopState = () => {
-            const nextTab = getTabFromPathname(window.location.pathname);
-            activeTabRef.current = nextTab;
-            setActiveTabState(nextTab);
+            const params = new URLSearchParams(window.location.search);
+            const tabParam = params.get('tab');
+            const actionParam = params.get('action');
+            let nextTab: AppTab | null = null;
+            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'groups', 'admin', 'privacy', 'terms'].includes(tabParam)) {
+                nextTab = tabParam as AppTab;
+            } else if (actionParam === 'add') {
+                nextTab = 'add';
+            } else if (actionParam === 'groups') {
+                nextTab = 'groups';
+            } else {
+                nextTab = getTabFromPathname(window.location.pathname);
+            }
+            if (nextTab && nextTab !== activeTabRef.current) {
+                activeTabRef.current = nextTab;
+                setActiveTabState(nextTab);
+            }
         };
         window.addEventListener('popstate', handlePopState);
         return () => window.removeEventListener('popstate', handlePopState);
@@ -604,6 +658,9 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             setActiveTab,
             focusedSplitId,
             setFocusedSplitId,
+            addIntent,
+            openAddWithIntent,
+            consumeAddIntent,
             toast,
             showToast,
         }),
@@ -650,6 +707,9 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             setActiveTab,
             focusedSplitId,
             setFocusedSplitId,
+            addIntent,
+            openAddWithIntent,
+            consumeAddIntent,
             toast,
             showToast,
         ]

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useExpense } from '../../context';
 import {
     apiFetch,
@@ -8,9 +8,16 @@ import {
     useAddExpenseMutation,
     useAddSplitMutation,
 } from '../../api';
-import { AppIcon, Avatar } from '../../components';
+import {
+    AppIcon,
+    Avatar,
+    VoiceExpenseButton,
+    ReceiptSplitterModal,
+    type AppliedReceiptSplit,
+} from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { DEFAULT_CATEGORIES } from '../../config';
+import type { ParsedVoiceExpense } from '../../utils/voiceExpenseParser';
 
 const QUICK_INCREMENTS = [50, 100, 200, 500];
 
@@ -511,8 +518,11 @@ export function AddPage() {
         isRoomClosed,
         setActiveTab,
         showToast,
+        addIntent,
+        consumeAddIntent,
     } = useExpense();
     const [mode, setMode] = useState<'expense' | 'split'>('split');
+    const [autoStartVoice, setAutoStartVoice] = useState(false);
 
     const { data: rawCategories = [] } = useCategories();
     const categories = rawCategories.length > 0 ? rawCategories : DEFAULT_CATEGORIES;
@@ -566,6 +576,22 @@ export function AddPage() {
     // Step 4: Split Distribution Mode (Equal vs Shares/Weights)
     const [splitDistributionMode, setSplitDistributionMode] = useState<'EQUAL' | 'SHARES'>('EQUAL');
     const [shares, setShares] = useState<Record<string, number>>({});
+    const [receiptCustomShares, setReceiptCustomShares] = useState<Record<string, number> | null>(null);
+    const [showReceiptSplitter, setShowReceiptSplitter] = useState(false);
+
+    useEffect(() => {
+        if (!addIntent) return;
+        if (addIntent === 'group') {
+            setMode('split');
+        } else if (addIntent === 'single') {
+            setMode('expense');
+        } else if (addIntent === 'voice') {
+            setAutoStartVoice(true);
+        } else if (addIntent === 'scan') {
+            setShowReceiptSplitter(true);
+        }
+        consumeAddIntent();
+    }, [addIntent, consumeAddIntent]);
 
     const addExpenseMutation = useAddExpenseMutation();
     const addSplitMutation = useAddSplitMutation();
@@ -599,6 +625,7 @@ export function AddPage() {
 
     const adjustShare = (person: string, delta: number) => {
         triggerHaptic('light');
+        setReceiptCustomShares(null);
         setShares((prev) => {
             const current = prev[person] !== undefined ? prev[person] : 1;
             const next = Math.max(0, Math.min(10, current + delta));
@@ -606,47 +633,67 @@ export function AddPage() {
         });
     };
 
-    // Calculate shares and penny-perfect distribution
+    // Calculate shares and penny-perfect distribution (supports custom receipt allocation)
     const splitAmountNum = parseFloat(splitAmount) || 0;
-    const totalShares = activeParticipants.reduce(
-        (sum, p) => sum + (shares[p] !== undefined ? shares[p] : 1),
-        0
+    const totalShares = useMemo(
+        () =>
+            activeParticipants.reduce(
+                (sum, p) => sum + (shares[p] !== undefined ? shares[p] : 1),
+                0
+            ),
+        [activeParticipants, shares]
     );
 
-    const computedShares: Record<string, number> = {};
-    if (totalShares > 0 && splitAmountNum > 0) {
-        let distributedSum = 0;
-        const participating = activeParticipants.filter(
-            (p) => (shares[p] !== undefined ? shares[p] : 1) > 0
-        );
-        participating.forEach((p, idx) => {
-            const weight = shares[p] !== undefined ? shares[p] : 1;
-            if (idx === participating.length - 1) {
-                computedShares[p] = Math.max(0, Math.round((splitAmountNum - distributedSum) * 100) / 100);
-            } else {
-                const shareAmt = Math.round(((weight / totalShares) * splitAmountNum) * 100) / 100;
-                computedShares[p] = shareAmt;
-                distributedSum += shareAmt;
-            }
-        });
-    }
+    const computedShares: Record<string, number> = useMemo(() => {
+        if (receiptCustomShares) {
+            return receiptCustomShares;
+        }
+
+        const res: Record<string, number> = {};
+        if (totalShares > 0 && splitAmountNum > 0) {
+            let distributedSum = 0;
+            const participating = activeParticipants.filter(
+                (p) => (shares[p] !== undefined ? shares[p] : 1) > 0
+            );
+            participating.forEach((p, idx) => {
+                const weight = shares[p] !== undefined ? shares[p] : 1;
+                if (idx === participating.length - 1) {
+                    res[p] = Math.max(0, Math.round((splitAmountNum - distributedSum) * 100) / 100);
+                } else {
+                    const shareAmt = Math.round(((weight / totalShares) * splitAmountNum) * 100) / 100;
+                    res[p] = shareAmt;
+                    distributedSum += shareAmt;
+                }
+            });
+        }
+        return res;
+    }, [receiptCustomShares, splitAmountNum, totalShares, activeParticipants, shares]);
 
     const handleAmountInput = (val: string, setter: (v: string) => void) => {
         const cleaned = val.replace(/[^0-9.]/g, '');
         const parts = cleaned.split('.');
         if (parts.length > 2) return;
         if (parts[1] && parts[1].length > 2) return;
+        if (setter === setSplitAmount) {
+            setReceiptCustomShares(null);
+        }
         setter(cleaned);
     };
 
     const handleQuickIncrement = (inc: number, currentVal: string, setter: (v: string) => void) => {
         triggerHaptic('light');
+        if (setter === setSplitAmount) {
+            setReceiptCustomShares(null);
+        }
         const current = parseFloat(currentVal) || 0;
         setter((current + inc).toString());
     };
 
     const handleClearAmount = (setter: (v: string) => void) => {
         triggerHaptic('light');
+        if (setter === setSplitAmount) {
+            setReceiptCustomShares(null);
+        }
         setter('');
     };
 
@@ -783,6 +830,7 @@ export function AddPage() {
 
     const toggleParticipant = (person: string) => {
         triggerHaptic('light');
+        setReceiptCustomShares(null);
         const currentList = selectedParticipants.length > 0 ? selectedParticipants : people;
         if (currentList.includes(person)) {
             if (currentList.length > 1) {
@@ -795,12 +843,57 @@ export function AddPage() {
 
     const selectAllParticipants = () => {
         triggerHaptic('light');
+        setReceiptCustomShares(null);
         setSelectedParticipants(people);
     };
 
     const handleModeSwitch = (newMode: 'expense' | 'split') => {
         triggerHaptic('medium');
         setMode(newMode);
+    };
+
+    const handleVoiceParsed = (parsed: ParsedVoiceExpense) => {
+        if (parsed.isSplit) {
+            setMode('split');
+            if (parsed.amount) {
+                setSplitAmount(String(parsed.amount));
+            }
+            if (parsed.description) {
+                setSplitDesc(parsed.description);
+            }
+            if (parsed.category) {
+                setSplitCategory(parsed.category);
+                setIsSplitCategoryManual(true);
+            }
+            if (parsed.participants && parsed.participants.length > 0) {
+                const combined = Array.from(new Set([activePerson, ...parsed.participants]));
+                setSelectedParticipants(combined);
+            }
+        } else {
+            setMode('expense');
+            if (parsed.amount) {
+                setExpenseAmount(String(parsed.amount));
+            }
+            if (parsed.description) {
+                setExpenseDesc(parsed.description);
+            }
+            if (parsed.category) {
+                setExpenseCategory(parsed.category);
+                setIsExpenseCategoryManual(true);
+            }
+        }
+    };
+
+    const handleApplyReceiptSplit = (data: AppliedReceiptSplit) => {
+        setMode('split');
+        setSplitAmount(String(data.totalAmount));
+        setSplitDesc(data.description);
+        const detected = detectCategory(data.description, categories) || 'Food & Dining';
+        setSplitCategory(detected);
+        setIsSplitCategoryManual(true);
+        setSelectedParticipants(data.participants);
+        setSplitDistributionMode('SHARES');
+        setReceiptCustomShares(data.customShares);
     };
 
     if (isFormerActiveGroup || isRoomArchived || isRoomClosed) {
@@ -913,6 +1006,35 @@ export function AddPage() {
                     <AppIcon name="receipt" className="text-[18px]" />
                     <span>Single Expense</span>
                 </button>
+            </div>
+
+            {/* Smart Fast Input: Voice Logging & Camera Receipt Splitter */}
+            <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+                <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
+                    Smart Fill
+                </span>
+                <div className="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => {
+                            triggerHaptic('light');
+                            setShowReceiptSplitter(true);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-secondary/10 hover:bg-secondary/15 text-secondary border border-secondary/20 transition-colors cursor-pointer shadow-xs active:scale-95"
+                        title="Scan check / receipt to claim individual dishes"
+                    >
+                        <AppIcon name="receipt_long" className="text-[16px]" />
+                        <span>Scan Receipt</span>
+                    </button>
+                    <VoiceExpenseButton
+                        people={people}
+                        detectCategory={(desc) => detectCategory(desc, categories)}
+                        onExpenseParsed={handleVoiceParsed}
+                        onToast={showToast}
+                        autoStart={autoStartVoice}
+                        onAutoStartConsumed={() => setAutoStartVoice(false)}
+                    />
+                </div>
             </div>
 
             {/* MODE 1: Group Split Form */}
@@ -1096,6 +1218,7 @@ export function AddPage() {
                                 type="button"
                                 onClick={() => {
                                     triggerHaptic('light');
+                                    setReceiptCustomShares(null);
                                     setSplitDistributionMode('EQUAL');
                                 }}
                                 className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
@@ -1436,6 +1559,15 @@ export function AddPage() {
                     </button>
                 </form>
             )}
+
+            <ReceiptSplitterModal
+                isOpen={showReceiptSplitter}
+                onClose={() => setShowReceiptSplitter(false)}
+                people={people}
+                activePerson={activePerson}
+                onApplySplit={handleApplyReceiptSplit}
+                onToast={showToast}
+            />
         </div>
     );
 }

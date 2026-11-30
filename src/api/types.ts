@@ -610,6 +610,7 @@ export interface GroupSummary {
     createdByUserId: string;
     createdByName: string;
     status: 'ACTIVE' | 'ARCHIVED' | 'CLOSED';
+    targetBudget?: number | null;
     memberCount: number;
     myRole: 'OWNER' | 'MEMBER' | null;
     myMemberName: string | null;
@@ -765,6 +766,7 @@ export interface CreateGroupPayload {
     name: string;
     subtitle?: string;
     icon?: string;
+    targetBudget?: number | null;
     initialMembers?: string[];
 }
 
@@ -786,6 +788,7 @@ export interface UpdateGroupPayload {
     name?: string;
     subtitle?: string;
     icon?: string;
+    targetBudget?: number | null;
     regenerateInvite?: boolean;
     regenerateInviteCode?: boolean;
 }

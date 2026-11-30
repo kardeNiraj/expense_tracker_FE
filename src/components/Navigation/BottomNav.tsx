@@ -1,16 +1,100 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useExpense } from '../../context';
 import type { AppTab } from '../../context/ExpenseContextDef';
 import { triggerHaptic } from '../../utils/haptics';
 import { AppIcon } from '../Icon/AppIcon';
 
 export const BottomNav: React.FC = () => {
-    const { activeTab, setActiveTab, isFormerActiveGroup, isRoomArchived, isRoomClosed } =
-        useExpense();
+    const {
+        activeTab,
+        setActiveTab,
+        isFormerActiveGroup,
+        isRoomArchived,
+        isRoomClosed,
+        openAddWithIntent,
+    } = useExpense();
+
+    const [showSpeedDial, setShowSpeedDial] = useState(false);
+    const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const preventClickRef = useRef(false);
+    const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+
+    // Close speed dial on Escape key
+    useEffect(() => {
+        if (!showSpeedDial) return;
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setShowSpeedDial(false);
+            }
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [showSpeedDial]);
 
     const handleTabClick = (tabId: AppTab) => {
         triggerHaptic('light');
         setActiveTab(tabId);
+    };
+
+    const startLongPress = (clientX: number, clientY: number) => {
+        touchStartPosRef.current = { x: clientX, y: clientY };
+        if (longPressTimerRef.current) {
+            clearTimeout(longPressTimerRef.current);
+        }
+        longPressTimerRef.current = setTimeout(() => {
+            preventClickRef.current = true;
+            triggerHaptic('medium');
+            setShowSpeedDial(true);
+        }, 400);
+    };
+
+    const cancelLongPress = () => {
+        if (longPressTimerRef.current) {
+            clearTimeout(longPressTimerRef.current);
+            longPressTimerRef.current = null;
+        }
+    };
+
+    const handleTouchMove = (e: React.TouchEvent) => {
+        if (!touchStartPosRef.current) return;
+        const touch = e.touches[0];
+        const dist = Math.hypot(
+            touch.clientX - touchStartPosRef.current.x,
+            touch.clientY - touchStartPosRef.current.y
+        );
+        if (dist > 10) {
+            cancelLongPress();
+        }
+    };
+
+    const handleMouseMove = (e: React.MouseEvent) => {
+        if (!touchStartPosRef.current) return;
+        const dist = Math.hypot(
+            e.clientX - touchStartPosRef.current.x,
+            e.clientY - touchStartPosRef.current.y
+        );
+        if (dist > 10) {
+            cancelLongPress();
+        }
+    };
+
+    const handleAddClick = () => {
+        if (preventClickRef.current) {
+            preventClickRef.current = false;
+            return;
+        }
+        if (showSpeedDial) {
+            setShowSpeedDial(false);
+            triggerHaptic('light');
+            return;
+        }
+        handleTabClick('add');
+    };
+
+    const handleSelectIntent = (intent: 'group' | 'single' | 'voice' | 'scan') => {
+        triggerHaptic('light');
+        setShowSpeedDial(false);
+        openAddWithIntent(intent);
     };
 
     const tabs: { id: AppTab; label: string; icon: string; isAdd?: boolean }[] = [
@@ -24,67 +108,205 @@ export const BottomNav: React.FC = () => {
     ];
 
     return (
-        <nav
-            aria-label="Bottom Navigation"
-            className="fixed bottom-0 inset-x-0 z-40 pb-safe bg-surface-container-lowest/95 backdrop-blur-xl border-t border-outline-variant/30 shadow-[0_-2px_12px_rgba(0,0,0,0.05)]"
-        >
-            <div className="max-w-md mx-auto h-16 px-1.5 flex items-center justify-around">
-                {tabs.map((tab) => {
-                    const isActive = activeTab === tab.id;
+        <>
+            {/* Backdrop overlay for quick options speed dial */}
+            {showSpeedDial && (
+                <div
+                    className="fixed inset-0 z-45 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+                    onClick={() => setShowSpeedDial(false)}
+                    aria-hidden="true"
+                />
+            )}
 
-                    if (tab.isAdd) {
+            <nav
+                aria-label="Bottom Navigation"
+                className={`fixed bottom-0 inset-x-0 pb-safe bg-surface-container-lowest/95 backdrop-blur-xl border-t border-outline-variant/30 shadow-[0_-2px_12px_rgba(0,0,0,0.05)] transition-all ${
+                    showSpeedDial ? 'z-50' : 'z-40'
+                }`}
+            >
+                <div className="max-w-md mx-auto h-16 px-1.5 flex items-center justify-around">
+                    {tabs.map((tab) => {
+                        const isActive = activeTab === tab.id;
+
+                        if (tab.isAdd) {
+                            return (
+                                <div key={tab.id} className="relative flex-1 min-w-0 flex flex-col items-center justify-center">
+                                    {/* Quick Speed Dial Menu */}
+                                    {showSpeedDial && (
+                                        <div
+                                            role="menu"
+                                            aria-label="Quick log options"
+                                            className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 bg-surface-container-lowest border border-outline-variant/30 rounded-3xl p-2 shadow-2xl space-y-1 z-50 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-150"
+                                        >
+                                            <div className="px-2.5 pt-1.5 pb-1 flex items-center justify-between border-b border-outline-variant/20 mb-1">
+                                                <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
+                                                    Quick Log
+                                                </span>
+                                                <span className="text-[10px] text-on-surface-variant">Hold to select</span>
+                                            </div>
+
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleSelectIntent('group')}
+                                                className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-surface-container-high transition-colors text-left group cursor-pointer"
+                                            >
+                                                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
+                                                    <AppIcon name="group" className="text-[20px]" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors">
+                                                        Group Split
+                                                    </p>
+                                                    <p className="text-[10px] text-on-surface-variant line-clamp-1">
+                                                        Split bill with room members
+                                                    </p>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleSelectIntent('single')}
+                                                className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-surface-container-high transition-colors text-left group cursor-pointer"
+                                            >
+                                                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-secondary/10 text-secondary group-hover:bg-secondary group-hover:text-on-secondary transition-colors">
+                                                    <AppIcon name="receipt" className="text-[20px]" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-xs font-bold text-on-surface group-hover:text-secondary transition-colors">
+                                                        Single Expense
+                                                    </p>
+                                                    <p className="text-[10px] text-on-surface-variant line-clamp-1">
+                                                        Personal or unshared spending
+                                                    </p>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleSelectIntent('voice')}
+                                                className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-surface-container-high transition-colors text-left group cursor-pointer"
+                                            >
+                                                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
+                                                    <AppIcon name="mic" className="text-[20px]" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <p className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors">
+                                                            Voice Log
+                                                        </p>
+                                                        <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-primary/15 text-primary uppercase tracking-wider">
+                                                            Fast
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[10px] text-on-surface-variant line-clamp-1">
+                                                        Speak phrase to auto-fill
+                                                    </p>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleSelectIntent('scan')}
+                                                className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-surface-container-high transition-colors text-left group cursor-pointer"
+                                            >
+                                                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-secondary/10 text-secondary group-hover:bg-secondary group-hover:text-on-secondary transition-colors">
+                                                    <AppIcon name="photo_camera" className="text-[20px]" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <p className="text-xs font-bold text-on-surface group-hover:text-secondary transition-colors">
+                                                            Scan Receipt
+                                                        </p>
+                                                        <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-secondary/15 text-secondary uppercase tracking-wider">
+                                                            OCR
+                                                        </span>
+                                                    </div>
+                                                    <p className="text-[10px] text-on-surface-variant line-clamp-1">
+                                                        Camera viewfinder or bill photo
+                                                    </p>
+                                                </div>
+                                            </button>
+
+                                            <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-surface-container-lowest rotate-45 border-r border-b border-outline-variant/30" />
+                                        </div>
+                                    )}
+
+                                    <button
+                                        type="button"
+                                        onClick={handleAddClick}
+                                        onTouchStart={(e) => startLongPress(e.touches[0].clientX, e.touches[0].clientY)}
+                                        onTouchMove={handleTouchMove}
+                                        onTouchEnd={cancelLongPress}
+                                        onTouchCancel={cancelLongPress}
+                                        onMouseDown={(e) => {
+                                            if (e.button === 0) startLongPress(e.clientX, e.clientY);
+                                        }}
+                                        onMouseMove={handleMouseMove}
+                                        onMouseUp={cancelLongPress}
+                                        onMouseLeave={cancelLongPress}
+                                        className="w-full flex flex-col items-center justify-center gap-0.5 min-h-[44px] group cursor-pointer"
+                                        aria-haspopup="menu"
+                                        aria-expanded={showSpeedDial}
+                                        title={showSpeedDial ? 'Tap to close' : 'Tap to add, hold for quick options'}
+                                    >
+                                        <div
+                                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 ${
+                                                showSpeedDial
+                                                    ? 'bg-primary text-on-primary ring-4 ring-primary/20 scale-110 shadow-lg'
+                                                    : isActive
+                                                      ? 'bg-primary text-on-primary ring-2 ring-primary/30 scale-105 shadow-md'
+                                                      : 'bg-primary-container text-on-primary-container group-hover:scale-105'
+                                            }`}
+                                        >
+                                            <AppIcon
+                                                name="add"
+                                                className={`text-[22px] transition-transform duration-200 ${
+                                                    showSpeedDial ? 'rotate-45' : ''
+                                                }`}
+                                            />
+                                        </div>
+                                        <span
+                                            className={`text-[10px] font-semibold transition-colors ${
+                                                showSpeedDial || isActive ? 'text-primary' : 'text-on-surface-variant'
+                                            }`}
+                                        >
+                                            {showSpeedDial ? 'Close' : tab.label}
+                                        </span>
+                                    </button>
+                                </div>
+                            );
+                        }
+
                         return (
                             <button
                                 key={tab.id}
                                 type="button"
                                 onClick={() => handleTabClick(tab.id)}
-                                className="flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[44px] group cursor-pointer"
+                                className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors cursor-pointer ${
+                                    isActive
+                                        ? 'text-primary font-bold'
+                                        : 'text-on-surface-variant hover:text-on-surface'
+                                }`}
                             >
-                                <div
-                                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-transform ${
-                                        isActive
-                                            ? 'bg-primary text-on-primary ring-2 ring-primary/30 scale-105 shadow-md'
-                                            : 'bg-primary-container text-on-primary-container group-hover:scale-105'
+                                <AppIcon
+                                    name={tab.icon}
+                                    className={`text-[21px] transition-transform ${
+                                        isActive ? 'scale-110' : ''
                                     }`}
-                                >
-                                    <AppIcon name="add" className="text-[22px]" />
-                                </div>
-                                <span
-                                    className={`text-[10px] font-semibold transition-colors ${
-                                        isActive ? 'text-primary' : 'text-on-surface-variant'
-                                    }`}
-                                >
+                                />
+                                <span className="text-[10px] font-medium tracking-tight truncate">
                                     {tab.label}
                                 </span>
                             </button>
                         );
-                    }
-
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => handleTabClick(tab.id)}
-                            className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors cursor-pointer ${
-                                isActive
-                                    ? 'text-primary font-bold'
-                                    : 'text-on-surface-variant hover:text-on-surface'
-                            }`}
-                        >
-                            <AppIcon
-                                name={tab.icon}
-                                className={`text-[21px] transition-transform ${
-                                    isActive ? 'scale-110' : ''
-                                }`}
-                            />
-                            <span className="text-[10px] font-medium tracking-tight truncate">
-                                {tab.label}
-                            </span>
-                        </button>
-                    );
-                })}
-            </div>
-        </nav>
+                    })}
+                </div>
+            </nav>
+        </>
     );
 };
 

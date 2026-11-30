@@ -60,4 +60,17 @@ export {
     type EditExpenseModalProps,
     type EditExpenseItem,
 } from './EditExpenseModal/EditExpenseModal.tsx';
+export {
+    AmbientBudgetCard,
+    type AmbientBudgetCardProps,
+} from './Budget/AmbientBudgetCard.tsx';
+export {
+    VoiceExpenseButton,
+    type VoiceExpenseButtonProps,
+} from './VoiceLogger/VoiceExpenseButton.tsx';
+export {
+    ReceiptSplitterModal,
+    type ReceiptSplitterModalProps,
+    type AppliedReceiptSplit,
+} from './ReceiptSplitter/ReceiptSplitterModal.tsx';
 

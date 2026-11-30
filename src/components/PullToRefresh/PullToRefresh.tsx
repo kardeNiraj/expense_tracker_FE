@@ -22,6 +22,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
 
     const startYRef = useRef(0);
     const startXRef = useRef(0);
+    const currentPullYRef = useRef(0);
     const isDraggingRef = useRef(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
@@ -34,6 +35,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
             if (scrollTop <= 2) {
                 startYRef.current = e.touches[0].clientY;
                 startXRef.current = e.touches[0].clientX;
+                currentPullYRef.current = 0;
                 isDraggingRef.current = true;
             }
         },
@@ -50,18 +52,23 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
             const diffX = currentX - startXRef.current;
 
             const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-            if (scrollTop <= 2 && diffY > 0 && diffY > Math.abs(diffX) * 1.2) {
+            if (scrollTop <= 2 && diffY > 0 && diffY > Math.abs(diffX) * 1.1) {
                 const distance = Math.min(maxPull, diffY * 0.42);
+                currentPullYRef.current = distance;
                 setPullY(distance);
                 setIsPulling(true);
 
-                if (e.cancelable && diffY > 10) {
+                if (e.cancelable) {
                     e.preventDefault();
                 }
-            } else if (diffY < 0) {
-                isDraggingRef.current = false;
-                setIsPulling(false);
+            } else if (diffY <= 0) {
+                // User pulled back up towards or past the top — cancel reload gesture cleanly
+                currentPullYRef.current = 0;
                 setPullY(0);
+                setIsPulling(false);
+                if (e.cancelable) {
+                    e.preventDefault();
+                }
             }
         },
         [disabled, isRefreshing, maxPull]
@@ -72,7 +79,10 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
         isDraggingRef.current = false;
         setIsPulling(false);
 
-        if (pullY >= pullThreshold && !isRefreshing) {
+        const shouldTriggerRefresh = currentPullYRef.current >= pullThreshold;
+        currentPullYRef.current = 0;
+
+        if (shouldTriggerRefresh && !isRefreshing) {
             setIsRefreshing(true);
             setPullY(48); // Hold spinner in view while refreshing
             try {
@@ -85,9 +95,10 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
                 setPullY(0);
             }
         } else {
+            // Cancelled: smoothly animate back to top
             setPullY(0);
         }
-    }, [pullY, pullThreshold, isRefreshing, onRefresh]);
+    }, [pullThreshold, isRefreshing, onRefresh]);
 
     useEffect(() => {
         const target = containerRef.current || window;

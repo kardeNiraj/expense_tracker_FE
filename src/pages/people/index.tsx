@@ -115,15 +115,15 @@ export function PeoplePage() {
                                 title={person.upiId ? 'Tap to copy UPI ID' : undefined}
                             >
                                 <div className="flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-3 min-w-0">
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
                                         <Avatar name={person.name} size="lg" />
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5">
+                                        <div className="min-w-0 flex-1">
+                                            <div className="flex items-center gap-2">
                                                 <h3 className="font-semibold text-sm text-on-surface truncate">
                                                     {person.name}
                                                 </h3>
                                                 {isCurrent && (
-                                                    <span className="text-[10px] bg-primary text-on-primary font-bold px-1.5 py-0.2 rounded-full">
+                                                    <span className="text-[10px] bg-primary text-on-primary font-bold px-2 py-0.5 rounded-full shrink-0 shadow-2xs">
                                                         You
                                                     </span>
                                                 )}
@@ -140,39 +140,55 @@ export function PeoplePage() {
                                         </div>
                                     </div>
 
-                                    {canEdit && (
-                                        <div className="flex items-center gap-1.5 shrink-0">
+                                    {person.upiId && (
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleCopy(person.upiId!);
+                                            }}
+                                            className="h-8 px-2.5 rounded-lg bg-surface-container/60 hover:bg-surface-container-high text-on-surface-variant hover:text-primary flex items-center gap-1 shrink-0 transition-colors border border-outline-variant/20 shadow-2xs text-xs font-medium cursor-pointer active:scale-95"
+                                            title="Copy UPI ID"
+                                            aria-label="Copy UPI ID"
+                                        >
+                                            <AppIcon name="content_copy" className="text-[14px]" />
+                                            <span className="hidden sm:inline">Copy</span>
+                                        </button>
+                                    )}
+                                </div>
+
+                                {canEdit && (
+                                    <div className="flex items-center gap-2 mt-3 pt-3 border-t border-outline-variant/20">
+                                        <button
+                                            type="button"
+                                            onClick={(e) => {
+                                                e.stopPropagation();
+                                                triggerHaptic('light');
+                                                setSelectedPersonForSpend(person.name);
+                                            }}
+                                            className="flex-1 h-9 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface hover:text-primary text-xs font-semibold transition-colors cursor-pointer border border-outline-variant/30 flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98]"
+                                            title="View your month-wise spend history"
+                                        >
+                                            <AppIcon name="calendar_month" className="text-[16px] text-primary" />
+                                            <span>My Spends</span>
+                                        </button>
+
+                                        {canEditUpi && (
                                             <button
                                                 type="button"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    triggerHaptic('light');
-                                                    setSelectedPersonForSpend(person.name);
+                                                    setEditingPerson(person);
+                                                    setUpiInput(person.upiId || '');
                                                 }}
-                                                className="h-8 px-2.5 rounded-lg bg-surface-container text-on-surface hover:text-primary text-xs font-semibold transition-colors cursor-pointer border border-outline-variant/20 flex items-center gap-1 shadow-2xs"
-                                                title="View your month-wise spend history"
+                                                className="flex-1 h-9 px-3 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary text-xs font-semibold transition-colors cursor-pointer border border-primary/20 flex items-center justify-center gap-1.5 shadow-2xs active:scale-[0.98]"
                                             >
-                                                <AppIcon name="calendar_month" className="text-[15px] text-primary" />
-                                                <span>My Spends</span>
+                                                <AppIcon name={person.upiId ? 'edit' : 'add'} className="text-[16px]" />
+                                                <span>{person.upiId ? 'Edit UPI' : 'Add UPI'}</span>
                                             </button>
-
-                                            {canEditUpi && (
-                                                <button
-                                                    type="button"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setEditingPerson(person);
-                                                        setUpiInput(person.upiId || '');
-                                                    }}
-                                                    className="h-8 px-2.5 rounded-lg bg-surface-container text-primary hover:bg-primary hover:text-on-primary text-xs font-semibold transition-colors cursor-pointer border border-outline-variant/20 flex items-center gap-1 shadow-2xs"
-                                                >
-                                                    <AppIcon name={person.upiId ? 'edit' : 'add'} className="text-[15px]" />
-                                                    <span>{person.upiId ? 'Edit' : 'Add UPI'}</span>
-                                                </button>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         );
                     })}

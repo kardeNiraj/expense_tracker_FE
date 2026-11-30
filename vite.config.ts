@@ -97,6 +97,29 @@ export default defineConfig(({ command, mode }) => {
             purpose: 'maskable',
           },
         ],
+        shortcuts: [
+          {
+            name: 'Record Expense',
+            short_name: 'Add Expense',
+            description: 'Log an expense or split',
+            url: '/?action=add',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }],
+          },
+          {
+            name: 'Scan UPI QR',
+            short_name: 'Scan QR',
+            description: 'Scan payment QR or invoice',
+            url: '/?action=scan',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }],
+          },
+          {
+            name: 'Switch Room',
+            short_name: 'Rooms',
+            description: 'Switch trips and groups',
+            url: '/?tab=groups',
+            icons: [{ src: '/pwa-192x192.png', sizes: '192x192' }],
+          },
+        ],
       },
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],

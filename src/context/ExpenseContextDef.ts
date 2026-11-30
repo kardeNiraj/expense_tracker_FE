@@ -72,6 +72,9 @@ export interface ExpenseContextType {
     setActiveTab: (tab: AppTab) => void;
     focusedSplitId: string | null;
     setFocusedSplitId: (splitId: string | null) => void;
+    addIntent: 'group' | 'single' | 'voice' | 'scan' | null;
+    openAddWithIntent: (intent: 'group' | 'single' | 'voice' | 'scan') => void;
+    consumeAddIntent: () => void;
     toast: { message: string; icon?: string; visible: boolean };
     showToast: (message: string, icon?: string) => void;
 }
