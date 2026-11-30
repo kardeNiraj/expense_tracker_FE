@@ -52,7 +52,7 @@ export function generateSettlementReportText({
             ? `\n\n👑 *Top Spenders (Paid Upfront):*\n${topSpendersLines.join('\n')}`
             : '';
 
-    let duesSection = '';
+    let duesSection: string;
     if (rawPendingCount === 0 || activeSplits.length === 0) {
         duesSection = `\n\n🎉 *All balances settled!* No pending dues in this room.`;
     } else if (pairs.length === 0) {

@@ -31,8 +31,20 @@ export const BottomNav: React.FC = () => {
         return () => window.removeEventListener('keydown', handleKeyDown);
     }, [showSpeedDial]);
 
+    // Cleanup long-press timer on unmount
+    useEffect(() => {
+        return () => {
+            if (longPressTimerRef.current) {
+                clearTimeout(longPressTimerRef.current);
+            }
+        };
+    }, []);
+
     const handleTabClick = (tabId: AppTab) => {
         triggerHaptic('light');
+        if (showSpeedDial) {
+            setShowSpeedDial(false);
+        }
         setActiveTab(tabId);
     };
 
@@ -112,7 +124,7 @@ export const BottomNav: React.FC = () => {
             {/* Backdrop overlay for quick options speed dial */}
             {showSpeedDial && (
                 <div
-                    className="fixed inset-0 z-45 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150"
+                    className="fixed inset-0 z-45 bg-black/40 backdrop-blur-xs animate-in fade-in duration-150 touch-none"
                     onClick={() => setShowSpeedDial(false)}
                     aria-hidden="true"
                 />

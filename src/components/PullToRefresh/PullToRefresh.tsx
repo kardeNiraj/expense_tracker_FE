@@ -23,20 +23,34 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
     const startYRef = useRef(0);
     const startXRef = useRef(0);
     const currentPullYRef = useRef(0);
-    const isDraggingRef = useRef(false);
+    const canPullRef = useRef(false);
+    const isPullingRef = useRef(false);
     const containerRef = useRef<HTMLDivElement>(null);
 
     const progress = Math.min(1, pullY / pullThreshold);
 
+    const getScrollTop = () => {
+        return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
+    };
+
     const handleTouchStart = useCallback(
         (e: TouchEvent) => {
-            if (disabled || isRefreshing) return;
-            const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-            if (scrollTop <= 2) {
+            if (disabled || isRefreshing) {
+                canPullRef.current = false;
+                isPullingRef.current = false;
+                return;
+            }
+
+            // Only consider pull-to-refresh if single touch and page is scrolled to the absolute top
+            if (e.touches.length === 1 && getScrollTop() <= 2) {
                 startYRef.current = e.touches[0].clientY;
                 startXRef.current = e.touches[0].clientX;
                 currentPullYRef.current = 0;
-                isDraggingRef.current = true;
+                canPullRef.current = true;
+                isPullingRef.current = false;
+            } else {
+                canPullRef.current = false;
+                isPullingRef.current = false;
             }
         },
         [disabled, isRefreshing]
@@ -44,30 +58,62 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
 
     const handleTouchMove = useCallback(
         (e: TouchEvent) => {
-            if (!isDraggingRef.current || isRefreshing || disabled) return;
+            if (!canPullRef.current || disabled || isRefreshing || e.touches.length !== 1) return;
 
             const currentY = e.touches[0].clientY;
             const currentX = e.touches[0].clientX;
             const diffY = currentY - startYRef.current;
             const diffX = currentX - startXRef.current;
 
-            const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
-            if (scrollTop <= 2 && diffY > 0 && diffY > Math.abs(diffX) * 1.1) {
-                const distance = Math.min(maxPull, diffY * 0.42);
-                currentPullYRef.current = distance;
-                setPullY(distance);
-                setIsPulling(true);
-
-                if (e.cancelable) {
-                    e.preventDefault();
+            // 1. If not yet actively pulling:
+            if (!isPullingRef.current) {
+                // If moving UP (diffY <= 0), user wants to scroll DOWN normal page content.
+                // Disarm immediately so native scrolling is never hindered!
+                if (diffY <= 0) {
+                    canPullRef.current = false;
+                    return;
                 }
-            } else if (diffY <= 0) {
-                // User pulled back up towards or past the top — cancel reload gesture cleanly
-                currentPullYRef.current = 0;
-                setPullY(0);
-                setIsPulling(false);
-                if (e.cancelable) {
-                    e.preventDefault();
+
+                // If moving horizontally (diffX >= diffY), user is swiping tabs or cards. Disarm!
+                if (Math.abs(diffX) >= diffY) {
+                    canPullRef.current = false;
+                    return;
+                }
+
+                // If page scrolled down in the meantime, disarm.
+                if (getScrollTop() > 2) {
+                    canPullRef.current = false;
+                    return;
+                }
+
+                // Require intentional downward movement (> 8px and vertical dominant) before engaging
+                if (diffY > 8 && diffY > Math.abs(diffX) * 1.3) {
+                    isPullingRef.current = true;
+                } else {
+                    return;
+                }
+            }
+
+            // 2. We are actively engaged in pulling down:
+            if (isPullingRef.current) {
+                if (diffY > 0) {
+                    const distance = Math.min(maxPull, (diffY - 8) * 0.42);
+                    currentPullYRef.current = distance;
+                    setPullY(distance);
+                    setIsPulling(true);
+
+                    // Prevent native rubber-band conflict ONLY while actively pulling down
+                    if (e.cancelable) {
+                        e.preventDefault();
+                    }
+                } else {
+                    // User pushed back up past the start point: cleanly cancel the reload gesture
+                    currentPullYRef.current = 0;
+                    setPullY(0);
+                    setIsPulling(false);
+                    isPullingRef.current = false;
+                    canPullRef.current = false;
+                    // NEVER call e.preventDefault() here so upward momentum can scroll normally
                 }
             }
         },
@@ -75,14 +121,15 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
     );
 
     const handleTouchEnd = useCallback(async () => {
-        if (!isDraggingRef.current) return;
-        isDraggingRef.current = false;
-        setIsPulling(false);
+        const wasPulling = isPullingRef.current;
+        const triggerY = currentPullYRef.current;
 
-        const shouldTriggerRefresh = currentPullYRef.current >= pullThreshold;
+        canPullRef.current = false;
+        isPullingRef.current = false;
+        setIsPulling(false);
         currentPullYRef.current = 0;
 
-        if (shouldTriggerRefresh && !isRefreshing) {
+        if (wasPulling && triggerY >= pullThreshold && !isRefreshing && !disabled) {
             setIsRefreshing(true);
             setPullY(48); // Hold spinner in view while refreshing
             try {
@@ -95,10 +142,10 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
                 setPullY(0);
             }
         } else {
-            // Cancelled: smoothly animate back to top
+            // Cancelled or below threshold: smoothly animate back to top
             setPullY(0);
         }
-    }, [pullThreshold, isRefreshing, onRefresh]);
+    }, [pullThreshold, isRefreshing, disabled, onRefresh]);
 
     useEffect(() => {
         const target = containerRef.current || window;

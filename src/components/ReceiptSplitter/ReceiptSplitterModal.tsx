@@ -110,12 +110,23 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
     }, [isCameraActive]);
 
     useEffect(() => {
+        if (!isOpen) {
+            stopLiveCamera();
+        }
+    }, [isOpen]);
+
+    useEffect(() => {
         return () => {
             if (streamRef.current) {
                 streamRef.current.getTracks().forEach((t) => t.stop());
             }
         };
     }, []);
+
+    const handleClose = () => {
+        stopLiveCamera();
+        onClose();
+    };
 
     if (!isOpen) return null;
 
@@ -262,7 +273,7 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
     return (
         <div
             className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
-            onClick={onClose}
+            onClick={handleClose}
         >
             <div
                 onClick={(e) => e.stopPropagation()}
@@ -285,7 +296,7 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
                     </div>
                     <button
                         type="button"
-                        onClick={onClose}
+                        onClick={handleClose}
                         className="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center cursor-pointer text-on-surface-variant transition-colors"
                         aria-label="Close modal"
                     >

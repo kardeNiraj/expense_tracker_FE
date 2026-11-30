@@ -319,7 +319,7 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const params = new URLSearchParams(window.location.search);
             const tabParam = params.get('tab');
             const actionParam = params.get('action');
-            let nextTab: AppTab | null = null;
+            let nextTab: AppTab | null;
             if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'groups', 'admin', 'privacy', 'terms'].includes(tabParam)) {
                 nextTab = tabParam as AppTab;
             } else if (actionParam === 'add') {

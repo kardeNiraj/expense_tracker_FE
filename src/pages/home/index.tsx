@@ -190,10 +190,9 @@ export function Dashboard() {
         };
     }, [setActivePerson]);
 
-    // Reset animation sanity registry and category filter on context switch (switching room or active person)
+    // Reset animation sanity registry on context switch (switching room or active person)
     useEffect(() => {
         resetAnimationSanityRegistry();
-        setSelectedCategory('ALL');
     }, [activeGroup?.groupId, activePerson]);
 
     const visibleSplits = useMemo(

@@ -144,12 +144,20 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
                 recognitionRef.current?.start();
                 setIsListening(true);
             } catch {
-                // In case it was already active
-                recognitionRef.current?.stop();
-                setTimeout(() => {
-                    recognitionRef.current?.start();
-                    setIsListening(true);
-                }, 100);
+                // In case it was already active, attempt one clean restart
+                try {
+                    recognitionRef.current?.stop();
+                    setTimeout(() => {
+                        try {
+                            recognitionRef.current?.start();
+                            setIsListening(true);
+                        } catch {
+                            setIsListening(false);
+                        }
+                    }, 100);
+                } catch {
+                    setIsListening(false);
+                }
             }
         }
     };
