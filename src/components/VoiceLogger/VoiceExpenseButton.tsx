@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppIcon } from '../Icon/AppIcon';
 import { triggerHaptic } from '../../utils/haptics';
+import { useOfflineSync } from '../../utils/useOfflineSync';
 import { parseVoiceExpense, type ParsedVoiceExpense } from '../../utils/voiceExpenseParser';
 
 // Cross-browser SpeechRecognition types
@@ -58,14 +59,66 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
     autoStart,
     onAutoStartConsumed,
 }) => {
+    const { isOnline } = useOfflineSync();
     const [isListening, setIsListening] = useState(false);
     const [interimText, setInterimText] = useState('');
-    const [isSupported, setIsSupported] = useState(true);
+    const [isSupported] = useState(() => {
+        if (typeof window === 'undefined') return false;
+        const win = window as unknown as {
+            SpeechRecognition?: SpeechRecognitionConstructor;
+            webkitSpeechRecognition?: SpeechRecognitionConstructor;
+        };
+        return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
+    });
     const [showFallbackModal, setShowFallbackModal] = useState(false);
     const [fallbackText, setFallbackText] = useState('');
 
     const recognitionRef = useRef<ISpeechRecognition | null>(null);
     const finalizedRef = useRef(false);
+    const latestTranscriptRef = useRef('');
+    const stopSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const hadErrorRef = useRef(false);
+    const suppressNoSpeechModalRef = useRef(false);
+    const isListeningRef = useRef(false);
+
+    useEffect(() => {
+        isListeningRef.current = isListening;
+    }, [isListening]);
+
+    // Always point to latest props/callbacks inside SpeechRecognition event handlers
+    const propsRef = useRef({ people, detectCategory, onExpenseParsed, onToast, onAutoStartConsumed });
+    useEffect(() => {
+        propsRef.current = { people, detectCategory, onExpenseParsed, onToast, onAutoStartConsumed };
+    }, [people, detectCategory, onExpenseParsed, onToast, onAutoStartConsumed]);
+
+    const finalizeTranscript = useCallback((text: string) => {
+        const clean = text.trim();
+        if (finalizedRef.current || !clean) return;
+        finalizedRef.current = true;
+        const { people: p, detectCategory: dc, onExpenseParsed: cb, onToast: toast } = propsRef.current;
+        const parsed = parseVoiceExpense(clean, p, dc);
+        cb(parsed);
+        triggerHaptic('success');
+        if (parsed.amount) {
+            toast(
+                `Voice filled: ₹${parsed.amount} for "${parsed.description}"${
+                    parsed.category ? ` (${parsed.category})` : ''
+                }`,
+                'record_voice_over'
+            );
+        } else {
+            toast(`Voice filled: "${parsed.description}" (enter amount if needed)`, 'record_voice_over');
+        }
+        latestTranscriptRef.current = '';
+        setInterimText('');
+    }, []);
+
+    const clearStopTimer = () => {
+        if (stopSafetyTimerRef.current) {
+            clearTimeout(stopSafetyTimerRef.current);
+            stopSafetyTimerRef.current = null;
+        }
+    };
 
     useEffect(() => {
         const SpeechRec =
@@ -73,7 +126,6 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
             (window as unknown as { webkitSpeechRecognition?: SpeechRecognitionConstructor }).webkitSpeechRecognition;
 
         if (!SpeechRec) {
-            setIsSupported(false);
             return;
         }
 
@@ -85,100 +137,185 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
             rec.lang = userLang.startsWith('en') ? userLang : 'en-IN';
 
             rec.onresult = (event: SpeechRecognitionEvent) => {
-                let current = '';
-                for (let i = event.resultIndex; i < event.results.length; i++) {
+                // Always accumulate full results from index 0 so earlier words aren't dropped
+                const parts: string[] = [];
+                let allFinal = true;
+                for (let i = 0; i < event.results.length; i++) {
                     const res = event.results[i];
-                    if (res && res[0]) {
-                        current += res[0].transcript;
+                    if (res && res[0]?.transcript) {
+                        parts.push(res[0].transcript.trim());
+                    }
+                    if (!res?.isFinal) {
+                        allFinal = false;
                     }
                 }
-                setInterimText(current);
+                const combined = parts.join(' ').trim();
+                if (combined) {
+                    latestTranscriptRef.current = combined;
+                    setInterimText(combined);
+                }
+                if (allFinal && combined) {
+                    clearStopTimer();
+                    try {
+                        recognitionRef.current?.stop();
+                    } catch {
+                        // Ignore
+                    }
+                    setIsListening(false);
+                    finalizeTranscript(combined);
+                }
             };
 
             rec.onend = () => {
+                clearStopTimer();
                 setIsListening(false);
+                const captured = latestTranscriptRef.current.trim();
+                const suppress = suppressNoSpeechModalRef.current;
+                suppressNoSpeechModalRef.current = false;
+
+                if (captured && !finalizedRef.current) {
+                    finalizeTranscript(captured);
+                } else if (!captured && !hadErrorRef.current && !finalizedRef.current && !suppress) {
+                    // Browser speech stopped cleanly with 0 recognized words — offer Smart Phrase input
+                    propsRef.current.onToast('No speech heard — try speaking again or type your phrase.', 'mic_off');
+                    setShowFallbackModal(true);
+                }
             };
 
             rec.onerror = (event: SpeechRecognitionErrorEvent) => {
+                clearStopTimer();
+                hadErrorRef.current = true;
                 setIsListening(false);
-                if (event.error === 'not-allowed') {
-                    onToast('Microphone access denied in browser settings', 'mic_off');
-                } else if (event.error === 'network') {
-                    onToast('Browser speech service unreachable. You can type the phrase directly!', 'wifi_off');
+                const captured = latestTranscriptRef.current.trim();
+                if (captured && !finalizedRef.current) {
+                    finalizeTranscript(captured);
+                    return;
+                }
+
+                if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                    propsRef.current.onToast('Microphone access denied. Type the phrase instead!', 'mic_off');
                     setShowFallbackModal(true);
-                } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
-                    onToast(`Voice input notice: ${event.error}`, 'info');
+                } else if (event.error === 'network') {
+                    propsRef.current.onToast('Speech service unreachable — type your expense phrase below!', 'wifi_off');
+                    setShowFallbackModal(true);
+                } else if (event.error === 'no-speech') {
+                    propsRef.current.onToast('No speech detected. Tap to speak closer or type it in!', 'mic_off');
+                    setShowFallbackModal(true);
+                } else if (event.error !== 'aborted') {
+                    propsRef.current.onToast(`Voice input (${event.error}) — type your phrase below.`, 'info');
+                    setShowFallbackModal(true);
                 }
             };
 
             recognitionRef.current = rec;
         } catch {
-            setIsSupported(false);
+            recognitionRef.current = null;
         }
 
         return () => {
+            clearStopTimer();
             if (recognitionRef.current) {
-                recognitionRef.current.abort();
+                try {
+                    recognitionRef.current.abort();
+                } catch {
+                    // Ignore cleanup abort error
+                }
             }
         };
-    }, [onToast]);
+    }, [finalizeTranscript]);
 
-    const handleToggleListening = () => {
-        if (!isSupported) {
+    // Abort active listening cleanly if network drops mid-utterance
+    useEffect(() => {
+        if (!isOnline && isListeningRef.current && recognitionRef.current) {
+            clearStopTimer();
+            suppressNoSpeechModalRef.current = true;
+            hadErrorRef.current = true;
+            try {
+                recognitionRef.current.abort();
+            } catch {
+                // Ignore
+            }
+            propsRef.current.onToast('Internet disconnected — voice input stopped.', 'cloud_off');
+        }
+    }, [isOnline]);
+
+    const startListening = useCallback(() => {
+        if (!isOnline) {
+            propsRef.current.onToast('Voice input requires an active internet connection. Use Type Phrase instead!', 'cloud_off');
+            return;
+        }
+        if (!isSupported || !recognitionRef.current) {
             setShowFallbackModal(true);
             return;
         }
 
-        if (isListening) {
-            triggerHaptic('light');
-            recognitionRef.current?.stop();
-            setIsListening(false);
-            if (interimText.trim()) {
-                finalizeTranscript(interimText.trim());
-            }
-        } else {
-            triggerHaptic('medium');
-            finalizedRef.current = false;
-            setInterimText('');
+        triggerHaptic('medium');
+        finalizedRef.current = false;
+        hadErrorRef.current = false;
+        suppressNoSpeechModalRef.current = false;
+        latestTranscriptRef.current = '';
+        setInterimText('');
+
+        try {
+            recognitionRef.current.start();
+            setIsListening(true);
+        } catch {
+            // In case an active session hadn't fully settled, abort first then restart
             try {
-                recognitionRef.current?.start();
-                setIsListening(true);
+                suppressNoSpeechModalRef.current = true;
+                recognitionRef.current.abort();
+                setTimeout(() => {
+                    suppressNoSpeechModalRef.current = false;
+                    try {
+                        recognitionRef.current?.start();
+                        setIsListening(true);
+                    } catch {
+                        setIsListening(false);
+                        setShowFallbackModal(true);
+                    }
+                }, 140);
             } catch {
-                // In case it was already active, attempt one clean restart
-                try {
-                    recognitionRef.current?.stop();
-                    setTimeout(() => {
-                        try {
-                            recognitionRef.current?.start();
-                            setIsListening(true);
-                        } catch {
-                            setIsListening(false);
-                        }
-                    }, 100);
-                } catch {
-                    setIsListening(false);
-                }
+                suppressNoSpeechModalRef.current = false;
+                setIsListening(false);
+                setShowFallbackModal(true);
             }
         }
+    }, [isOnline, isSupported]);
+
+    const stopListening = () => {
+        triggerHaptic('light');
+        // Ask browser to flush final audio buffer & emit final onresult -> onend
+        try {
+            recognitionRef.current?.stop();
+        } catch {
+            // Fall through to safety timeout
+        }
+
+        // Safety timer: some mobile WebViews fail to fire onend promptly after stop()
+        clearStopTimer();
+        stopSafetyTimerRef.current = setTimeout(() => {
+            suppressNoSpeechModalRef.current = true;
+            try {
+                recognitionRef.current?.abort();
+            } catch {
+                // Ignore
+            }
+            setIsListening(false);
+            const captured = latestTranscriptRef.current.trim();
+            if (captured && !finalizedRef.current) {
+                finalizeTranscript(captured);
+            } else if (!finalizedRef.current) {
+                setShowFallbackModal(true);
+            }
+        }, 550);
     };
 
-    const finalizeTranscript = (text: string) => {
-        if (finalizedRef.current || !text.trim()) return;
-        finalizedRef.current = true;
-        const parsed = parseVoiceExpense(text.trim(), people, detectCategory);
-        onExpenseParsed(parsed);
-        triggerHaptic('success');
-        if (parsed.amount) {
-            onToast(
-                `Logged: ₹${parsed.amount} for "${parsed.description}"${
-                    parsed.category ? ` (${parsed.category})` : ''
-                }`,
-                'record_voice_over'
-            );
+    const handleToggleListening = () => {
+        if (isListening) {
+            stopListening();
         } else {
-            onToast(`Filled: "${parsed.description}"`, 'record_voice_over');
+            startListening();
         }
-        setInterimText('');
     };
 
     const handleApplyFallback = (e: React.FormEvent) => {
@@ -193,49 +330,86 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
         setShowFallbackModal(false);
     };
 
-    // When voice ends and we have final text
-    useEffect(() => {
-        if (!isListening && interimText.trim()) {
-            finalizeTranscript(interimText.trim());
-        }
-    }, [isListening]);
-
     // Handle auto-start trigger when launched via long-press quick option
     useEffect(() => {
-        if (autoStart && !isListening) {
-            handleToggleListening();
-            onAutoStartConsumed?.();
-        }
-    }, [autoStart]);
+        if (!autoStart || isListeningRef.current) return;
+        const timer = setTimeout(() => {
+            if (isOnline && !isListeningRef.current) {
+                startListening();
+            } else if (!isOnline) {
+                propsRef.current.onToast('Voice Log is unavailable offline. Type phrase instead!', 'cloud_off');
+            }
+            propsRef.current.onAutoStartConsumed?.();
+        }, 50);
+        return () => clearTimeout(timer);
+    }, [autoStart, isOnline, startListening]);
 
     return (
         <div className="relative inline-flex items-center gap-1">
             <button
                 type="button"
                 onClick={handleToggleListening}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer shadow-xs active:scale-95 ${
-                    isListening
-                        ? 'bg-error text-on-error animate-pulse shadow-md ring-4 ring-error/20'
-                        : 'bg-primary/10 hover:bg-primary/15 text-primary border border-primary/20'
+                disabled={!isOnline && !isListening}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold transition-colors shadow-xs ${
+                    !isOnline && !isListening
+                        ? 'bg-surface-container text-on-surface-variant border border-outline-variant/30 opacity-50 cursor-not-allowed'
+                        : isListening
+                          ? 'bg-error text-on-error animate-pulse shadow-md ring-4 ring-error/20 cursor-pointer active:scale-95'
+                          : 'bg-primary/10 hover:bg-primary/15 text-primary border border-primary/20 cursor-pointer active:scale-95'
                 }`}
-                title={isListening ? 'Tap to finish voice input' : 'Speak expense to auto-fill'}
+                title={
+                    !isOnline && !isListening
+                        ? 'Voice Log requires internet connection'
+                        : isListening
+                          ? 'Tap to finish voice input'
+                          : 'Speak expense to auto-fill'
+                }
             >
                 <AppIcon
-                    name={isListening ? 'graphic_eq' : 'mic'}
-                    className={`text-[17px] ${isListening ? 'animate-bounce' : ''}`}
+                    name={!isOnline && !isListening ? 'cloud_off' : isListening ? 'close' : 'mic'}
+                    className="text-[16px]"
                 />
-                <span>{isListening ? 'Listening...' : 'Voice Log'}</span>
+                <span>{!isOnline && !isListening ? 'Offline' : isListening ? 'Stop & Fill' : 'Voice Log'}</span>
+            </button>
+
+            <button
+                type="button"
+                onClick={() => {
+                    triggerHaptic('light');
+                    if (isListening) {
+                        clearStopTimer();
+                        hadErrorRef.current = true;
+                        try {
+                            recognitionRef.current?.abort();
+                        } catch {
+                            // Ignore
+                        }
+                        setIsListening(false);
+                    }
+                    setFallbackText(latestTranscriptRef.current || '');
+                    setShowFallbackModal(true);
+                }}
+                className="w-7 h-7 rounded-full bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-on-surface-variant hover:text-primary flex items-center justify-center cursor-pointer transition-colors"
+                title="Type phrase instead of speaking"
+                aria-label="Type expense phrase"
+            >
+                <AppIcon name="edit" className="text-[14px]" />
             </button>
 
             {/* Live speech preview overlay bubble */}
-            {isListening && interimText && (
-                <div className="absolute left-0 bottom-9 z-50 min-w-[220px] max-w-xs p-2.5 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-xl text-xs text-on-surface font-medium animate-card-soft">
-                    <div className="flex items-center gap-1 text-[10px] font-bold text-error mb-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-error animate-ping" />
-                        <span>Hearing:</span>
+            {isListening && (
+                <div className="fixed sm:absolute left-4 right-4 sm:left-auto sm:right-0 bottom-20 sm:bottom-10 z-50 sm:w-72 p-3 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-xl text-xs text-on-surface font-medium animate-card-soft">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-error uppercase tracking-wider">
+                            <span className="w-2 h-2 rounded-full bg-error animate-ping" />
+                            <span>Listening...</span>
+                        </div>
+                        <span className="text-[10px] text-on-surface-variant">Tap Stop &amp; Fill when done</span>
                     </div>
                     <p className="italic text-on-surface-variant line-clamp-2">
-                        "{interimText}"
+                        {interimText
+                            ? `"${interimText}"`
+                            : 'Say e.g. "Perfume from D-Mart for 250 rupees"'}
                     </p>
                 </div>
             )}
@@ -253,7 +427,7 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <div className="w-7 h-7 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                                    <AppIcon name="record_voice_over" className="text-[17px]" />
+                                    <AppIcon name="mic" className="text-[17px]" />
                                 </div>
                                 <h3 className="text-sm font-bold text-on-surface font-headline">
                                     Smart Fill by Phrase
@@ -269,7 +443,7 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
                         </div>
 
                         <p className="text-xs text-on-surface-variant leading-relaxed">
-                            Type or paste your spoken expense phrase to auto-detect amount, category, and members:
+                            Type or dictate a natural phrase (or use your mobile keyboard&apos;s mic!) to auto-fill amount, category, and split members:
                         </p>
 
                         <form onSubmit={handleApplyFallback} className="space-y-3">
@@ -278,7 +452,7 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
                                 autoFocus
                                 value={fallbackText}
                                 onChange={(e) => setFallbackText(e.target.value)}
-                                placeholder="e.g. Paid 450 rupees for lunch with rahul"
+                                placeholder='e.g. "Perfume from D-Mart for 250 rupees"'
                                 className="w-full h-10 px-3 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:outline-none focus:border-primary"
                             />
                             <div className="flex items-center justify-end gap-2">
@@ -293,7 +467,7 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
                                     type="submit"
                                     className="px-3.5 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary-container cursor-pointer"
                                 >
-                                    Auto-Fill
+                                    Auto-Fill Form
                                 </button>
                             </div>
                         </form>
@@ -303,3 +477,5 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
         </div>
     );
 };
+
+export default VoiceExpenseButton;

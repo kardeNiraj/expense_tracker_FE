@@ -16,6 +16,7 @@ import {
     type AppliedReceiptSplit,
 } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
+import { useOfflineSync } from '../../utils/useOfflineSync';
 import { DEFAULT_CATEGORIES } from '../../config';
 import type { ParsedVoiceExpense } from '../../utils/voiceExpenseParser';
 
@@ -284,9 +285,16 @@ const CATEGORY_KEYWORDS: Record<string, string[]> = {
         'keychain',
         'keepsake',
         'backpack',
+        'perfume',
+        'fragrance',
+        'deodorant',
+        'cosmetics',
+        'skincare',
     ],
     'Groceries & Supplies': [
         'groceries & supplies',
+        'd-mart',
+        'dmart',
         'disposable items',
         'disposable item',
         'snacks in bulk',
@@ -521,6 +529,7 @@ export function AddPage() {
         addIntent,
         consumeAddIntent,
     } = useExpense();
+    const { isOnline } = useOfflineSync();
     const [mode, setMode] = useState<'expense' | 'split'>('split');
     const [autoStartVoice, setAutoStartVoice] = useState(false);
 
@@ -588,10 +597,14 @@ export function AddPage() {
         } else if (addIntent === 'voice') {
             setAutoStartVoice(true);
         } else if (addIntent === 'scan') {
-            setShowReceiptSplitter(true);
+            if (isOnline) {
+                setShowReceiptSplitter(true);
+            } else {
+                showToast('Receipt photo OCR requires an internet connection', 'cloud_off');
+            }
         }
         consumeAddIntent();
-    }, [addIntent, consumeAddIntent]);
+    }, [addIntent, consumeAddIntent, isOnline, showToast]);
 
     const addExpenseMutation = useAddExpenseMutation();
     const addSplitMutation = useAddSplitMutation();
@@ -1009,22 +1022,31 @@ export function AddPage() {
             </div>
 
             {/* Smart Fast Input: Voice Logging & Camera Receipt Splitter */}
-            <div className="flex items-center justify-between gap-2 px-1 py-0.5">
+            <div className="flex items-center justify-between flex-wrap gap-2 px-1 py-0.5">
                 <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
                     Smart Fill
                 </span>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center flex-wrap gap-1.5">
                     <button
                         type="button"
+                        disabled={!isOnline}
                         onClick={() => {
                             triggerHaptic('light');
                             setShowReceiptSplitter(true);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-secondary/10 hover:bg-secondary/15 text-secondary border border-secondary/20 transition-colors cursor-pointer shadow-xs active:scale-95"
-                        title="Scan check / receipt to claim individual dishes"
+                        className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold border transition-colors shadow-xs ${
+                            !isOnline
+                                ? 'bg-surface-container text-on-surface-variant border-outline-variant/30 opacity-50 cursor-not-allowed'
+                                : 'bg-secondary/10 hover:bg-secondary/15 text-secondary border-secondary/20 cursor-pointer active:scale-95'
+                        }`}
+                        title={
+                            isOnline
+                                ? 'Scan check / receipt to claim individual dishes'
+                                : 'Receipt OCR requires internet connection'
+                        }
                     >
-                        <AppIcon name="receipt_long" className="text-[16px]" />
-                        <span>Scan Receipt</span>
+                        <AppIcon name={isOnline ? 'receipt_long' : 'cloud_off'} className="text-[16px]" />
+                        <span>{isOnline ? 'Scan Receipt' : 'Scan (Offline)'}</span>
                     </button>
                     <VoiceExpenseButton
                         people={people}

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useExpense } from '../../context';
 import type { AppTab } from '../../context/ExpenseContextDef';
 import { triggerHaptic } from '../../utils/haptics';
+import { useOfflineSync } from '../../utils/useOfflineSync';
 import { AppIcon } from '../Icon/AppIcon';
 
 export const BottomNav: React.FC = () => {
@@ -13,6 +14,7 @@ export const BottomNav: React.FC = () => {
         isRoomClosed,
         openAddWithIntent,
     } = useExpense();
+    const { isOnline } = useOfflineSync();
 
     const [showSpeedDial, setShowSpeedDial] = useState(false);
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -198,23 +200,40 @@ export const BottomNav: React.FC = () => {
                                             <button
                                                 type="button"
                                                 role="menuitem"
+                                                disabled={!isOnline}
                                                 onClick={() => handleSelectIntent('voice')}
-                                                className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-surface-container-high transition-colors text-left group cursor-pointer"
+                                                className={`w-full flex items-center gap-3 p-2.5 rounded-2xl transition-colors text-left group ${
+                                                    !isOnline
+                                                        ? 'opacity-50 cursor-not-allowed'
+                                                        : 'hover:bg-surface-container-high cursor-pointer'
+                                                }`}
                                             >
-                                                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
-                                                    <AppIcon name="mic" className="text-[20px]" />
+                                                <div
+                                                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                                                        !isOnline
+                                                            ? 'bg-surface-container text-on-surface-variant'
+                                                            : 'bg-primary/10 text-primary group-hover:bg-primary group-hover:text-on-primary'
+                                                    }`}
+                                                >
+                                                    <AppIcon name={!isOnline ? 'cloud_off' : 'mic'} className="text-[20px]" />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-1.5">
                                                         <p className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors">
                                                             Voice Log
                                                         </p>
-                                                        <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-primary/15 text-primary uppercase tracking-wider">
-                                                            Fast
+                                                        <span
+                                                            className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider ${
+                                                                !isOnline
+                                                                    ? 'bg-outline-variant/25 text-on-surface-variant'
+                                                                    : 'bg-primary/15 text-primary'
+                                                            }`}
+                                                        >
+                                                            {!isOnline ? 'Offline' : 'Fast'}
                                                         </span>
                                                     </div>
                                                     <p className="text-[10px] text-on-surface-variant line-clamp-1">
-                                                        Speak phrase to auto-fill
+                                                        {!isOnline ? 'Requires internet connection' : 'Speak phrase to auto-fill'}
                                                     </p>
                                                 </div>
                                             </button>
@@ -222,23 +241,40 @@ export const BottomNav: React.FC = () => {
                                             <button
                                                 type="button"
                                                 role="menuitem"
+                                                disabled={!isOnline}
                                                 onClick={() => handleSelectIntent('scan')}
-                                                className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-surface-container-high transition-colors text-left group cursor-pointer"
+                                                className={`w-full flex items-center gap-3 p-2.5 rounded-2xl transition-colors text-left group ${
+                                                    !isOnline
+                                                        ? 'opacity-50 cursor-not-allowed'
+                                                        : 'hover:bg-surface-container-high cursor-pointer'
+                                                }`}
                                             >
-                                                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-secondary/10 text-secondary group-hover:bg-secondary group-hover:text-on-secondary transition-colors">
-                                                    <AppIcon name="photo_camera" className="text-[20px]" />
+                                                <div
+                                                    className={`w-9 h-9 rounded-xl flex items-center justify-center transition-colors ${
+                                                        !isOnline
+                                                            ? 'bg-surface-container text-on-surface-variant'
+                                                            : 'bg-secondary/10 text-secondary group-hover:bg-secondary group-hover:text-on-secondary'
+                                                    }`}
+                                                >
+                                                    <AppIcon name={!isOnline ? 'cloud_off' : 'photo_camera'} className="text-[20px]" />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-1.5">
                                                         <p className="text-xs font-bold text-on-surface group-hover:text-secondary transition-colors">
                                                             Scan Receipt
                                                         </p>
-                                                        <span className="text-[9px] px-1.5 py-0.2 rounded-full font-bold bg-secondary/15 text-secondary uppercase tracking-wider">
-                                                            OCR
+                                                        <span
+                                                            className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider ${
+                                                                !isOnline
+                                                                    ? 'bg-outline-variant/25 text-on-surface-variant'
+                                                                    : 'bg-secondary/15 text-secondary'
+                                                            }`}
+                                                        >
+                                                            {!isOnline ? 'Offline' : 'OCR'}
                                                         </span>
                                                     </div>
                                                     <p className="text-[10px] text-on-surface-variant line-clamp-1">
-                                                        Camera viewfinder or bill photo
+                                                        {!isOnline ? 'Requires internet connection' : 'Camera viewfinder or bill photo'}
                                                     </p>
                                                 </div>
                                             </button>

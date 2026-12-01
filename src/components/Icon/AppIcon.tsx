@@ -12,6 +12,10 @@ const ICON_ALIASES: Record<string, string> = {
     cloud_queue: 'cloud',
     help_outline: 'help',
     terrain: 'filter_hdr',
+    record_voice_over: 'mic',
+    graphic_eq: 'mic',
+    mic_off: 'mic',
+    wifi_off: 'cloud_off',
 };
 
 const FALLBACK_ICON_NAME = 'receipt_long';

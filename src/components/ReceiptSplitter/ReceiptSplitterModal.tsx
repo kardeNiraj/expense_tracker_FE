@@ -1,8 +1,10 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { AppIcon } from '../Icon/AppIcon';
 import { triggerHaptic } from '../../utils/haptics';
+import { useOfflineSync } from '../../utils/useOfflineSync';
 import {
     parseReceiptText,
+    preprocessReceiptImage,
     calculateReceiptShares,
     type ReceiptLineItem,
 } from '../../utils/receiptParser';
@@ -23,18 +25,30 @@ export interface ReceiptSplitterModalProps {
     onToast: (msg: string, icon?: string) => void;
 }
 
-export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
-    isOpen,
+export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = (props) => {
+    if (!props.isOpen) return null;
+    return <ReceiptSplitterModalContent {...props} />;
+};
+
+const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
     onClose,
     people,
     activePerson,
     onApplySplit,
     onToast,
 }) => {
+    const { isOnline } = useOfflineSync();
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [rawText, setRawText] = useState('');
     const [showTextInput, setShowTextInput] = useState(false);
     const [items, setItems] = useState<ReceiptLineItem[]>([]);
+
+    // Client-side OCR progress state
+    const [isScanningOcr, setIsScanningOcr] = useState(false);
+    const [ocrProgress, setOcrProgress] = useState(0);
+    const [ocrStatus, setOcrStatus] = useState('');
+    const ocrRunIdRef = useRef(0);
+    const ocrWorkerRef = useRef<{ terminate: () => Promise<unknown> } | null>(null);
 
     // Live Camera Viewfinder State
     const [isCameraActive, setIsCameraActive] = useState(false);
@@ -53,6 +67,128 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
         () => calculateReceiptShares(items, people),
         [items, people]
     );
+
+    const stopLiveCamera = () => {
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach((track) => track.stop());
+            streamRef.current = null;
+        }
+        setIsCameraActive(false);
+    };
+
+    const cancelActiveOcr = () => {
+        ocrRunIdRef.current += 1;
+        setIsScanningOcr(false);
+        setOcrProgress(0);
+        setOcrStatus('');
+        if (ocrWorkerRef.current) {
+            const worker = ocrWorkerRef.current;
+            ocrWorkerRef.current = null;
+            void worker.terminate().catch(() => {});
+        }
+    };
+
+    const resetModalState = () => {
+        stopLiveCamera();
+        cancelActiveOcr();
+        setImagePreview(null);
+        setRawText('');
+        setShowTextInput(false);
+        setItems([]);
+        setNewItemName('');
+        setNewItemPrice('');
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        if (cameraInputRef.current) cameraInputRef.current.value = '';
+    };
+
+    const handleClose = () => {
+        resetModalState();
+        onClose();
+    };
+
+    const runReceiptOcr = async (dataUrl: string) => {
+        cancelActiveOcr();
+        if (!isOnline) {
+            setShowTextInput(true);
+            onToast('Offline — paste receipt text or add items manually.', 'cloud_off');
+            return;
+        }
+        const currentRunId = ocrRunIdRef.current;
+        setIsScanningOcr(true);
+        setOcrProgress(8);
+        setOcrStatus('Enhancing receipt image...');
+
+        try {
+            const enhancedDataUrl = await preprocessReceiptImage(dataUrl);
+            if (ocrRunIdRef.current !== currentRunId) return;
+
+            setOcrProgress(18);
+            setOcrStatus('Loading OCR engine...');
+
+            const { createWorker } = await import('tesseract.js');
+            if (ocrRunIdRef.current !== currentRunId) return;
+
+            const worker = await createWorker('eng', 1, {
+                logger: (m: { status?: string; progress?: number }) => {
+                    if (ocrRunIdRef.current !== currentRunId) return;
+                    if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                        const pct = Math.min(98, Math.max(25, Math.round(25 + m.progress * 73)));
+                        setOcrProgress(pct);
+                        setOcrStatus('Reading receipt items...');
+                    } else if (m.status) {
+                        setOcrStatus('Preparing language model...');
+                    }
+                },
+            });
+
+            if (ocrRunIdRef.current !== currentRunId) {
+                await worker.terminate().catch(() => {});
+                return;
+            }
+            ocrWorkerRef.current = worker;
+
+            const result = await worker.recognize(enhancedDataUrl);
+            if (ocrWorkerRef.current === worker) {
+                ocrWorkerRef.current = null;
+            }
+            await worker.terminate().catch(() => {});
+
+            if (ocrRunIdRef.current !== currentRunId) return;
+
+            const extractedText = (result?.data?.text || '').trim();
+            setIsScanningOcr(false);
+            setOcrProgress(100);
+            setOcrStatus('');
+
+            if (!extractedText) {
+                setShowTextInput(true);
+                onToast('Could not read clear text from photo. Paste text or add items manually.', 'info');
+                return;
+            }
+
+            setRawText(extractedText);
+            const parsed = parseReceiptText(extractedText, [activePerson]);
+
+            if (parsed.length > 0) {
+                setItems((prev) => [...prev, ...parsed]);
+                triggerHaptic('success');
+                onToast(
+                    `Extracted ${parsed.length} ${parsed.length === 1 ? 'item' : 'items'} from receipt! Tap names to split.`,
+                    'check_circle'
+                );
+            } else {
+                setShowTextInput(true);
+                onToast('Text scanned! Edit lines below or add item prices manually.', 'info');
+            }
+        } catch {
+            if (ocrRunIdRef.current !== currentRunId) return;
+            setIsScanningOcr(false);
+            setOcrProgress(0);
+            setOcrStatus('');
+            setShowTextInput(true);
+            onToast('Auto-OCR needs internet on first scan — paste text or add items manually.', 'warning');
+        }
+    };
 
     const startLiveCamera = async () => {
         triggerHaptic('light');
@@ -77,14 +213,6 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
         }
     };
 
-    const stopLiveCamera = () => {
-        if (streamRef.current) {
-            streamRef.current.getTracks().forEach((track) => track.stop());
-            streamRef.current = null;
-        }
-        setIsCameraActive(false);
-    };
-
     const capturePhotoFromStream = () => {
         triggerHaptic('medium');
         if (!videoRef.current) return;
@@ -95,9 +223,11 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
         const ctx = canvas.getContext('2d');
         if (ctx) {
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.9);
             setImagePreview(dataUrl);
-            onToast('Receipt photo captured!', 'photo_camera');
+            stopLiveCamera();
+            void runReceiptOcr(dataUrl);
+            return;
         }
         stopLiveCamera();
     };
@@ -110,25 +240,16 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
     }, [isCameraActive]);
 
     useEffect(() => {
-        if (!isOpen) {
-            stopLiveCamera();
-        }
-    }, [isOpen]);
-
-    useEffect(() => {
         return () => {
+            ocrRunIdRef.current += 1;
             if (streamRef.current) {
                 streamRef.current.getTracks().forEach((t) => t.stop());
             }
+            if (ocrWorkerRef.current) {
+                void ocrWorkerRef.current.terminate().catch(() => {});
+            }
         };
     }, []);
-
-    const handleClose = () => {
-        stopLiveCamera();
-        onClose();
-    };
-
-    if (!isOpen) return null;
 
     const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -137,10 +258,14 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
         triggerHaptic('light');
         const reader = new FileReader();
         reader.onload = (ev) => {
-            setImagePreview(ev.target?.result as string);
-            onToast('Receipt photo attached! Add or paste items below.', 'photo_camera');
+            const dataUrl = ev.target?.result as string;
+            if (dataUrl) {
+                setImagePreview(dataUrl);
+                void runReceiptOcr(dataUrl);
+            }
         };
         reader.readAsDataURL(file);
+        e.target.value = '';
     };
 
     const handleParseText = () => {
@@ -152,14 +277,14 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
 
         const parsed = parseReceiptText(rawText, [activePerson]);
         if (parsed.length === 0) {
-            onToast('Could not find item lines with prices. Try adding items manually.', 'warning');
+            onToast('Could not find priced lines (e.g. "Pizza 350"). Try adding items manually.', 'warning');
             return;
         }
 
         setItems((prev) => [...prev, ...parsed]);
         setShowTextInput(false);
         setRawText('');
-        onToast(`Extracted ${parsed.length} items from receipt!`, 'check_circle');
+        onToast(`Extracted ${parsed.length} items from text!`, 'check_circle');
     };
 
     const handleAddItemManual = (e: React.FormEvent) => {
@@ -267,7 +392,7 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
         });
 
         onToast(`Receipt split of ₹${totalBill} applied to group split!`, 'check_circle');
-        onClose();
+        handleClose();
     };
 
     return (
@@ -281,23 +406,23 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
             >
                 {/* Modal Header */}
                 <div className="flex items-center justify-between px-4 py-3 border-b border-outline-variant/20 shrink-0">
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                         <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                             <AppIcon name="receipt_long" className="text-[18px]" />
                         </div>
-                        <div>
-                            <h3 className="text-sm font-bold text-on-surface font-headline leading-tight">
+                        <div className="min-w-0">
+                            <h3 className="text-sm font-bold text-on-surface font-headline leading-tight truncate">
                                 Bill &amp; Receipt Item Splitter
                             </h3>
-                            <p className="text-[11px] text-on-surface-variant">
-                                Snap a photo &amp; assign dishes to members
+                            <p className="text-[11px] text-on-surface-variant truncate">
+                                Snap a bill to auto-extract items &amp; assign to members
                             </p>
                         </div>
                     </div>
                     <button
                         type="button"
                         onClick={handleClose}
-                        className="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center cursor-pointer text-on-surface-variant transition-colors"
+                        className="w-8 h-8 rounded-full hover:bg-surface-container flex items-center justify-center cursor-pointer text-on-surface-variant transition-colors shrink-0"
                         aria-label="Close modal"
                     >
                         <AppIcon name="close" className="text-[18px]" />
@@ -333,18 +458,24 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
                                 type="button"
                                 onClick={capturePhotoFromStream}
                                 className="w-14 h-14 rounded-full border-4 border-white bg-primary text-white flex items-center justify-center shadow-lg active:scale-90 transition-transform cursor-pointer"
-                                title="Capture receipt photo"
+                                title="Capture & scan receipt"
                             >
-                                <AppIcon name="camera" className="text-[22px]" />
+                                <AppIcon name="photo_camera" className="text-[22px]" />
                             </button>
                         </div>
                     </div>
                 )}
 
                 {/* Modal Scrollable Body */}
-                <div className="flex-1 overflow-y-auto p-4 space-y-3.5 overscroll-contain">
+                <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 p-4 space-y-3.5 overscroll-contain">
                     {/* Capture / Upload Bar */}
-                    <div className="grid grid-cols-2 gap-2">
+                    {!isOnline && (
+                        <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center gap-2 text-[11px] text-on-surface-variant">
+                            <AppIcon name="cloud_off" className="text-[16px] text-error shrink-0" />
+                            <span>Receipt photo OCR is disabled offline. You can still paste text or add dishes manually below.</span>
+                        </div>
+                    )}
+                    <div className="grid grid-cols-2 gap-2 w-full min-w-0">
                         <input
                             ref={cameraInputRef}
                             type="file"
@@ -356,10 +487,12 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
                         <button
                             type="button"
                             onClick={startLiveCamera}
-                            className="h-10 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 cursor-pointer transition-colors active:scale-95"
+                            disabled={isScanningOcr || !isOnline}
+                            className="h-10 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 cursor-pointer transition-colors active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed min-w-0"
+                            title={!isOnline ? 'Requires internet connection' : 'Snap and scan receipt'}
                         >
-                            <AppIcon name="photo_camera" className="text-[18px] text-primary" />
-                            <span>Snap Photo</span>
+                            <AppIcon name={!isOnline ? 'cloud_off' : 'photo_camera'} className="text-[18px] text-primary shrink-0" />
+                            <span className="truncate">{!isOnline ? 'OCR Offline' : 'Snap & Scan'}</span>
                         </button>
 
                         <input
@@ -372,12 +505,33 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
                         <button
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
-                            className="h-10 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 cursor-pointer transition-colors active:scale-95"
+                            disabled={isScanningOcr || !isOnline}
+                            className="h-10 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 cursor-pointer transition-colors active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed min-w-0"
+                            title={!isOnline ? 'Requires internet connection' : 'Upload bill image'}
                         >
-                            <AppIcon name="image" className="text-[18px] text-secondary" />
-                            <span>Upload Gallery</span>
+                            <AppIcon name={!isOnline ? 'cloud_off' : 'add_photo_alternate'} className="text-[18px] text-secondary shrink-0" />
+                            <span className="truncate">{!isOnline ? 'OCR Offline' : 'Upload Bill'}</span>
                         </button>
                     </div>
+
+                    {/* Live OCR Progress Card */}
+                    {isScanningOcr && (
+                        <div className="p-3 rounded-2xl bg-primary/8 border border-primary/25 space-y-2 animate-in fade-in duration-150">
+                            <div className="flex items-center justify-between text-xs font-semibold text-primary">
+                                <span className="flex items-center gap-2 min-w-0">
+                                    <AppIcon name="progress_activity" className="text-[16px] animate-spin shrink-0" />
+                                    <span className="truncate">{ocrStatus || 'Scanning receipt...'}</span>
+                                </span>
+                                <span className="font-mono text-[11px] font-bold shrink-0">{ocrProgress}%</span>
+                            </div>
+                            <div className="w-full h-1.5 rounded-full bg-primary/15 overflow-hidden">
+                                <div
+                                    className="h-full bg-primary rounded-full transition-all duration-200"
+                                    style={{ width: `${ocrProgress}%` }}
+                                />
+                            </div>
+                        </div>
+                    )}
 
                     {/* Receipt Image Thumbnail (if attached) */}
                     {imagePreview && (
@@ -387,91 +541,114 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
                                 alt="Receipt preview"
                                 className="object-contain max-h-44 w-full"
                             />
-                            <button
-                                type="button"
-                                onClick={() => setImagePreview(null)}
-                                className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer hover:bg-black/80 transition-colors"
-                                title="Remove photo"
-                            >
-                                <AppIcon name="close" className="text-[15px]" />
-                            </button>
+                            <div className="absolute top-2 right-2 flex items-center gap-1.5">
+                                {!isScanningOcr && isOnline && (
+                                    <button
+                                        type="button"
+                                        onClick={() => void runReceiptOcr(imagePreview)}
+                                        className="h-7 px-2.5 rounded-full bg-black/65 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer hover:bg-black/85 transition-colors backdrop-blur-xs"
+                                        title="Re-run OCR text extraction"
+                                    >
+                                        <AppIcon name="autorenew" className="text-[14px]" />
+                                        <span>Re-scan</span>
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        cancelActiveOcr();
+                                        setImagePreview(null);
+                                    }}
+                                    className="w-7 h-7 rounded-full bg-black/65 text-white flex items-center justify-center cursor-pointer hover:bg-black/85 transition-colors backdrop-blur-xs"
+                                    title="Remove photo"
+                                    aria-label="Remove photo"
+                                >
+                                    <AppIcon name="close" className="text-[15px]" />
+                                </button>
+                            </div>
                         </div>
                     )}
 
                     {/* Text / OCR Paste Toggle */}
-                    <div className="space-y-2">
-                        <div className="flex items-center justify-between">
+                    <div className="w-full min-w-0 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
                             <button
                                 type="button"
                                 onClick={() => setShowTextInput((prev) => !prev)}
-                                className="text-xs font-semibold text-primary flex items-center gap-1 cursor-pointer hover:underline"
+                                className="text-xs font-semibold text-primary flex items-center gap-1 cursor-pointer hover:underline min-w-0"
                             >
-                                <AppIcon name={showTextInput ? 'expand_less' : 'text_snippet'} className="text-[16px]" />
-                                <span>{showTextInput ? 'Hide OCR text box' : 'Paste / Extract receipt text'}</span>
+                                <AppIcon name={showTextInput ? 'expand_less' : 'receipt'} className="text-[16px] shrink-0" />
+                                <span className="truncate">
+                                    {showTextInput ? 'Hide receipt text box' : 'Paste / Edit extracted text'}
+                                </span>
                             </button>
                             {items.length > 0 && (
-                                <span className="text-[11px] font-mono font-bold text-on-surface-variant">
+                                <span className="text-[11px] font-mono font-bold text-on-surface-variant shrink-0">
                                     {items.length} {items.length === 1 ? 'item' : 'items'}
                                 </span>
                             )}
                         </div>
 
                         {showTextInput && (
-                            <div className="space-y-2 p-3 rounded-2xl bg-surface-container-low border border-outline-variant/30 animate-in fade-in duration-150">
+                            <div className="w-full max-w-full min-w-0 overflow-hidden space-y-2.5 p-3 rounded-2xl bg-surface-container-low border border-outline-variant/30 animate-in fade-in duration-150">
                                 <textarea
                                     value={rawText}
                                     onChange={(e) => setRawText(e.target.value)}
-                                    placeholder="Paste receipt lines from Google Lens or Apple Live Text...&#10;e.g.&#10;Paneer Butter Masala 450&#10;3 Butter Naan 180&#10;Cold Drink 60"
-                                    rows={3}
-                                    className="w-full p-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant/30 text-xs font-mono focus:outline-none focus:border-primary text-on-surface"
+                                    placeholder={'Paste receipt lines or inspect OCR output...\ne.g.\nPaneer Butter Masala 450\n3 Butter Naan 180\nCold Drink 60'}
+                                    rows={4}
+                                    className="block w-full max-w-full min-w-0 box-border p-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant/30 text-xs font-mono leading-relaxed focus:outline-none focus:border-primary text-on-surface resize-y whitespace-pre-wrap break-words"
                                 />
                                 <button
                                     type="button"
                                     onClick={handleParseText}
                                     className="w-full h-9 rounded-xl bg-primary text-on-primary text-xs font-bold cursor-pointer hover:bg-primary-container transition-colors active:scale-[0.99]"
                                 >
-                                    Auto-Extract Line Items
+                                    Extract Items from Text
                                 </button>
                             </div>
                         )}
                     </div>
 
-                    {/* Manual Add Line Item Form */}
-                    <form onSubmit={handleAddItemManual} className="flex items-center gap-2">
+                    {/* Manual Add Line Item Form (w-0 min-w-0 prevents mobile 16px input overflow) */}
+                    <form onSubmit={handleAddItemManual} className="flex items-center gap-2 w-full min-w-0">
                         <input
                             type="text"
                             value={newItemName}
                             onChange={(e) => setNewItemName(e.target.value)}
-                            placeholder="Add dish (e.g. Pizza)"
-                            className="flex-1 h-9 px-3 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:outline-none focus:border-primary"
+                            placeholder="Add item (e.g. Pizza)"
+                            className="flex-1 w-0 min-w-0 h-10 px-3 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:outline-none focus:border-primary"
                         />
                         <div className="relative w-24 shrink-0">
-                            <span className="absolute left-2.5 top-2 text-xs font-mono font-bold text-on-surface-variant">₹</span>
+                            <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-on-surface-variant">
+                                ₹
+                            </span>
                             <input
                                 type="number"
                                 min="0"
-                                step="1"
+                                step="0.01"
                                 value={newItemPrice}
                                 onChange={(e) => setNewItemPrice(e.target.value)}
                                 placeholder="350"
-                                className="w-full h-9 pl-6 pr-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-mono font-bold focus:outline-none focus:border-primary text-on-surface"
+                                className="w-full min-w-0 h-10 pl-6 pr-2 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-mono font-bold focus:outline-none focus:border-primary text-on-surface"
                             />
                         </div>
                         <button
                             type="submit"
-                            className="h-9 px-3 rounded-xl bg-primary text-on-primary text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
+                            className="h-10 px-3 rounded-xl bg-primary text-on-primary text-xs font-bold shrink-0 cursor-pointer active:scale-95 transition-transform"
                         >
                             + Add
                         </button>
                     </form>
 
                     {/* List of Line Items with Claimant Chips */}
-                    <div className="space-y-2.5">
+                    <div className="space-y-2.5 w-full min-w-0">
                         {items.length === 0 ? (
-                            <div className="p-6 rounded-2xl bg-surface-container-low text-center text-xs text-on-surface-variant border border-dashed border-outline-variant/40 space-y-1">
-                                <p className="font-semibold text-on-surface">No line items added yet.</p>
-                                <p className="text-[11px]">
-                                    Snap a check, paste OCR text, or type dishes above.
+                            <div className="p-5 rounded-2xl bg-surface-container-low text-center text-xs text-on-surface-variant border border-dashed border-outline-variant/40 space-y-1">
+                                <p className="font-semibold text-on-surface">
+                                    {isScanningOcr ? 'Scanning receipt photo...' : 'No line items added yet.'}
+                                </p>
+                                <p className="text-[11px] leading-relaxed">
+                                    Snap or upload a receipt to auto-extract items, paste text, or add dishes manually above.
                                 </p>
                             </div>
                         ) : (
@@ -492,7 +669,7 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
                                                 <span className="w-5 h-5 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-mono font-bold flex items-center justify-center shrink-0">
                                                     {idx + 1}
                                                 </span>
-                                                <h4 className="font-bold text-xs text-on-surface leading-snug">
+                                                <h4 className="font-bold text-xs text-on-surface leading-snug break-words min-w-0">
                                                     {item.name}
                                                 </h4>
                                             </div>
@@ -560,7 +737,7 @@ export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = ({
                                             <span>
                                                 {claimantsCount === 0 ? (
                                                     <span className="text-amber-600 font-semibold">
-                                                        ⚠️ Unclaimed (tap members above)
+                                                        Unclaimed — tap members above
                                                     </span>
                                                 ) : (
                                                     <span>
