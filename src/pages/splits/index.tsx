@@ -32,7 +32,7 @@ import {
 } from '../../utils/pairwiseNetting';
 import { shouldAnimateCard, resetAnimationSanityRegistry } from '../../utils/animationSanity';
 import { shareOrCopySettlementReport } from '../../utils/settlementReport';
-import { exportToCsv, printLedgerStatement, getPersonShareInSplit } from '../../utils/ledgerExport';
+import { exportToCsv, exportToPdf, getPersonShareInSplit } from '../../utils/ledgerExport';
 
 export function SplitsPage() {
     const {
@@ -460,14 +460,14 @@ export function SplitsPage() {
             paidBy: s.paidBy,
             totalBill: s.totalAmount,
         }));
-        printLedgerStatement({
+        exportToPdf({
             roomName,
             activePerson,
             items,
             activeSplits,
             pairwiseBalances,
         });
-        showToast('Statement opened for printing / PDF save!', 'print');
+        showToast('Splits PDF downloaded!', 'download');
     };
 
     const handleCopyText = (text?: string, message = 'Summary copied to clipboard!') => {
@@ -729,10 +729,10 @@ export function SplitsPage() {
                         type="button"
                         onClick={handlePrintStatement}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-on-surface-variant hover:text-on-surface bg-surface-container hover:bg-surface-container-high rounded-xl transition-colors cursor-pointer shadow-2xs"
-                        title="Print Trip Statement"
+                        title="Download Trip Statement PDF"
                     >
-                        <AppIcon name="print" className="text-sm text-primary" />
-                        <span>Print PDF</span>
+                        <AppIcon name="download" className="text-sm text-primary" />
+                        <span>Download PDF</span>
                     </button>
                 </div>
             )}

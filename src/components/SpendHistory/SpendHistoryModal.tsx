@@ -27,7 +27,7 @@ import {
 } from '../Gestures';
 import { EditExpenseModal, type EditExpenseItem } from '../EditExpenseModal/EditExpenseModal';
 import { shouldAnimateCard, resetAnimationSanityRegistry } from '../../utils/animationSanity';
-import { exportToCsv, printLedgerStatement } from '../../utils/ledgerExport';
+import { exportToCsv, exportToPdf } from '../../utils/ledgerExport';
 import { computePersonalPairwiseBalances } from '../../utils/pairwiseNetting';
 
 interface SpendHistoryModalProps {
@@ -341,7 +341,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
     const handlePrintStatement = () => {
         setShowExportMenu(false);
         const roomName = activeGroup?.name || tripInfo?.title || 'Trip';
-        printLedgerStatement({
+        exportToPdf({
             roomName,
             activePerson: selectedPerson,
             items: filteredTransactions,
@@ -350,7 +350,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
             ),
             pairwiseBalances,
         });
-        showToast('Ledger statement opened for printing / PDF save!', 'print');
+        showToast('PDF ledger statement downloaded!', 'download');
     };
 
     // 7. Month-Wise Grouping of the filtered transactions
@@ -487,8 +487,8 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                         onClick={handlePrintStatement}
                                         className="w-full px-3 py-2 rounded-xl text-left text-xs font-semibold text-on-surface hover:bg-surface-container flex items-center gap-2 cursor-pointer"
                                     >
-                                        <AppIcon name="print" className="text-[18px] text-primary" />
-                                        <span>Print / Save PDF</span>
+                                        <AppIcon name="download" className="text-[18px] text-primary" />
+                                        <span>Download PDF (.pdf)</span>
                                     </button>
                                 </div>
                             </>
