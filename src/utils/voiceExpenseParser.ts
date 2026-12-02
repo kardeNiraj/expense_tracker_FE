@@ -4,11 +4,14 @@ export interface ParsedVoiceExpense {
     category: string | null;
     participants: string[];
     isSplit: boolean;
+    isLend?: boolean;
+    lendDirection?: 'LENT' | 'BORROWED';
+    counterparty?: string | null;
     rawTranscript: string;
 }
 
 /**
- * Normalizes text and extracts expense details from a voice transcript.
+ * Normalizes text and extracts expense or lending details from a voice transcript.
  */
 export function parseVoiceExpense(
     transcript: string,
@@ -23,14 +26,23 @@ export function parseVoiceExpense(
             category: null,
             participants: [],
             isSplit: false,
+            isLend: false,
             rawTranscript: raw,
         };
     }
 
     let working = raw;
 
-    // 1. Detect if it's explicitly a split
-    const isExplicitSplit = /\b(split|divided?|share|shared)\b/i.test(working);
+    // 1. Detect Split vs Lend / Borrow intent
+    const isLentPhrase = /\b(lent|lend|loaned)\b/i.test(working);
+    const isBorrowedPhrase = /\b(borrowed|borrow)\b/i.test(working);
+    const isLend = isLentPhrase || isBorrowedPhrase;
+    const lendDirection: 'LENT' | 'BORROWED' | undefined = isBorrowedPhrase
+        ? 'BORROWED'
+        : isLentPhrase
+          ? 'LENT'
+          : undefined;
+    const isExplicitSplit = !isLend && /\b(split|divided?|share|shared)\b/i.test(working);
 
     // 2. Extract Participants (e.g. "with rahul and priya", "between amit, sumit")
     const matchedParticipants: string[] = [];
@@ -43,12 +55,33 @@ export function parseVoiceExpense(
         }
     }
 
+    // Extract lending counterparty even if not in room members (e.g. "Lent 500 to Rohan for cab")
+    let lendCounterparty: string | null = null;
+    if (isLend) {
+        if (matchedParticipants.length > 0) {
+            lendCounterparty = matchedParticipants[0];
+        } else {
+            const prep = lendDirection === 'BORROWED' ? 'from' : 'to';
+            const personMatch = working.match(
+                new RegExp(
+                    `\\b${prep}\\s+([A-Za-z][A-Za-z0-9._-]*(?:\\s+[A-Za-z][A-Za-z0-9._-]*)?)(?=\\s+(?:for|on|because|regarding|worth|\\d|rs\\.?|rupees?|₹|inr|$|[.,?!]))`,
+                    'i'
+                )
+            );
+            if (personMatch && personMatch[1]) {
+                const candidate = personMatch[1].trim();
+                lendCounterparty = candidate.charAt(0).toUpperCase() + candidate.slice(1);
+                working = working.replace(personMatch[0], ' ');
+            }
+        }
+    }
+
     // 3. Extract Amount (supporting comma-grouped Indian/international numerals like 1,250.50)
     let extractedAmount: number | null = null;
 
     const amountPatterns = [
-        /(?:(?:paid|spent|cost|bill|amount|total)\s*(?:of)?\s*)?(?:₹|rs\.?|rupees|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
-        /(?:paid|spent|cost|for|worth)\s+(?:rs\.?|₹|inr)?\s*([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|rupees?|inr|bucks|\/-)?/i,
+        /(?:(?:paid|spent|lent|lend|loaned|borrowed|borrow|cost|bill|amount|total)\s*(?:of)?\s*)?(?:₹|rs\.?|rupees|inr)\s*([0-9,]+(?:\.[0-9]{1,2})?)/i,
+        /(?:paid|spent|lent|lend|loaned|borrowed|borrow|cost|for|worth)\s+(?:rs\.?|₹|inr)?\s*([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|rupees?|inr|bucks|\/-)?/i,
         /([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:rs\.?|rupees?|inr|bucks|\/-)/i,
         /\b([0-9,]+(?:\.[0-9]{1,2})?)\b/,
     ];
@@ -65,11 +98,11 @@ export function parseVoiceExpense(
         }
     }
 
-    // 4. Clean up Description (preserving original casing like "D-Mart")
+    // 4. Clean up Description / Note (preserving original casing like "D-Mart")
     for (const person of matchedParticipants) {
         const escaped = person.trim().replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&');
         working = working.replace(
-            new RegExp(`(?:with|and|,|between)?\\s*\\b${escaped}\\b`, 'gi'),
+            new RegExp(`(?:with|and|to|from|,|between)?\\s*\\b${escaped}\\b`, 'gi'),
             ' '
         );
     }
@@ -77,7 +110,7 @@ export function parseVoiceExpense(
     working = working
         .replace(/^\s*(?:i|we|just)\b/gi, ' ')
         .replace(
-            /\b(paid|spent|give|gave|bought|buy|purchased|add|added|record|recorded|log|logged|ordered|order|split|share|shared|divided)\b/gi,
+            /\b(paid|spent|give|gave|bought|buy|purchased|add|added|record|recorded|log|logged|ordered|order|split|share|shared|divided|lent|lend|loaned|borrowed|borrow)\b/gi,
             ' '
         )
         .replace(/\b(rupees|rupee|rs\.?|inr|bucks)\b/gi, ' ')
@@ -92,14 +125,14 @@ export function parseVoiceExpense(
 
     let finalDescription = working;
     if (!finalDescription) {
-        finalDescription = raw.replace(/[.?!]+$/, '');
+        finalDescription = isLend ? '' : raw.replace(/[.?!]+$/, '');
     } else {
         finalDescription = finalDescription.charAt(0).toUpperCase() + finalDescription.slice(1);
     }
 
     // 5. Detect Category
     let resolvedCategory: string | null = null;
-    if (detectCategoryFn) {
+    if (!isLend && detectCategoryFn) {
         resolvedCategory = detectCategoryFn(finalDescription) || detectCategoryFn(raw);
     }
 
@@ -108,7 +141,10 @@ export function parseVoiceExpense(
         description: finalDescription,
         category: resolvedCategory,
         participants: matchedParticipants,
-        isSplit: isExplicitSplit || matchedParticipants.length > 0,
+        isSplit: !isLend && (isExplicitSplit || matchedParticipants.length > 0),
+        isLend,
+        lendDirection,
+        counterparty: lendCounterparty,
         rawTranscript: raw,
     };
 }

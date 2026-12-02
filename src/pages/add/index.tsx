@@ -5,8 +5,10 @@ import {
     useCategories,
     usePeople,
     usePeopleDetails,
+    useLoans,
     useAddExpenseMutation,
     useAddSplitMutation,
+    useCreateLoanMutation,
 } from '../../api';
 import {
     AppIcon,
@@ -519,6 +521,7 @@ function detectCategory(description: string, availableCategories: string[]): str
 export function AddPage() {
     const {
         user,
+        isAuthenticated,
         activePerson,
         activeGroup,
         isFormerActiveGroup,
@@ -530,13 +533,14 @@ export function AddPage() {
         consumeAddIntent,
     } = useExpense();
     const { isOnline } = useOfflineSync();
-    const [mode, setMode] = useState<'expense' | 'split'>('split');
+    const [mode, setMode] = useState<'expense' | 'split' | 'lend'>('split');
     const [autoStartVoice, setAutoStartVoice] = useState(false);
 
     const { data: rawCategories = [] } = useCategories();
     const categories = rawCategories.length > 0 ? rawCategories : DEFAULT_CATEGORIES;
     const { data: people = [], refetch: refetchPeople, isFetching: isPeopleFetching } = usePeople();
     const { data: peopleDetails = [] } = usePeopleDetails();
+    const { data: loansData } = useLoans(user?.userId, isAuthenticated);
 
     const userMap = useMemo(() => {
         const map = new Map<string, string>();
@@ -588,12 +592,22 @@ export function AddPage() {
     const [receiptCustomShares, setReceiptCustomShares] = useState<Record<string, number> | null>(null);
     const [showReceiptSplitter, setShowReceiptSplitter] = useState(false);
 
+    // Lent / Borrowed (IOU) Form States
+    const [loanDirection, setLoanDirection] = useState<'LENT' | 'BORROWED'>('LENT');
+    const [loanCounterparty, setLoanCounterparty] = useState('');
+    const [loanAmount, setLoanAmount] = useState('');
+    const [loanNote, setLoanNote] = useState('');
+    const [loanDueDate, setLoanDueDate] = useState('');
+    const [loanUpiId, setLoanUpiId] = useState('');
+
     useEffect(() => {
         if (!addIntent) return;
         if (addIntent === 'group') {
             setMode('split');
         } else if (addIntent === 'single') {
             setMode('expense');
+        } else if (addIntent === 'lend') {
+            setMode('lend');
         } else if (addIntent === 'voice') {
             setAutoStartVoice(true);
         } else if (addIntent === 'scan') {
@@ -608,6 +622,23 @@ export function AddPage() {
 
     const addExpenseMutation = useAddExpenseMutation();
     const addSplitMutation = useAddSplitMutation();
+    const createLoanMutation = useCreateLoanMutation();
+
+    const loanSuggestions = useMemo(() => {
+        const set = new Set<string>();
+        loansData?.summary?.byPerson?.forEach((p) => {
+            if (p.counterparty) set.add(p.counterparty);
+        });
+        loansData?.loans?.forEach((l) => {
+            if (l.counterparty) set.add(l.counterparty);
+        });
+        people.forEach((p) => {
+            if (p && p.toLowerCase() !== activePerson.toLowerCase()) {
+                set.add(p);
+            }
+        });
+        return Array.from(set).slice(0, 10);
+    }, [loansData, people, activePerson]);
 
     // Derived defaults when not explicitly selected (or when active room changes)
     const defaultCategory =
@@ -860,13 +891,69 @@ export function AddPage() {
         setSelectedParticipants(people);
     };
 
-    const handleModeSwitch = (newMode: 'expense' | 'split') => {
+    const handleModeSwitch = (newMode: 'expense' | 'split' | 'lend') => {
         triggerHaptic('medium');
         setMode(newMode);
     };
 
+    const handleLoanSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!isOnline) {
+            showToast('Recording lent money requires an internet connection', 'cloud_off');
+            return;
+        }
+        const amt = parseFloat(loanAmount);
+        if (isNaN(amt) || amt <= 0) {
+            showToast('Enter a valid amount greater than ₹0', 'warning');
+            return;
+        }
+        if (!loanCounterparty.trim() || loanCounterparty.trim().length < 2) {
+            showToast('Enter the person name (at least 2 characters)', 'warning');
+            return;
+        }
+
+        triggerHaptic('medium');
+        try {
+            await createLoanMutation.mutateAsync({
+                direction: loanDirection,
+                counterparty: loanCounterparty.trim(),
+                amount: amt,
+                note: loanNote.trim(),
+                dueDate: loanDueDate.trim() || null,
+                upiId: loanUpiId.trim() || null,
+            });
+            triggerHaptic('success');
+            showToast(
+                loanDirection === 'BORROWED'
+                    ? `Recorded ₹${amt.toLocaleString('en-IN')} borrowed from ${loanCounterparty.trim()}`
+                    : `Recorded ₹${amt.toLocaleString('en-IN')} lent to ${loanCounterparty.trim()}`,
+                'check_circle'
+            );
+            setLoanAmount('');
+            setLoanCounterparty('');
+            setLoanNote('');
+            setLoanDueDate('');
+            setLoanUpiId('');
+            setActiveTab('loans');
+        } catch (err: unknown) {
+            showToast(err instanceof Error ? err.message : 'Failed to save loan entry', 'error');
+        }
+    };
+
     const handleVoiceParsed = (parsed: ParsedVoiceExpense) => {
-        if (parsed.isSplit) {
+        if (parsed.isLend) {
+            setMode('lend');
+            setLoanDirection(parsed.lendDirection === 'BORROWED' ? 'BORROWED' : 'LENT');
+            if (parsed.amount) {
+                setLoanAmount(String(parsed.amount));
+            }
+            if (parsed.counterparty) {
+                setLoanCounterparty(parsed.counterparty);
+            }
+            if (parsed.description) {
+                setLoanNote(parsed.description);
+            }
+        } else if (parsed.isSplit) {
             setMode('split');
             if (parsed.amount) {
                 setSplitAmount(String(parsed.amount));
@@ -994,30 +1081,42 @@ export function AddPage() {
             </div>
 
             {/* Mode Switcher Toggle */}
-            <div className="grid grid-cols-2 gap-2 bg-surface-container-low p-1 rounded-xl border border-outline-variant/30">
+            <div className="grid grid-cols-3 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-outline-variant/30">
                 <button
                     type="button"
                     onClick={() => handleModeSwitch('split')}
-                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                         mode === 'split'
                             ? 'bg-surface-container-lowest text-primary shadow-xs'
                             : 'text-on-surface-variant hover:text-on-surface'
                     }`}
                 >
-                    <AppIcon name="call_split" className="text-[18px]" />
+                    <AppIcon name="call_split" className="text-[16px]" />
                     <span>Group Split</span>
                 </button>
                 <button
                     type="button"
                     onClick={() => handleModeSwitch('expense')}
-                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
                         mode === 'expense'
                             ? 'bg-surface-container-lowest text-primary shadow-xs'
                             : 'text-on-surface-variant hover:text-on-surface'
                     }`}
                 >
-                    <AppIcon name="receipt" className="text-[18px]" />
-                    <span>Single Expense</span>
+                    <AppIcon name="receipt" className="text-[16px]" />
+                    <span>Single</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => handleModeSwitch('lend')}
+                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
+                        mode === 'lend'
+                            ? 'bg-surface-container-lowest text-primary shadow-xs'
+                            : 'text-on-surface-variant hover:text-on-surface'
+                    }`}
+                >
+                    <AppIcon name="handshake" className="text-[16px]" />
+                    <span>Lent / IOU</span>
                 </button>
             </div>
 
@@ -1577,6 +1676,197 @@ export function AddPage() {
                         <AppIcon name="add_circle" className="text-[20px]" />
                         <span>
                             {addExpenseMutation.isPending ? 'Recording...' : 'Record Expense'}
+                        </span>
+                    </button>
+                </form>
+            )}
+
+            {/* MODE 3: Personal Money Lent / Borrowed (IOU) Form */}
+            {mode === 'lend' && (
+                <form onSubmit={handleLoanSubmit} className="space-y-4">
+                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                            <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
+                                Personal Tracker (Across Rooms)
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab('loans')}
+                                className="text-xs font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                            >
+                                <span>View Ledger</span>
+                                <AppIcon name="arrow_forward" className="text-[14px]" />
+                            </button>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-outline-variant/30">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    triggerHaptic('selection');
+                                    setLoanDirection('LENT');
+                                }}
+                                className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                                    loanDirection === 'LENT'
+                                        ? 'bg-primary text-on-primary shadow-2xs'
+                                        : 'text-on-surface-variant hover:text-on-surface'
+                                }`}
+                            >
+                                <AppIcon name="arrow_upward" className="text-[15px]" />
+                                <span>I Lent Money</span>
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    triggerHaptic('selection');
+                                    setLoanDirection('BORROWED');
+                                }}
+                                className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
+                                    loanDirection === 'BORROWED'
+                                        ? 'bg-error text-on-error shadow-2xs'
+                                        : 'text-on-surface-variant hover:text-on-surface'
+                                }`}
+                            >
+                                <AppIcon name="arrow_downward" className="text-[15px]" />
+                                <span>I Borrowed</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    {/* Amount Card */}
+                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all flex flex-col items-center justify-center text-center space-y-3">
+                        <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
+                            {loanDirection === 'LENT' ? 'Amount You Lent' : 'Amount You Borrowed'}
+                        </span>
+                        <div className="flex items-center justify-center gap-1.5 w-full">
+                            <span
+                                className={`text-3xl font-bold font-mono ${
+                                    loanDirection === 'LENT' ? 'text-primary' : 'text-error'
+                                }`}
+                            >
+                                ₹
+                            </span>
+                            <input
+                                type="text"
+                                inputMode="decimal"
+                                value={loanAmount}
+                                onChange={(e) => handleAmountInput(e.target.value, setLoanAmount)}
+                                placeholder="0"
+                                className="text-3xl font-bold text-on-surface bg-transparent text-center focus:outline-none w-48 tracking-tight font-mono"
+                                required
+                            />
+                        </div>
+                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
+                            {[100, 500, 1000, 2000, 5000].map((inc) => (
+                                <button
+                                    key={inc}
+                                    type="button"
+                                    onClick={() => handleQuickIncrement(inc, loanAmount, setLoanAmount)}
+                                    className="px-2.5 py-1 rounded-full bg-surface-container hover:bg-primary/10 text-[11px] font-mono font-semibold text-on-surface-variant hover:text-primary border border-outline-variant/30 cursor-pointer"
+                                >
+                                    +₹{inc}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Borrower / Lender Name */}
+                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-2.5">
+                        <label className="text-xs font-semibold text-on-surface-variant block">
+                            {loanDirection === 'LENT' ? 'Lent To (Anyone)' : 'Borrowed From (Anyone)'} *
+                        </label>
+                        <input
+                            type="text"
+                            required
+                            value={loanCounterparty}
+                            onChange={(e) => setLoanCounterparty(e.target.value)}
+                            placeholder="e.g. Rohan, Cousin, Office Friend..."
+                            className="w-full h-11 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-sm text-on-surface focus:outline-none focus:border-primary"
+                        />
+                        {loanSuggestions.length > 0 && (
+                            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+                                {loanSuggestions.map((personName) => (
+                                    <button
+                                        key={personName}
+                                        type="button"
+                                        onClick={() => {
+                                            triggerHaptic('selection');
+                                            setLoanCounterparty(personName);
+                                        }}
+                                        className={`px-3 py-1.5 rounded-full text-xs font-semibold border shrink-0 cursor-pointer transition-colors ${
+                                            loanCounterparty.toLowerCase() === personName.toLowerCase()
+                                                ? 'bg-primary text-on-primary border-primary shadow-2xs'
+                                                : 'bg-surface-container-low text-on-surface border-outline-variant/25 hover:bg-surface-container'
+                                        }`}
+                                    >
+                                        {personName}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Reason, Due Date & UPI */}
+                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-3">
+                        <div>
+                            <label className="text-xs font-semibold text-on-surface-variant block mb-1.5">
+                                Reason / Note
+                            </label>
+                            <input
+                                type="text"
+                                value={loanNote}
+                                onChange={(e) => setLoanNote(e.target.value)}
+                                placeholder="e.g. Emergency cab, concert ticket, rent help..."
+                                className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-sm text-on-surface focus:outline-none focus:border-primary"
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label className="text-[11px] font-semibold text-on-surface-variant block mb-1">
+                                    Return By (Optional)
+                                </label>
+                                <input
+                                    type="date"
+                                    value={loanDueDate}
+                                    onChange={(e) => setLoanDueDate(e.target.value)}
+                                    className="w-full h-10 px-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs text-on-surface focus:outline-none focus:border-primary"
+                                />
+                            </div>
+                            <div>
+                                <label className="text-[11px] font-semibold text-on-surface-variant block mb-1">
+                                    Their UPI ID (Optional)
+                                </label>
+                                <input
+                                    type="text"
+                                    value={loanUpiId}
+                                    onChange={(e) => setLoanUpiId(e.target.value)}
+                                    placeholder="name@bank"
+                                    className="w-full h-10 px-2.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-mono text-on-surface focus:outline-none focus:border-primary"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {!isOnline && (
+                        <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center gap-2 text-xs text-on-surface-variant">
+                            <AppIcon name="cloud_off" className="text-[16px] text-error shrink-0" />
+                            <span>Recording new loans requires an active internet connection.</span>
+                        </div>
+                    )}
+
+                    <button
+                        type="submit"
+                        disabled={!isOnline || createLoanMutation.isPending}
+                        className="w-full h-12 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-md hover:bg-primary-container active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        <AppIcon name="handshake" className="text-[20px]" />
+                        <span>
+                            {createLoanMutation.isPending
+                                ? 'Saving...'
+                                : loanDirection === 'BORROWED'
+                                  ? 'Record Borrowed'
+                                  : 'Record Money Lent'}
                         </span>
                     </button>
                 </form>

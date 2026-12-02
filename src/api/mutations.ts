@@ -733,3 +733,98 @@ export function useUpdateExpenseMutation() {
     });
 }
 
+// 14. Create Loan / Lend Money Mutation
+export function useCreateLoanMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (payload: import('./types').CreateLoanPayload) =>
+            apiFetch<import('./types').LoanRecord>('/loans', {
+                method: 'POST',
+                body: JSON.stringify({
+                    ...payload,
+                    loanId:
+                        payload.loanId ||
+                        `loan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                }),
+            }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['loans'] });
+        },
+    });
+}
+
+// 15. Update Loan Mutation
+export function useUpdateLoanMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ loanId, ...patch }: import('./types').UpdateLoanPayload) =>
+            apiFetch<import('./types').LoanRecord>(
+                `/loans/${encodeURIComponent(loanId)}`,
+                {
+                    method: 'PUT',
+                    body: JSON.stringify(patch),
+                }
+            ),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['loans'] });
+        },
+    });
+}
+
+// 16. Add Partial Loan Repayment Mutation
+export function useAddLoanRepaymentMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({ loanId, ...body }: import('./types').AddLoanRepaymentPayload) =>
+            apiFetch<import('./types').LoanRecord>(
+                `/loans/${encodeURIComponent(loanId)}/repayments`,
+                {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        ...body,
+                        repaymentId:
+                            body.repaymentId ||
+                            `rep_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    }),
+                }
+            ),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['loans'] });
+        },
+    });
+}
+
+// 17. Settle Full Loan Remaining Balance Mutation
+export function useSettleLoanMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (loanId: string) =>
+            apiFetch<import('./types').LoanRecord>(
+                `/loans/${encodeURIComponent(loanId)}/settle`,
+                {
+                    method: 'PATCH',
+                }
+            ),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['loans'] });
+        },
+    });
+}
+
+// 18. Delete Loan Mutation
+export function useDeleteLoanMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (loanId: string) =>
+            apiFetch<{ loanId: string; deleted: boolean }>(
+                `/loans/${encodeURIComponent(loanId)}`,
+                {
+                    method: 'DELETE',
+                }
+            ),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['loans'] });
+        },
+    });
+}
+

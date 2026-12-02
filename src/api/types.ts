@@ -848,6 +848,100 @@ export interface QuickExpenseResponse {
     };
 }
 
+// ============================================================================
+// Personal Lending & Borrowing (IOU / Loans Ledger) Types
+// ============================================================================
+
+export type LoanDirection = 'LENT' | 'BORROWED';
+export type LoanStatus = 'ACTIVE' | 'SETTLED' | 'DELETED';
+
+export interface LoanRepayment {
+    repaymentId: string;
+    amount: number;
+    note?: string;
+    timestamp: string;
+    epoch: number;
+}
+
+export interface LoanRecord {
+    loanId: string;
+    userId: string;
+    direction: LoanDirection;
+    counterparty: string;
+    principalAmount: number;
+    remainingAmount: number;
+    repaidAmount: number;
+    repayments: LoanRepayment[];
+    note?: string;
+    dueDate?: string | null;
+    upiId?: string | null;
+    phone?: string;
+    status: LoanStatus;
+    timestamp: string;
+    dateYMD: string;
+    month: string;
+    epoch: number;
+    settledAt?: string | null;
+}
+
+export interface LoanPersonSummary {
+    counterparty: string;
+    lentOutstanding: number;
+    borrowedOutstanding: number;
+    netOwedToYou: number;
+    activeCount: number;
+    overdueCount: number;
+    upiId?: string | null;
+}
+
+export interface LoanSummary {
+    totalLentOutstanding: number;
+    totalBorrowedOutstanding: number;
+    netStanding: number;
+    activeLentCount: number;
+    activeBorrowedCount: number;
+    overdueCount: number;
+    settledCount: number;
+    totalRecoveredAllTime: number;
+    byPerson: LoanPersonSummary[];
+}
+
+export interface LoansListResponse {
+    loans: LoanRecord[];
+    summary: LoanSummary;
+}
+
+export interface CreateLoanPayload {
+    loanId?: string;
+    direction?: LoanDirection;
+    counterparty: string;
+    amount: number;
+    note?: string;
+    dueDate?: string | null;
+    upiId?: string | null;
+    phone?: string;
+    timestamp?: string;
+}
+
+export interface UpdateLoanPayload {
+    loanId: string;
+    direction?: LoanDirection;
+    counterparty?: string;
+    amount?: number;
+    note?: string;
+    dueDate?: string | null;
+    upiId?: string | null;
+    phone?: string;
+}
+
+export interface AddLoanRepaymentPayload {
+    loanId: string;
+    repaymentId?: string;
+    amount: number;
+    note?: string;
+    timestamp?: string;
+}
+
 
 
 

@@ -13,10 +13,13 @@ export type AppTab =
     | 'add'
     | 'analytics'
     | 'people'
+    | 'loans'
     | 'groups'
     | 'admin'
     | 'privacy'
     | 'terms';
+
+export type AddIntent = 'group' | 'single' | 'lend' | 'voice' | 'scan';
 
 export interface ClaimActionResult {
     ok: boolean;
@@ -72,8 +75,8 @@ export interface ExpenseContextType {
     setActiveTab: (tab: AppTab) => void;
     focusedSplitId: string | null;
     setFocusedSplitId: (splitId: string | null) => void;
-    addIntent: 'group' | 'single' | 'voice' | 'scan' | null;
-    openAddWithIntent: (intent: 'group' | 'single' | 'voice' | 'scan') => void;
+    addIntent: AddIntent | null;
+    openAddWithIntent: (intent: AddIntent) => void;
     consumeAddIntent: () => void;
     toast: { message: string; icon?: string; visible: boolean };
     showToast: (message: string, icon?: string) => void;

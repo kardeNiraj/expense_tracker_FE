@@ -15,6 +15,7 @@ import type {
     SpendingsData,
     TripMetaItem,
     TripInfo,
+    LoansListResponse,
 } from './types';
 
 const DYNAMIC_LIST_STALE_TIME_MS = Math.min(ENV.QUERY_STALE_TIME_MS, 30_000);
@@ -62,6 +63,7 @@ export const queryKeys = {
         ['admin', 'analytics', getGroupCacheScope(groupId), { refresh }] as const,
     pushConfig: () => ['notifications', 'config'] as const,
     pushStatus: () => ['notifications', 'status'] as const,
+    loans: (userId?: string | null) => ['loans', userId || '__anon__'] as const,
 };
 
 // 1. Categories Query
@@ -290,6 +292,19 @@ export function useQuickExpenseIntegration(groupId?: string | null, enabled = tr
         staleTime: 1000 * 60 * 5,
         networkMode: 'online',
         retry: 1,
+    });
+}
+
+// 16. Personal Lending & Borrowing Ledger Query (User-scoped across rooms)
+export function useLoans(userId?: string | null, enabled = true) {
+    return useQuery<LoansListResponse>({
+        queryKey: queryKeys.loans(userId),
+        queryFn: () => apiFetch<LoansListResponse>('/loans'),
+        enabled: enabled && Boolean(userId),
+        staleTime: DYNAMIC_LIST_STALE_TIME_MS,
+        gcTime: 1000 * 60 * 60 * 24 * 7,
+        networkMode: 'offlineFirst',
+        placeholderData: keepPreviousData,
     });
 }
 

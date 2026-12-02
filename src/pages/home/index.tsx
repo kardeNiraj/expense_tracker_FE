@@ -13,6 +13,7 @@ import {
     usePeopleDetails,
     usePushConfig,
     usePushStatus,
+    useLoans,
 } from '../../api';
 import {
     AppIcon,
@@ -57,6 +58,7 @@ import {
 export function Dashboard() {
     const {
         user,
+        isAuthenticated,
         activeGroup,
         isFormerActiveGroup,
         isRoomArchived,
@@ -66,6 +68,7 @@ export function Dashboard() {
         claimedPerson,
         isDeviceClaimed,
         setActiveTab,
+        openAddWithIntent,
         setPendingInviteCode,
         showToast,
     } = useExpense();
@@ -74,6 +77,7 @@ export function Dashboard() {
     const { data: allSplits = [], isLoading: isSplitsLoading } = useSplits();
     const { data: tripInfo } = useTripInfo();
     const { data: peopleDetails = [] } = usePeopleDetails();
+    const { data: loansData } = useLoans(user?.userId, isAuthenticated);
     const { data: pushConfig } = usePushConfig(isDeviceClaimed);
     const { data: pushStatus } = usePushStatus(isDeviceClaimed);
     const [showSpendHistory, setShowSpendHistory] = useState(false);
@@ -952,6 +956,76 @@ export function Dashboard() {
                     setActiveTab('groups');
                 }}
             />
+
+            {/* Personal Money Lent / IOUs Tracker Card (User-scoped across rooms) */}
+            {isAuthenticated && (
+                <div className="bg-surface-container-lowest p-4 rounded-2xl border border-outline-variant/30 shadow-xs space-y-3">
+                    <div className="flex items-start justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                <AppIcon name="handshake" className="text-[20px]" />
+                            </div>
+                            <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    <h3 className="text-xs font-bold text-on-surface font-headline">
+                                        Money Lent &amp; IOUs
+                                    </h3>
+                                    {(loansData?.summary?.overdueCount || 0) > 0 && (
+                                        <span className="text-[9px] font-bold px-1.5 py-0.2 rounded-full bg-error-container text-error uppercase tracking-wider">
+                                            {loansData?.summary?.overdueCount} overdue
+                                        </span>
+                                    )}
+                                </div>
+                                <p className="text-[11px] text-on-surface-variant truncate">
+                                    {(loansData?.summary?.activeLentCount || 0) > 0
+                                        ? `Owed by ${loansData?.summary?.byPerson?.slice(0, 2).map((p) => p.counterparty).join(', ')}${(loansData?.summary?.byPerson?.length || 0) > 2 ? ` +${(loansData?.summary?.byPerson?.length || 0) - 2} more` : ''}`
+                                        : 'Track money lent to anyone so you never forget'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                            <span className="text-base font-extrabold font-mono text-primary block leading-tight">
+                                ₹{(loansData?.summary?.totalLentOutstanding || 0).toLocaleString('en-IN')}
+                            </span>
+                            {(loansData?.summary?.totalBorrowedOutstanding || 0) > 0 && (
+                                <span className="text-[10px] font-mono text-error block">
+                                    Borrowed: ₹{(loansData?.summary?.totalBorrowedOutstanding || 0).toLocaleString('en-IN')}
+                                </span>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                triggerHaptic('light');
+                                setActiveTab('loans');
+                            }}
+                            className="flex-1 h-9 px-3 rounded-xl bg-surface-container hover:bg-surface-container-high border border-outline-variant/30 text-xs font-semibold text-on-surface flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                        >
+                            <span>View Ledger</span>
+                            <AppIcon name="arrow_forward" className="text-[14px]" />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                triggerHaptic('light');
+                                if (canAddExpense) {
+                                    openAddWithIntent('lend');
+                                } else {
+                                    setActiveTab('loans');
+                                }
+                            }}
+                            className="h-9 px-3.5 rounded-xl bg-primary/10 hover:bg-primary/15 border border-primary/20 text-xs font-bold text-primary flex items-center justify-center gap-1 cursor-pointer transition-colors"
+                        >
+                            <AppIcon name="add" className="text-[15px]" />
+                            <span>Lend</span>
+                        </button>
+                    </div>
+                </div>
+            )}
 
             {/* Quick Action Buttons */}
             <div className="flex items-center gap-2.5">

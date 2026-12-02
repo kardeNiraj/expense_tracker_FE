@@ -35,6 +35,7 @@ import {
 const SplitsPage = lazy(() => import('./pages/splits/index.tsx'));
 const AddPage = lazy(() => import('./pages/add/index.tsx'));
 const PeoplePage = lazy(() => import('./pages/people/index.tsx'));
+const LoansPage = lazy(() => import('./pages/loans/index.tsx'));
 const GroupsPage = lazy(() => import('./pages/groups/GroupsPage.tsx'));
 const OnboardingScreen = lazy(() => import('./pages/onboarding/OnboardingScreen.tsx'));
 const DeviceBlockedScreen = lazy(() => import('./pages/claim/DeviceBlockedScreen.tsx'));
@@ -252,6 +253,7 @@ function MainApp() {
         groups.length === 0 &&
         !isFormerActiveGroup &&
         activeTab !== 'groups' &&
+        activeTab !== 'loans' &&
         !pendingInviteCode
     ) {
         return (
@@ -338,6 +340,11 @@ function MainApp() {
                             <PeoplePage />
                         </Suspense>
                     )}
+                    {activeTab === 'loans' && (
+                        <Suspense fallback={<SplitsSkeleton />}>
+                            <LoansPage />
+                        </Suspense>
+                    )}
                     {activeTab === 'groups' && (
                         <Suspense fallback={<PeopleSkeleton />}>
                             <GroupsPage />
@@ -411,6 +418,7 @@ export function App() {
             void import('./pages/splits/index.tsx');
             void import('./pages/add/index.tsx');
             void import('./pages/people/index.tsx');
+            void import('./pages/loans/index.tsx');
             void import('./pages/analytics/index.tsx');
             void import('./pages/groups/GroupsPage.tsx');
             void import('./pages/onboarding/OnboardingScreen.tsx');

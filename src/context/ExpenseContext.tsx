@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { AppTab } from './ExpenseContextDef';
+import type { AddIntent, AppTab } from './ExpenseContextDef';
 import { ExpenseContext } from './ExpenseContextDef';
 import { ENV } from '../config';
 import { queryKeys } from '../api';
@@ -265,9 +265,9 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }, ENV.TOAST_DURATION_MS);
     }, []);
 
-    const [addIntent, setAddIntent] = useState<'group' | 'single' | 'voice' | 'scan' | null>(null);
+    const [addIntent, setAddIntent] = useState<AddIntent | null>(null);
 
-    const openAddWithIntent = useCallback((intent: 'group' | 'single' | 'voice' | 'scan') => {
+    const openAddWithIntent = useCallback((intent: AddIntent) => {
         setAddIntent(intent);
         activeTabRef.current = 'add';
         setActiveTabState('add');
@@ -320,10 +320,12 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const tabParam = params.get('tab');
             const actionParam = params.get('action');
             let nextTab: AppTab | null;
-            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'groups', 'admin', 'privacy', 'terms'].includes(tabParam)) {
+            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'loans', 'groups', 'admin', 'privacy', 'terms'].includes(tabParam)) {
                 nextTab = tabParam as AppTab;
             } else if (actionParam === 'add') {
                 nextTab = 'add';
+            } else if (actionParam === 'loans') {
+                nextTab = 'loans';
             } else if (actionParam === 'groups') {
                 nextTab = 'groups';
             } else {

@@ -105,7 +105,7 @@ export const BottomNav: React.FC = () => {
         handleTabClick('add');
     };
 
-    const handleSelectIntent = (intent: 'group' | 'single' | 'voice' | 'scan') => {
+    const handleSelectIntent = (intent: 'group' | 'single' | 'lend' | 'voice' | 'scan') => {
         triggerHaptic('light');
         setShowSpeedDial(false);
         openAddWithIntent(intent);
@@ -193,6 +193,25 @@ export const BottomNav: React.FC = () => {
                                                     </p>
                                                     <p className="text-[10px] text-on-surface-variant line-clamp-1">
                                                         Personal or unshared spending
+                                                    </p>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                role="menuitem"
+                                                onClick={() => handleSelectIntent('lend')}
+                                                className="w-full flex items-center gap-3 p-2.5 rounded-2xl hover:bg-surface-container-high transition-colors text-left group cursor-pointer"
+                                            >
+                                                <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 text-primary group-hover:bg-primary group-hover:text-on-primary transition-colors">
+                                                    <AppIcon name="handshake" className="text-[20px]" />
+                                                </div>
+                                                <div className="flex-1 min-w-0">
+                                                    <p className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors">
+                                                        Lent / IOU
+                                                    </p>
+                                                    <p className="text-[10px] text-on-surface-variant line-clamp-1">
+                                                        Track money lent or borrowed
                                                     </p>
                                                 </div>
                                             </button>
