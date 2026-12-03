@@ -401,6 +401,9 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
 
     return (
         <div
+            role="dialog"
+            aria-modal="true"
+            data-no-pull-refresh="true"
             className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs"
             onClick={handleClose}
         >
@@ -495,7 +498,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                 )}
 
                 {/* Modal Scrollable Body */}
-                <div className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 p-4 space-y-3.5 overscroll-contain">
+                <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden min-w-0 p-4 space-y-3.5 overscroll-contain">
                     {/* Capture / Upload Bar */}
                     {!isOnline && (
                         <div className="p-2.5 rounded-xl bg-surface-container border border-outline-variant/30 flex items-center gap-2 text-[11px] text-on-surface-variant">

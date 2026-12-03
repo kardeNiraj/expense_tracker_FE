@@ -33,9 +33,54 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
         return window.scrollY || document.documentElement.scrollTop || document.body.scrollTop || 0;
     };
 
+    const shouldBlockPullFromTarget = (target: EventTarget | null): boolean => {
+        if (!(target instanceof Element)) return false;
+
+        let el: Element | null = target;
+        while (el && el !== containerRef.current) {
+            if (el instanceof HTMLElement) {
+                if (
+                    el.dataset.noPullRefresh === 'true' ||
+                    el.getAttribute('role') === 'dialog' ||
+                    el.getAttribute('aria-modal') === 'true'
+                ) {
+                    return true;
+                }
+
+                if (
+                    el.tagName === 'TEXTAREA' ||
+                    el.tagName === 'SELECT' ||
+                    (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'range')
+                ) {
+                    return true;
+                }
+
+                const style = window.getComputedStyle(el);
+                if (style.position === 'fixed') {
+                    return true;
+                }
+
+                if (style.overflowY === 'auto' || style.overflowY === 'scroll') {
+                    const canScrollVertically = el.scrollHeight > el.clientHeight + 1;
+                    if (
+                        el.scrollTop > 0 ||
+                        (canScrollVertically &&
+                            (style.overscrollBehaviorY === 'contain' ||
+                                style.overscrollBehaviorY === 'none'))
+                    ) {
+                        return true;
+                    }
+                }
+            }
+            el = el.parentElement;
+        }
+
+        return false;
+    };
+
     const handleTouchStart = useCallback(
         (e: TouchEvent) => {
-            if (disabled || isRefreshing) {
+            if (disabled || isRefreshing || shouldBlockPullFromTarget(e.target)) {
                 canPullRef.current = false;
                 isPullingRef.current = false;
                 return;
