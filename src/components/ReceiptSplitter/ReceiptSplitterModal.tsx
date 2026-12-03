@@ -125,7 +125,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
             setOcrProgress(18);
             setOcrStatus('Loading OCR engine...');
 
-            const { createWorker } = await import('tesseract.js');
+            const { createWorker, PSM } = await import('tesseract.js');
             if (ocrRunIdRef.current !== currentRunId) return;
 
             const worker = await createWorker('eng', 1, {
@@ -147,6 +147,11 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
             }
             ocrWorkerRef.current = worker;
 
+            await worker.setParameters({
+                tessedit_pageseg_mode: PSM.SINGLE_BLOCK,
+                preserve_interword_spaces: '1',
+            });
+
             const result = await worker.recognize(enhancedDataUrl);
             if (ocrWorkerRef.current === worker) {
                 ocrWorkerRef.current = null;
@@ -167,7 +172,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
             }
 
             setRawText(extractedText);
-            const parsed = parseReceiptText(extractedText, [activePerson]);
+            const parsed = parseReceiptText(extractedText, [activePerson], people);
 
             if (parsed.length > 0) {
                 setItems((prev) => [...prev, ...parsed]);
@@ -202,7 +207,6 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                 video: {
                     facingMode: { ideal: 'environment' },
                     width: { ideal: 1920 },
-                    height: { ideal: 1080 },
                 },
             });
             streamRef.current = stream;
@@ -275,7 +279,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
             return;
         }
 
-        const parsed = parseReceiptText(rawText, [activePerson]);
+        const parsed = parseReceiptText(rawText, [activePerson], people);
         if (parsed.length === 0) {
             onToast('Could not find priced lines (e.g. "Pizza 350"). Try adding items manually.', 'warning');
             return;
@@ -429,38 +433,62 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                     </button>
                 </div>
 
-                {/* Live Camera Viewfinder Overlay */}
+                {/* Full-Screen Live Camera Viewfinder Overlay (uncropped WYSIWYG framing) */}
                 {isCameraActive && (
-                    <div className="relative w-full h-72 bg-black flex flex-col items-center justify-between p-3 shrink-0">
-                        <video
-                            ref={videoRef}
-                            autoPlay
-                            playsInline
-                            muted
-                            className="absolute inset-0 w-full h-full object-cover"
-                        />
-                        <div className="relative z-10 w-full flex items-center justify-between px-2">
-                            <span className="text-[11px] font-bold text-white bg-black/60 px-2.5 py-1 rounded-full backdrop-blur-xs">
-                                Align receipt in frame
+                    <div className="fixed inset-0 z-80 bg-black flex flex-col pt-safe pb-safe">
+                        <div className="flex items-center justify-between px-4 py-3 shrink-0 bg-black/80 border-b border-white/10">
+                            <span className="text-[12px] font-bold text-white bg-white/10 px-3 py-1 rounded-full">
+                                Align full receipt inside frame
                             </span>
                             <button
                                 type="button"
                                 onClick={stopLiveCamera}
-                                className="w-7 h-7 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer hover:bg-black/80"
+                                className="w-8 h-8 rounded-full bg-white/15 text-white flex items-center justify-center cursor-pointer hover:bg-white/25 transition-colors"
+                                title="Close camera"
                             >
-                                <AppIcon name="close" className="text-[15px]" />
+                                <AppIcon name="close" className="text-[17px]" />
                             </button>
                         </div>
 
-                        {/* Shutter Button */}
-                        <div className="relative z-10 flex items-center justify-center pb-2">
+                        <div className="flex-1 min-h-0 flex items-center justify-center p-2 overflow-hidden">
+                            <video
+                                ref={videoRef}
+                                autoPlay
+                                playsInline
+                                muted
+                                className="w-full h-full object-contain"
+                            />
+                        </div>
+
+                        <div className="px-5 py-4 shrink-0 bg-black/85 border-t border-white/10 flex items-center justify-between gap-3">
+                            <button
+                                type="button"
+                                onClick={stopLiveCamera}
+                                className="px-3.5 py-2 rounded-xl bg-white/10 text-white text-[12px] font-bold hover:bg-white/20 transition-colors cursor-pointer"
+                            >
+                                Cancel
+                            </button>
+
                             <button
                                 type="button"
                                 onClick={capturePhotoFromStream}
-                                className="w-14 h-14 rounded-full border-4 border-white bg-primary text-white flex items-center justify-center shadow-lg active:scale-90 transition-transform cursor-pointer"
+                                className="w-16 h-16 rounded-full border-4 border-white bg-primary text-white flex items-center justify-center shadow-lg active:scale-90 transition-transform cursor-pointer"
                                 title="Capture & scan receipt"
                             >
-                                <AppIcon name="photo_camera" className="text-[22px]" />
+                                <AppIcon name="photo_camera" className="text-[24px]" />
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    stopLiveCamera();
+                                    cameraInputRef.current?.click();
+                                }}
+                                className="px-3 py-2 rounded-xl bg-white/10 text-white text-[11px] font-bold hover:bg-white/20 transition-colors flex items-center gap-1.5 cursor-pointer"
+                                title="Use device native camera app"
+                            >
+                                <AppIcon name="smartphone" className="text-[15px]" />
+                                <span>Phone Cam</span>
                             </button>
                         </div>
                     </div>
@@ -535,11 +563,11 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
 
                     {/* Receipt Image Thumbnail (if attached) */}
                     {imagePreview && (
-                        <div className="relative rounded-2xl overflow-hidden border border-outline-variant/30 max-h-44 bg-surface-container-low flex items-center justify-center">
+                        <div className="relative rounded-2xl overflow-hidden border border-outline-variant/30 max-h-60 bg-surface-container-low flex items-center justify-center">
                             <img
                                 src={imagePreview}
                                 alt="Receipt preview"
-                                className="object-contain max-h-44 w-full"
+                                className="object-contain max-h-60 w-full"
                             />
                             <div className="absolute top-2 right-2 flex items-center gap-1.5">
                                 {!isScanningOcr && isOnline && (
