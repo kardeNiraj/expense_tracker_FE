@@ -27,7 +27,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
 
     const [activeOsTab, setActiveOsTab] = useState<'ios' | 'android'>('ios');
     const [showSecret, setShowSecret] = useState(false);
-    const [copiedField, setCopiedField] = useState<'url' | 'token' | 'curl' | 'payload' | 'shortcut' | null>(null);
+    const [copiedField, setCopiedField] = useState<'url' | 'token' | 'curl' | 'payload' | 'shortcut' | 'androidFlow' | null>(null);
     const [selectedCategoryOverride, setSelectedCategoryOverride] = useState<string | null>(null);
     const [lastTestExpenseId, setLastTestExpenseId] = useState<string | null>(null);
     const [showSafeguards, setShowSafeguards] = useState(false);
@@ -48,7 +48,8 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
 
     const iosShortcutUrl =
         (import.meta.env.VITE_IOS_SHORTCUT_URL || '').trim() ||
-        'https://www.icloud.com/shortcuts/5313d107fb104900b4e06a23dfc917a4';
+        'https://www.icloud.com/shortcuts/03b7f74b27944aa699ca46b8fc929910';
+    const androidFlowPath = encodeURI('/downloads/SplitNest Quick Expense Logger.flo');
 
     const tokenDoc = integrationConfig?.integration;
     const isConfigured = Boolean(tokenDoc?.token);
@@ -102,7 +103,10 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
     const webhookUrl = getBaseApiUrl();
     const webhookToken = tokenDoc?.token || '';
 
-    const handleCopy = async (text: string, field: 'url' | 'token' | 'curl' | 'payload' | 'shortcut') => {
+    const handleCopy = async (
+        text: string,
+        field: 'url' | 'token' | 'curl' | 'payload' | 'shortcut' | 'androidFlow'
+    ) => {
         try {
             await navigator.clipboard.writeText(text);
             triggerHaptic('success');
@@ -114,6 +118,8 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                     ? 'Webhook URL copied!'
                     : field === 'shortcut'
                     ? 'Shortcut link copied!'
+                    : field === 'androidFlow'
+                    ? 'Automate flow link copied!'
                     : field === 'curl'
                     ? 'cURL command copied!'
                     : 'Payload copied!',
@@ -231,7 +237,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
         category: 'Beverages & Snacks',
         payee: currentMemberName,
         expenseId: 'upi_432587123456',
-        source: activeOsTab === 'ios' ? 'ios_shortcut' : 'macrodroid',
+        source: activeOsTab === 'ios' ? 'ios_shortcut' : 'android_automation',
     };
 
     const curlCommand = `curl -X POST "${webhookUrl}" \\
@@ -487,7 +493,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                 }`}
                             >
                                 <AppIcon name="phone_android" className="text-[14px]" />
-                                <span>MacroDroid (Android)</span>
+                                <span>Automate (Android)</span>
                             </button>
                         </div>
 
@@ -632,49 +638,94 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
 
                         {/* Android Guide Body */}
                         {activeOsTab === 'android' && (
-                            <div className="p-3.5 rounded-2xl bg-surface-card border border-border-subtle space-y-3 text-xs">
-                                {/* Step 1 */}
+                            <div className="p-3.5 rounded-2xl bg-surface-card border border-border-subtle space-y-3.5 text-xs">
+                                {/* 1-Tap Automate Flow (.flo) Download Banner */}
+                                <div className="p-3 rounded-xl bg-primary/10 border border-primary/25 space-y-2">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div className="flex items-center gap-1.5 text-xs font-bold text-primary min-w-0">
+                                            <AppIcon name="bolt" className="text-[16px] shrink-0" />
+                                            <span className="truncate">SplitNest Quick Expense (Automate Flow)</span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                handleCopy(
+                                                    `${window.location.origin}${androidFlowPath}`,
+                                                    'androidFlow'
+                                                )
+                                            }
+                                            className="text-[11px] font-bold text-primary hover:underline flex items-center gap-0.5 cursor-pointer shrink-0"
+                                        >
+                                            <AppIcon name={copiedField === 'androidFlow' ? 'check' : 'content_copy'} className="text-[12px]" />
+                                            <span>{copiedField === 'androidFlow' ? 'Copied' : 'Copy Link'}</span>
+                                        </button>
+                                    </div>
+                                    <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                                        Runs locally in the free <strong>Automate</strong> Android app. Share any UPI payment screenshot or receipt to <strong>SplitNest Quick Expense</strong> to auto-extract Amount, Merchant &amp; 12-digit UTR with on-device OCR.
+                                    </p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                        <a
+                                            href={androidFlowPath}
+                                            download="SplitNest Quick Expense Logger.flo"
+                                            className="h-8.5 px-3 rounded-xl bg-primary hover:bg-primary-dark text-on-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-98 cursor-pointer"
+                                        >
+                                            <AppIcon name="download" className="text-[16px]" />
+                                            <span>Download Flow (.flo)</span>
+                                        </a>
+                                        <a
+                                            href="https://play.google.com/store/apps/details?id=com.llamalab.automate"
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="h-8.5 px-3 rounded-xl bg-surface-card hover:bg-surface-card-subtle text-on-surface border border-border-strong font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                        >
+                                            <AppIcon name="phone_android" className="text-[15px] text-primary" />
+                                            <span>Get Automate App</span>
+                                            <AppIcon name="open_in_new" className="text-[13px] text-on-surface-variant" />
+                                        </a>
+                                    </div>
+                                </div>
+
+                                {/* Step 1: Download & Import .flo */}
                                 <div className="flex items-start gap-2.5">
                                     <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
                                         1
                                     </span>
                                     <div className="space-y-1 min-w-0">
                                         <span className="font-bold text-on-surface block">
-                                            Notification Listener (MacroDroid / Tasker)
+                                            Import the .flo File into Automate
                                         </span>
                                         <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                                            Trigger: <strong>Notification Received</strong> from Google Pay (<code className="text-[10px] font-mono text-primary">com.google.android.apps.nbu.paisa.user</code>), PhonePe, or Paytm.
+                                            Tap <strong>Download Flow (.flo)</strong> above, then open the file with <strong>Automate</strong> (or open Automate &rarr; <strong>&#8942; &rarr; Import</strong> &rarr; select <code className="text-[10px] font-mono text-primary">SplitNest Quick Expense Logger.flo</code>) and grant the prompted permissions.
                                         </p>
                                     </div>
                                 </div>
 
-                                {/* Step 2 */}
+                                {/* Step 2: Paste Personal Token Once */}
                                 <div className="flex items-start gap-2.5">
                                     <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
                                         2
                                     </span>
                                     <div className="space-y-1 min-w-0">
                                         <span className="font-bold text-on-surface block">
-                                            Interactive Heads-Up Notification
+                                            First Run: Enter Your Secret Token
                                         </span>
                                         <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                                            MacroDroid shows a notification drawer with action buttons:
-                                            <strong className="text-on-surface"> [✓ Log to {activeGroup?.name || 'Room'}]</strong> and <strong className="text-on-surface">[Change Category]</strong>.
+                                            Tap <strong>Copy Token</strong> above (<code className="text-[10px] font-mono text-primary">sn_wh_...</code>) and paste it when Automate asks <i>&ldquo;Enter your generated Webhook token&rdquo;</i>. It stays stored safely on your device.
                                         </p>
                                     </div>
                                 </div>
 
-                                {/* Step 3 */}
+                                {/* Step 3: Share Any Receipt */}
                                 <div className="flex items-start gap-2.5">
                                     <span className="w-5 h-5 rounded-full bg-primary/10 text-primary font-bold flex items-center justify-center text-[10px] shrink-0 mt-0.5">
                                         3
                                     </span>
                                     <div className="space-y-1 min-w-0">
                                         <span className="font-bold text-on-surface block">
-                                            HTTP Request Action
+                                            Share Payment Screen &rarr; Confirm &amp; Submit
                                         </span>
                                         <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                                            Configure an HTTP Request action sending the extracted JSON payload to your webhook URL.
+                                            After paying in Google Pay, PhonePe, Paytm, or CRED, tap <strong>Share</strong> &rarr; choose <strong>SplitNest Quick Expense</strong>. Review the auto-extracted <strong>Amount</strong>, <strong>Merchant</strong> &amp; <strong>12-digit UTR</strong> and tap <strong>Confirm &amp; Submit Expense</strong>.
                                         </p>
                                     </div>
                                 </div>

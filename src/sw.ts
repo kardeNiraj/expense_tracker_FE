@@ -55,7 +55,7 @@ const appShellUrl = `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}index.htm
 if (getCacheKeyForURL(appShellUrl)) {
     registerRoute(
         new NavigationRoute(createHandlerBoundToURL(appShellUrl), {
-            denylist: [/^\/api/, /^\/__splitnest_api/],
+            denylist: [/^\/api/, /^\/__splitnest_api/, /^\/downloads\//],
         })
     );
 }
