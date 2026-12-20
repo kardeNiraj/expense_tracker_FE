@@ -11,18 +11,20 @@ import {
     useCreateLoanMutation,
 } from '../../api';
 import {
+    AmountInputCard,
     AppIcon,
     Avatar,
+    CompactDateTimePicker,
     VoiceExpenseButton,
     ReceiptSplitterModal,
     type AppliedReceiptSplit,
 } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
+import { toDateTimeLocalInput, fromDateTimeLocalInput } from '../../utils/formatters';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 import { DEFAULT_CATEGORIES } from '../../config';
 import type { ParsedVoiceExpense } from '../../utils/voiceExpenseParser';
 
-const QUICK_INCREMENTS = [50, 100, 200, 500];
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
     'Food & Dining': [
@@ -571,6 +573,7 @@ export function AddPage() {
     const [isExpenseCategoryManual, setIsExpenseCategoryManual] = useState(false);
     const [expenseAmount, setExpenseAmount] = useState('');
     const [expenseDesc, setExpenseDesc] = useState('');
+    const [expenseDateTime, setExpenseDateTime] = useState(() => toDateTimeLocalInput(new Date()));
 
     // Group Split Form States
     const [splitAmount, setSplitAmount] = useState('');
@@ -578,6 +581,7 @@ export function AddPage() {
     const [splitCategory, setSplitCategory] = useState('');
     const [isSplitCategoryManual, setIsSplitCategoryManual] = useState(false);
     const [splitPaidBy, setSplitPaidBy] = useState(activePerson);
+    const [splitDateTime, setSplitDateTime] = useState(() => toDateTimeLocalInput(new Date()));
     const [selectedParticipants, setSelectedParticipants] = useState<string[]>([]);
     const [recordExpense, setRecordExpense] = useState(true);
 
@@ -713,33 +717,6 @@ export function AddPage() {
         return res;
     }, [receiptCustomShares, splitAmountNum, totalShares, activeParticipants, shares]);
 
-    const handleAmountInput = (val: string, setter: (v: string) => void) => {
-        const cleaned = val.replace(/[^0-9.]/g, '');
-        const parts = cleaned.split('.');
-        if (parts.length > 2) return;
-        if (parts[1] && parts[1].length > 2) return;
-        if (setter === setSplitAmount) {
-            setReceiptCustomShares(null);
-        }
-        setter(cleaned);
-    };
-
-    const handleQuickIncrement = (inc: number, currentVal: string, setter: (v: string) => void) => {
-        triggerHaptic('light');
-        if (setter === setSplitAmount) {
-            setReceiptCustomShares(null);
-        }
-        const current = parseFloat(currentVal) || 0;
-        setter((current + inc).toString());
-    };
-
-    const handleClearAmount = (setter: (v: string) => void) => {
-        triggerHaptic('light');
-        if (setter === setSplitAmount) {
-            setReceiptCustomShares(null);
-        }
-        setter('');
-    };
 
     const handleSplitDescChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const newDesc = e.target.value;
@@ -778,6 +755,7 @@ export function AddPage() {
                 category: activeExpenseCategory,
                 amount: amt,
                 description: expenseDesc,
+                timestamp: fromDateTimeLocalInput(expenseDateTime),
             });
             triggerHaptic('success');
             if ((res as { offline?: boolean })?.offline || !navigator.onLine) {
@@ -787,6 +765,7 @@ export function AddPage() {
             }
             setExpenseAmount('');
             setExpenseDesc('');
+            setExpenseDateTime(toDateTimeLocalInput(new Date()));
             setIsExpenseCategoryManual(false);
             setActiveTab('dashboard');
         } catch (err: unknown) {
@@ -848,6 +827,7 @@ export function AddPage() {
                 paidByUserId,
                 createdBy: activePerson,
                 createdByUserId,
+                timestamp: fromDateTimeLocalInput(splitDateTime),
                 participants: participatingPeople,
                 contributions,
                 recordExpense,
@@ -862,6 +842,7 @@ export function AddPage() {
             }
             setSplitAmount('');
             setSplitDesc('');
+            setSplitDateTime(toDateTimeLocalInput(new Date()));
             setHasContribution(false);
             setContributionAmt('');
             setIsSplitCategoryManual(false);
@@ -1161,49 +1142,16 @@ export function AddPage() {
             {/* MODE 1: Group Split Form */}
             {mode === 'split' && (
                 <form onSubmit={handleGroupSplitSubmit} className="space-y-4">
-                    {/* Amount Input with Quick-Add Chips */}
-                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all flex flex-col items-center justify-center text-center space-y-3">
-                        <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                            Total Bill Amount
-                        </span>
-                        <div className="flex items-center justify-center gap-1.5 w-full">
-                            <span className="text-3xl font-bold text-primary font-mono">
-                                ₹
-                            </span>
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={splitAmount}
-                                onChange={(e) => handleAmountInput(e.target.value, setSplitAmount)}
-                                placeholder="0"
-                                className="text-3xl font-bold text-on-surface bg-transparent text-center focus:outline-none w-48 tracking-tight font-mono"
-                                required
-                            />
-                        </div>
-
-                        {/* Quick-add Chips */}
-                        <div className="flex items-center gap-1.5 flex-wrap justify-center pt-1 border-t border-outline-variant/15 w-full">
-                            {QUICK_INCREMENTS.map((inc) => (
-                                <button
-                                    key={inc}
-                                    type="button"
-                                    onClick={() => handleQuickIncrement(inc, splitAmount, setSplitAmount)}
-                                    className="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-mono text-xs font-semibold border border-outline-variant/20 transition-all active:scale-95 cursor-pointer"
-                                >
-                                    +₹{inc}
-                                </button>
-                            ))}
-                            {splitAmount && (
-                                <button
-                                    type="button"
-                                    onClick={() => handleClearAmount(setSplitAmount)}
-                                    className="px-2.5 py-1 rounded-lg bg-error-container/30 hover:bg-error-container/50 text-error font-mono text-xs font-semibold border border-error/20 transition-all active:scale-95 cursor-pointer"
-                                >
-                                    Clear
-                                </button>
-                            )}
-                        </div>
-                    </div>
+                    {/* Amount Input */}
+                    <AmountInputCard
+                        label="Total Bill Amount"
+                        value={splitAmount}
+                        onChangeValue={(val) => {
+                            setReceiptCustomShares(null);
+                            setSplitAmount(val);
+                        }}
+                        onBeforeQuickAction={() => setReceiptCustomShares(null)}
+                    />
 
                     {/* Description with Smart Auto-detection */}
                     <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-1.5">
@@ -1287,6 +1235,14 @@ export function AddPage() {
                                 ))
                             )}
                         </div>
+                    </div>
+
+                    {/* Date & Time of Payment */}
+                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30">
+                        <CompactDateTimePicker
+                            value={splitDateTime}
+                            onChange={setSplitDateTime}
+                        />
                     </div>
 
                     {/* Participants & Split Distribution Mode */}
@@ -1539,49 +1495,12 @@ export function AddPage() {
             {/* MODE 2: Quick Expense Form */}
             {mode === 'expense' && (
                 <form onSubmit={handleQuickExpenseSubmit} className="space-y-4">
-                    {/* Amount Input with Quick-Add Chips */}
-                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all flex flex-col items-center justify-center text-center space-y-3">
-                        <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                            Expense Amount
-                        </span>
-                        <div className="flex items-center justify-center gap-1.5 w-full">
-                            <span className="text-3xl font-bold text-primary font-mono">
-                                ₹
-                            </span>
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={expenseAmount}
-                                onChange={(e) => handleAmountInput(e.target.value, setExpenseAmount)}
-                                placeholder="0"
-                                className="text-3xl font-bold text-on-surface bg-transparent text-center focus:outline-none w-48 tracking-tight font-mono"
-                                required
-                            />
-                        </div>
-
-                        {/* Quick-add Chips */}
-                        <div className="flex items-center gap-1.5 flex-wrap justify-center pt-1 border-t border-outline-variant/15 w-full">
-                            {QUICK_INCREMENTS.map((inc) => (
-                                <button
-                                    key={inc}
-                                    type="button"
-                                    onClick={() => handleQuickIncrement(inc, expenseAmount, setExpenseAmount)}
-                                    className="px-2.5 py-1 rounded-lg bg-surface-container-low hover:bg-surface-container text-on-surface font-mono text-xs font-semibold border border-outline-variant/20 transition-all active:scale-95 cursor-pointer"
-                                >
-                                    +₹{inc}
-                                </button>
-                            ))}
-                            {expenseAmount && (
-                                <button
-                                    type="button"
-                                    onClick={() => handleClearAmount(setExpenseAmount)}
-                                    className="px-2.5 py-1 rounded-lg bg-error-container/30 hover:bg-error-container/50 text-error font-mono text-xs font-semibold border border-error/20 transition-all active:scale-95 cursor-pointer"
-                                >
-                                    Clear
-                                </button>
-                            )}
-                        </div>
-                    </div>
+                    {/* Amount Input */}
+                    <AmountInputCard
+                        label="Expense Amount"
+                        value={expenseAmount}
+                        onChangeValue={setExpenseAmount}
+                    />
 
                     {/* Description with Smart Auto-detection */}
                     <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-1.5">
@@ -1667,6 +1586,14 @@ export function AddPage() {
                         </div>
                     </div>
 
+                    {/* Date & Time of Payment */}
+                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30">
+                        <CompactDateTimePicker
+                            value={expenseDateTime}
+                            onChange={setExpenseDateTime}
+                        />
+                    </div>
+
                     {/* Submit Button */}
                     <button
                         type="submit"
@@ -1733,42 +1660,13 @@ export function AddPage() {
                         </div>
                     </div>
 
-                    {/* Amount Card */}
-                    <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all flex flex-col items-center justify-center text-center space-y-3">
-                        <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                            {loanDirection === 'LENT' ? 'Amount You Lent' : 'Amount You Borrowed'}
-                        </span>
-                        <div className="flex items-center justify-center gap-1.5 w-full">
-                            <span
-                                className={`text-3xl font-bold font-mono ${
-                                    loanDirection === 'LENT' ? 'text-primary' : 'text-error'
-                                }`}
-                            >
-                                ₹
-                            </span>
-                            <input
-                                type="text"
-                                inputMode="decimal"
-                                value={loanAmount}
-                                onChange={(e) => handleAmountInput(e.target.value, setLoanAmount)}
-                                placeholder="0"
-                                className="text-3xl font-bold text-on-surface bg-transparent text-center focus:outline-none w-48 tracking-tight font-mono"
-                                required
-                            />
-                        </div>
-                        <div className="flex items-center justify-center gap-1.5 flex-wrap">
-                            {[100, 500, 1000, 2000, 5000].map((inc) => (
-                                <button
-                                    key={inc}
-                                    type="button"
-                                    onClick={() => handleQuickIncrement(inc, loanAmount, setLoanAmount)}
-                                    className="px-2.5 py-1 rounded-full bg-surface-container hover:bg-primary/10 text-[11px] font-mono font-semibold text-on-surface-variant hover:text-primary border border-outline-variant/30 cursor-pointer"
-                                >
-                                    +₹{inc}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
+                    {/* Amount Input */}
+                    <AmountInputCard
+                        label={loanDirection === 'LENT' ? 'Amount You Lent' : 'Amount You Borrowed'}
+                        value={loanAmount}
+                        onChangeValue={setLoanAmount}
+                        increments={[100, 500, 1000, 5000]}
+                    />
 
                     {/* Borrower / Lender Name */}
                     <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-2.5">

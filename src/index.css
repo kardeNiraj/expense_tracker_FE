@@ -199,6 +199,24 @@
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         overscroll-behavior-y: contain;
+        -webkit-user-select: none;
+        user-select: none;
+        -webkit-touch-callout: none;
+    }
+
+    input,
+    textarea,
+    select,
+    [contenteditable="true"],
+    [contenteditable=""] {
+        -webkit-user-select: text;
+        user-select: text;
+        -webkit-touch-callout: default;
+    }
+
+    .select-text,
+    .select-all {
+        -webkit-touch-callout: default;
     }
     
     .pb-safe {

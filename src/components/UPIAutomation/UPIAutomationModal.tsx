@@ -32,6 +32,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
     const [lastTestExpenseId, setLastTestExpenseId] = useState<string | null>(null);
     const [showSafeguards, setShowSafeguards] = useState(false);
     const [showJsonSchema, setShowJsonSchema] = useState(false);
+    const [schemaMode, setSchemaMode] = useState<'expense' | 'split' | 'lend'>('expense');
 
     const { data: serverCategories } = useCategories();
     const {
@@ -231,14 +232,40 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
         }
     };
 
-    const samplePayload = {
-        amount: 250,
-        description: 'Chai Point',
-        category: 'Beverages & Snacks',
-        payee: currentMemberName,
-        expenseId: 'upi_432587123456',
-        source: activeOsTab === 'ios' ? 'ios_shortcut' : 'android_automation',
-    };
+    const activeMembers =
+        activeGroup?.members?.map((m) => m.name).filter(Boolean) || [currentMemberName, 'Friend'];
+
+    const samplePayload =
+        schemaMode === 'split'
+            ? {
+                  type: 'split',
+                  amount: 648,
+                  description: 'UBUD Cafe Dinner',
+                  category: 'Food & Dining',
+                  paidBy: currentMemberName,
+                  participants: activeMembers,
+                  expenseId: 'upi_432587123456',
+                  source: activeOsTab === 'ios' ? 'ios_shortcut' : 'android_automation',
+              }
+            : schemaMode === 'lend'
+              ? {
+                    type: 'lend',
+                    direction: 'LENT',
+                    counterparty: activeMembers.find((n) => n !== currentMemberName) || 'Friend',
+                    amount: 1000,
+                    note: 'Flight ticket advance',
+                    expenseId: 'upi_432587123456',
+                    source: activeOsTab === 'ios' ? 'ios_shortcut' : 'android_automation',
+                }
+              : {
+                    type: 'expense',
+                    amount: 250,
+                    description: 'Chai Point',
+                    category: 'Beverages & Snacks',
+                    payee: currentMemberName,
+                    expenseId: 'upi_432587123456',
+                    source: activeOsTab === 'ios' ? 'ios_shortcut' : 'android_automation',
+                };
 
     const curlCommand = `curl -X POST "${webhookUrl}" \\
   -H "Content-Type: application/json" \\
@@ -595,6 +622,15 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                                 <span className="text-[9px] text-on-surface-variant">Exit</span>
                                             </div>
                                         </div>
+
+                                        <div className="p-2.5 rounded-xl bg-primary/8 border border-primary/20 space-y-1">
+                                            <span className="text-[11px] font-bold text-primary block">
+                                                Supports Single, Group Split &amp; Lent / IOUs
+                                            </span>
+                                            <p className="text-[10px] text-on-surface-variant leading-relaxed">
+                                                Pass <code className="font-mono text-primary">type: &quot;expense&quot; | &quot;split&quot; | &quot;lend&quot;</code> to log personal spend, split across room members (<code className="font-mono text-primary">GET /quick-expense</code> returns live <code className="font-mono text-primary">members</code>), or record 1-on-1 loans/IOUs.
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
 
@@ -747,10 +783,32 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                             </button>
 
                             {showJsonSchema && (
-                                <div className="p-3 bg-surface-card border-t border-border-subtle space-y-2">
+                                <div className="p-3 bg-surface-card border-t border-border-subtle space-y-2.5">
+                                    <div className="flex rounded-lg bg-surface-card-subtle p-0.5 border border-border-subtle">
+                                        {(
+                                            [
+                                                { id: 'expense', label: 'Single Expense' },
+                                                { id: 'split', label: 'Group Split' },
+                                                { id: 'lend', label: 'Lent / IOU' },
+                                            ] as const
+                                        ).map((m) => (
+                                            <button
+                                                key={m.id}
+                                                type="button"
+                                                onClick={() => setSchemaMode(m.id)}
+                                                className={`flex-1 h-6.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
+                                                    schemaMode === m.id
+                                                        ? 'bg-surface-card text-primary shadow-2xs'
+                                                        : 'text-on-surface-variant hover:text-on-surface'
+                                                }`}
+                                            >
+                                                {m.label}
+                                            </button>
+                                        ))}
+                                    </div>
                                     <div className="flex items-center justify-between">
                                         <span className="text-[10px] font-mono text-on-surface-variant uppercase font-bold">
-                                            Terminal cURL Command
+                                            Terminal cURL Command ({schemaMode})
                                         </span>
                                         <button
                                             type="button"

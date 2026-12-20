@@ -65,6 +65,30 @@ export function parseCustomDate(dateStr?: string): Date | null {
 }
 
 /**
+ * Formats a Date or timestamp string into a `<input type="datetime-local">` value (`YYYY-MM-DDTHH:mm`).
+ */
+export function toDateTimeLocalInput(value?: string | Date | null): string {
+    const d =
+        value instanceof Date
+            ? value
+            : typeof value === 'string' && value.trim()
+              ? parseCustomDate(value)
+              : new Date();
+    const target = d && !isNaN(d.getTime()) ? d : new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:${pad(target.getMinutes())}`;
+}
+
+/**
+ * Converts a `<input type="datetime-local">` string (`YYYY-MM-DDTHH:mm`) to an ISO-8601 string.
+ */
+export function fromDateTimeLocalInput(localVal?: string): string | undefined {
+    if (!localVal || !localVal.trim()) return undefined;
+    const d = new Date(localVal);
+    return isNaN(d.getTime()) ? undefined : d.toISOString();
+}
+
+/**
  * Returns formatted time and date strings for transaction cards.
  */
 export function formatPurchaseTime(dateStr?: string): PurchaseTimeInfo {

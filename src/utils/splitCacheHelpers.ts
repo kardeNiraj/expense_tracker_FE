@@ -224,11 +224,37 @@ export function withUpdatedSplitFields(
     split: Split,
     updates: UpdateSplitPayload
 ): Split {
+    const nextPaidBy = updates.paidBy ?? split.paidBy;
+    const nextAmount = updates.amount ?? split.totalAmount;
+    const nextParticipants = updates.participants ?? split.participants;
+    const paidByChanged =
+        updates.paidBy !== undefined &&
+        updates.paidBy.trim().toLowerCase() !== (split.paidBy || '').trim().toLowerCase();
+    const hasSettled = (split.settlements || []).some((s) => s.status === 'SETTLED');
+
+    let nextSettlements = split.settlements;
+    if (paidByChanged && !hasSettled && nextParticipants.length > 0) {
+        const count = nextParticipants.length;
+        const perPerson = Math.round((nextAmount / count) * 100) / 100;
+        nextSettlements = nextParticipants
+            .filter((p) => p.trim().toLowerCase() !== nextPaidBy.trim().toLowerCase())
+            .map((debtor) => ({
+                from: debtor,
+                to: nextPaidBy,
+                amount: perPerson,
+                status: 'PENDING' as const,
+            }));
+    }
+
     return {
         ...split,
         description: updates.description ?? split.description,
         category: updates.category ?? split.category,
-        totalAmount: updates.amount ?? split.totalAmount,
-        participants: updates.participants ?? split.participants,
+        totalAmount: nextAmount,
+        paidBy: nextPaidBy,
+        paidByUserId: updates.paidByUserId !== undefined ? updates.paidByUserId : split.paidByUserId,
+        timestamp: updates.timestamp ?? split.timestamp,
+        participants: nextParticipants,
+        settlements: nextSettlements,
     };
 }

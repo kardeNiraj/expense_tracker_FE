@@ -1,4 +1,4 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ExpenseProvider, useExpense } from './context';
 import { getTabFromPathname } from './context/expenseStorage';
@@ -11,6 +11,7 @@ import {
     PullToRefresh,
     PwaUpdatePrompt,
     JoinRoomModal,
+    AppBootSplash,
     AppShellSkeleton,
     SplitsSkeleton,
     AddPageSkeleton,
@@ -44,6 +45,8 @@ const AdminPage = lazy(() => import('./pages/admin/index.tsx'));
 const LegalPage = lazy(() => import('./pages/legal/LegalPage.tsx'));
 
 const IDB_STARTUP_TIMEOUT_MS = 1200;
+const STARTUP_SYNC_TIMEOUT_MS = 3000;
+const RESUME_REFRESH_INTERVAL_MS = 45_000;
 
 const queryClient = new QueryClient({
     defaultOptions: {
@@ -81,6 +84,102 @@ function MainApp() {
         showToast,
     } = useExpense();
     const queryClient = useQueryClient();
+    const [bootSyncDone, setBootSyncDone] = useState<boolean>(() => !getUserToken());
+    const bootSyncStartedRef = useRef(false);
+    const hasShownStaleToastRef = useRef(false);
+    const lastForegroundSyncRef = useRef(0);
+
+    // Automatically check SW updates + fetch fresh data on cold start,
+    // showing a skeleton first and warning the user if connectivity degrades.
+    useEffect(() => {
+        if (bootSyncDone || bootSyncStartedRef.current) return;
+        bootSyncStartedRef.current = true;
+        let active = true;
+
+        const notifyStaleConnectivity = () => {
+            if (hasShownStaleToastRef.current) return;
+            hasShownStaleToastRef.current = true;
+            showToast(
+                'Connectivity issue — showing saved data, which may be stale.',
+                'cloud_off'
+            );
+        };
+
+        const runStartupSync = async () => {
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.ready
+                    .then((reg) => reg.update())
+                    .catch(() => {});
+            }
+
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                notifyStaleConnectivity();
+                if (active) setBootSyncDone(true);
+                return;
+            }
+
+            let timedOut = false;
+            const syncPromise = (async () => {
+                processOfflineQueue(queryClient).catch(() => {});
+                const results = await Promise.allSettled([
+                    refreshAuthAndGroups(),
+                    refreshDeviceStatus(),
+                    apiFetch('/health'),
+                    queryClient.invalidateQueries({ refetchType: 'active' }),
+                ]);
+                const coreFailed = results.slice(0, 3).some((r) => r.status === 'rejected');
+                return { coreFailed };
+            })();
+
+            const outcome = await Promise.race([
+                syncPromise,
+                new Promise<{ coreFailed: boolean; timedOut?: boolean }>((resolve) =>
+                    window.setTimeout(() => {
+                        timedOut = true;
+                        resolve({ coreFailed: true, timedOut: true });
+                    }, STARTUP_SYNC_TIMEOUT_MS)
+                ),
+            ]);
+
+            if (!active) return;
+            if (timedOut || outcome.coreFailed) {
+                notifyStaleConnectivity();
+            }
+            lastForegroundSyncRef.current = Date.now();
+            setBootSyncDone(true);
+        };
+
+        void runStartupSync();
+        return () => {
+            active = false;
+        };
+    }, [bootSyncDone, queryClient, refreshAuthAndGroups, refreshDeviceStatus, showToast]);
+
+    // Auto-refresh quietly when returning to the PWA from background after >45s
+    useEffect(() => {
+        const handleVisibilitySync = () => {
+            if (document.visibilityState !== 'visible') return;
+            const now = Date.now();
+            if (now - lastForegroundSyncRef.current < RESUME_REFRESH_INTERVAL_MS) return;
+            lastForegroundSyncRef.current = now;
+
+            if (typeof navigator !== 'undefined' && !navigator.onLine) {
+                showToast(
+                    'Offline mode — displayed data might be stale due to connectivity issues.',
+                    'cloud_off'
+                );
+                return;
+            }
+
+            processOfflineQueue(queryClient).catch(() => {});
+            void queryClient.invalidateQueries({ refetchType: 'active' });
+        };
+
+        document.addEventListener('visibilitychange', handleVisibilitySync);
+        return () => {
+            document.removeEventListener('visibilitychange', handleVisibilitySync);
+        };
+    }, [queryClient, showToast]);
 
     useEffect(() => {
         if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
@@ -178,6 +277,16 @@ function MainApp() {
             showToast('Refreshed!', 'sync');
         }
     };
+
+    if (!bootSyncDone && activeTab !== 'privacy' && activeTab !== 'terms') {
+        return (
+            <div className="min-h-screen w-full bg-surface-canvas text-on-surface flex flex-col relative font-sans">
+                <PwaUpdatePrompt />
+                <AppShellSkeleton syncLabel="Syncing latest data..." />
+                <Toast />
+            </div>
+        );
+    }
 
     if (isDeviceBlocked && !isSwitcherUnlocked) {
         return (
@@ -443,7 +552,7 @@ export function App() {
     }, [isCacheReady]);
 
     if (!isCacheReady) {
-        return <AppShellSkeleton />;
+        return <AppBootSplash label="Loading your offline cache..." />;
     }
 
     return (

@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import type { Split } from '../../api/types';
-import { useCategories, usePeople, useUpdateSplitMutation, useAddContributionMutation, useSplits } from '../../api';
+import { useCategories, usePeople, usePeopleDetails, useUpdateSplitMutation, useAddContributionMutation, useSplits } from '../../api';
 import { useExpense } from '../../context';
 import { triggerHaptic } from '../../utils/haptics';
+import { toDateTimeLocalInput, fromDateTimeLocalInput } from '../../utils/formatters';
 import { DEFAULT_CATEGORIES } from '../../config';
+import { AmountInputCard } from '../AmountInput/AmountInputCard';
 import { AppIcon } from '../Icon/AppIcon';
+import { CompactDateTimePicker } from '../DateTimePicker/CompactDateTimePicker';
 
 export interface EditSplitModalProps {
     isOpen: boolean;
@@ -17,13 +20,19 @@ interface EditSplitContentProps {
     onClose: () => void;
 }
 
-const QUICK_INCREMENTS = [50, 100, 200, 500];
+const LockedFieldBadge: React.FC = () => (
+    <span className="px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text text-[10px] font-mono font-semibold flex items-center gap-1">
+        <AppIcon name="lock" className="text-[11px]" />
+        <span>Locked</span>
+    </span>
+);
 
 const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) => {
     const { activePerson, showToast } = useExpense();
     const { data: rawCategories = [] } = useCategories();
     const categories = rawCategories.length > 0 ? rawCategories : DEFAULT_CATEGORIES;
     const { data: people = [] } = usePeople();
+    const { data: peopleDetails = [] } = usePeopleDetails();
     const { data: splits = [] } = useSplits();
     const liveSplit = splits.find((s) => s.splitId === split.splitId) || split;
 
@@ -33,6 +42,8 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
     const [amount, setAmount] = useState(String(split.totalAmount));
     const [description, setDescription] = useState(split.description);
     const [category, setCategory] = useState(split.category);
+    const [paidBy, setPaidBy] = useState(split.paidBy);
+    const [dateTime, setDateTime] = useState(() => toDateTimeLocalInput(split.timestamp));
     const [participants, setParticipants] = useState<string[]>(split.participants || []);
     const [isSaving, setIsSaving] = useState(false);
 
@@ -113,19 +124,6 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
         }
     };
 
-    const handleAmountChange = (val: string) => {
-        const cleaned = val.replace(/[^0-9.]/g, '');
-        const parts = cleaned.split('.');
-        if (parts.length > 2) return;
-        if (parts[1] && parts[1].length > 2) return;
-        setAmount(cleaned);
-    };
-
-    const handleQuickIncrement = (inc: number) => {
-        triggerHaptic('light');
-        const curr = parseFloat(amount) || 0;
-        setAmount(String(curr + inc));
-    };
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -148,6 +146,12 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
             return;
         }
 
+        const resolvedPaidBy = paidBy.trim() || split.paidBy;
+        const matchedPayer = peopleDetails.find(
+            (p) => p.name.trim().toLowerCase() === resolvedPaidBy.toLowerCase()
+        );
+        const resolvedTimestamp = fromDateTimeLocalInput(dateTime);
+
         setIsSaving(true);
         try {
             await updateMutation.mutateAsync({
@@ -155,6 +159,13 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                 amount: amtNum,
                 description: description.trim(),
                 category: category || split.category,
+                paidBy: resolvedPaidBy,
+                paidByUserId:
+                    matchedPayer?.userId ??
+                    (resolvedPaidBy.toLowerCase() === (split.paidBy || '').trim().toLowerCase()
+                        ? split.paidByUserId
+                        : null),
+                timestamp: resolvedTimestamp,
                 participants,
                 requestedBy: activePerson,
             });
@@ -171,28 +182,33 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
 
     return (
         <div
-            className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
+            role="dialog"
+            aria-modal="true"
+            data-no-pull-refresh="true"
+            className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200"
             onClick={onClose}
         >
             <div
-                className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant/30 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col animate-in slide-in-from-bottom duration-200"
+                className="w-full max-w-md bg-surface-card rounded-t-3xl sm:rounded-2xl border border-border-subtle shadow-[0_-4px_16px_rgba(15,23,42,0.12)] overflow-hidden max-h-[92vh] flex flex-col animate-in slide-in-from-bottom duration-200"
                 onClick={(e) => e.stopPropagation()}
             >
                 {/* Drag Handle (Mobile) */}
-                <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
-                    <div className="w-10 h-1 rounded-full bg-outline-variant/60" />
+                <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0 bg-surface-card">
+                    <div className="w-10 h-1 rounded-full bg-border-strong" />
                 </div>
 
                 {/* Header */}
-                <div className="p-4 border-b border-outline-variant/20 flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary shrink-0">
-                            <AppIcon name="edit" className="text-[20px]" />
+                <div className="px-4 py-3.5 border-b border-border-subtle bg-surface-card flex items-center justify-between shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 border border-primary/15">
+                            <AppIcon name="edit" className="text-[19px]" />
                         </div>
                         <div className="min-w-0">
-                            <h3 className="font-bold text-base text-on-surface truncate">Edit Split</h3>
+                            <h3 className="font-headline font-semibold text-[20px] leading-[28px] text-on-surface truncate">
+                                Edit Split
+                            </h3>
                             <p className="text-xs text-on-surface-variant truncate">
-                                Paid by {split.paidBy} • Created by {split.createdBy || split.paidBy}
+                                Paid by <span className="font-semibold text-on-surface">{paidBy}</span> &middot; Created by {split.createdBy || split.paidBy}
                             </p>
                         </div>
                     </div>
@@ -200,100 +216,102 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         type="button"
                         onClick={onClose}
                         aria-label="Close edit split modal"
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-container transition-colors cursor-pointer shrink-0"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface-card-subtle transition-colors cursor-pointer shrink-0"
                     >
-                        <AppIcon name="close" className="text-[20px]" />
+                        <AppIcon name="close" className="text-[19px]" />
                     </button>
                 </div>
 
                 {/* Scrollable Form Body */}
-                <form id="edit-split-form" onSubmit={handleSubmit} className="p-4 overflow-y-auto overscroll-contain flex-1 space-y-4">
+                <form
+                    id="edit-split-form"
+                    onSubmit={handleSubmit}
+                    className="p-4 overflow-y-auto overscroll-contain flex-1 min-h-0 space-y-4 bg-surface-canvas"
+                >
                     {/* Guard Alert if partial dues are settled */}
                     {hasSettled && (
-                        <div className="p-3 rounded-xl bg-secondary-fixed/20 border border-secondary/30 flex items-start gap-2.5 text-xs text-on-surface">
-                            <AppIcon name="lock" className="text-secondary text-[18px] shrink-0 mt-0.5" />
+                        <div className="p-3.5 rounded-xl bg-status-pending-bg border border-tertiary/30 flex items-start gap-2.5 text-xs text-status-pending-text shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                            <AppIcon name="lock" className="text-tertiary text-[18px] shrink-0 mt-0.5" />
                             <div className="space-y-0.5">
-                                <span className="font-bold block">Amount & Participants Locked</span>
-                                <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                                    {settledCount} member(s) have already settled their dues. To protect accounting integrity, you can only edit the description and category.
+                                <span className="font-bold block">Amount, Payer &amp; Participants Locked</span>
+                                <p className="text-[11px] opacity-90 leading-relaxed">
+                                    {settledCount} member(s) have already settled their dues. To protect accounting integrity, you can only edit description, category, and payment date/time.
                                 </p>
                             </div>
                         </div>
                     )}
 
                     {/* Amount Input */}
-                    <div className="bg-surface-container-low rounded-2xl p-4 border border-outline-variant/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all space-y-2">
-                        <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                                Total Bill Amount (₹)
-                            </label>
-                            {hasSettled && (
-                                <span className="text-[10px] font-semibold text-secondary flex items-center gap-0.5">
-                                    <AppIcon name="lock" className="text-[12px]" />
-                                    <span>Locked</span>
-                                </span>
-                            )}
-                        </div>
+                    <AmountInputCard
+                        label="Total Bill Amount"
+                        value={amount}
+                        onChangeValue={setAmount}
+                        disabled={hasSettled}
+                        rightBadge={hasSettled ? <LockedFieldBadge /> : undefined}
+                    />
 
-                        <div className="flex items-center justify-center gap-1.5 py-1">
-                            <span className="text-2xl font-bold text-primary font-mono">₹</span>
+                    {/* Description & Date/Time Card */}
+                    <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-3.5">
+                        <div className="space-y-1.5">
+                            <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
+                                Description
+                            </label>
                             <input
                                 type="text"
-                                inputMode="decimal"
-                                value={amount}
-                                disabled={hasSettled}
-                                onChange={(e) => handleAmountChange(e.target.value)}
-                                placeholder="0"
-                                className={`text-2xl font-bold text-on-surface bg-transparent text-center focus:outline-hidden w-40 tracking-tight font-mono ${
-                                    hasSettled ? 'opacity-60 cursor-not-allowed' : ''
-                                }`}
+                                value={description}
+                                onChange={(e) => setDescription(e.target.value)}
+                                placeholder="e.g. Dinner at Johnson's Cafe"
+                                className="w-full h-11 px-3.5 rounded-lg bg-surface-canvas border border-border-strong text-sm text-on-surface focus:outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all"
                                 required
                             />
                         </div>
 
-                        {!hasSettled && (
-                            <div className="flex items-center gap-1.5 flex-wrap justify-center pt-2 border-t border-outline-variant/15">
-                                {QUICK_INCREMENTS.map((inc) => (
-                                    <button
-                                        key={inc}
-                                        type="button"
-                                        onClick={() => handleQuickIncrement(inc)}
-                                        className="px-2 py-0.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface font-mono text-[11px] font-semibold border border-outline-variant/20 transition-all active:scale-95 cursor-pointer"
-                                    >
-                                        +₹{inc}
-                                    </button>
-                                ))}
-                                {amount && (
-                                    <button
-                                        type="button"
-                                        onClick={() => setAmount('')}
-                                        className="px-2 py-0.5 rounded-lg bg-error-container/30 hover:bg-error-container/50 text-error font-mono text-[11px] font-semibold border border-error/20 transition-all active:scale-95 cursor-pointer"
-                                    >
-                                        Clear
-                                    </button>
-                                )}
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Description */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-on-surface-variant block">
-                            Description / What was this for?
-                        </label>
-                        <input
-                            type="text"
-                            value={description}
-                            onChange={(e) => setDescription(e.target.value)}
-                            placeholder="e.g. Dinner at Johnson's Cafe"
-                            className="w-full h-11 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-sm text-on-surface focus:outline-hidden focus:border-primary"
-                            required
+                        <CompactDateTimePicker
+                            value={dateTime}
+                            onChange={setDateTime}
                         />
                     </div>
 
-                    {/* Category Selector */}
-                    <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-on-surface-variant block">
+                    {/* Paid Upfront By Card (Section 6.1 Active Context Pill Style) */}
+                    <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5">
+                        <div className="flex items-center justify-between">
+                            <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
+                                Paid Upfront By
+                            </label>
+                            {hasSettled && <LockedFieldBadge />}
+                        </div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                            {(people.length > 0 ? people : Array.from(new Set([split.paidBy, ...participants]))).map(
+                                (person) => {
+                                    const isSelected = paidBy.trim().toLowerCase() === person.trim().toLowerCase();
+                                    return (
+                                        <button
+                                            key={person}
+                                            type="button"
+                                            disabled={hasSettled}
+                                            onClick={() => {
+                                                triggerHaptic('light');
+                                                setPaidBy(person);
+                                            }}
+                                            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                                                hasSettled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer active:scale-97'
+                                            } ${
+                                                isSelected
+                                                    ? 'bg-primary text-on-primary border-primary ring-2 ring-primary/20 shadow-xs'
+                                                    : 'bg-surface-card-subtle text-on-surface-variant border-border-subtle hover:border-border-strong'
+                                            }`}
+                                        >
+                                            {person === activePerson ? `${person} (You)` : person}
+                                        </button>
+                                    );
+                                }
+                            )}
+                        </div>
+                    </div>
+
+                    {/* Category Selector Card */}
+                    <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5">
+                        <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
                             Category
                         </label>
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -305,10 +323,10 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                         triggerHaptic('light');
                                         setCategory(cat);
                                     }}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer ${
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer active:scale-97 ${
                                         category.toLowerCase() === cat.toLowerCase()
-                                            ? 'bg-primary text-on-primary border-primary shadow-xs'
-                                            : 'bg-surface-container-low text-on-surface-variant border-outline-variant/30 hover:bg-surface-container'
+                                            ? 'bg-secondary text-on-secondary border-secondary shadow-xs'
+                                            : 'bg-surface-card-subtle text-on-surface-variant border-border-subtle hover:border-border-strong'
                                     }`}
                                 >
                                     {cat}
@@ -317,17 +335,13 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         </div>
                     </div>
 
-                    {/* Participants Checklist */}
-                    <div className="space-y-2">
+                    {/* Participants Checklist Card */}
+                    <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5">
                         <div className="flex items-center justify-between">
-                            <label className="text-xs font-semibold text-on-surface-variant block">
+                            <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
                                 Participants ({participants.length} people)
                             </label>
-                            {hasSettled && (
-                                <span className="text-[10px] text-on-surface-variant font-mono">
-                                    Locked due to settled dues
-                                </span>
-                            )}
+                            {hasSettled && <LockedFieldBadge />}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2">
@@ -340,16 +354,16 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                         disabled={hasSettled}
                                         onClick={() => toggleParticipant(person)}
                                         className={`p-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition-all border ${
-                                            hasSettled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                                            hasSettled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer active:scale-[0.98]'
                                         } ${
                                             isChecked
-                                                ? 'bg-primary-fixed/30 border-primary/40 text-on-surface'
-                                                : 'bg-surface-container-low border-outline-variant/20 text-on-surface-variant'
+                                                ? 'bg-status-settled-bg/60 border-primary/40 text-on-surface'
+                                                : 'bg-surface-card-subtle border-border-subtle text-on-surface-variant hover:border-border-strong'
                                         }`}
                                     >
-                                        <span>{person}</span>
+                                        <span className="truncate">{person}</span>
                                         {isChecked && (
-                                            <AppIcon name="check" className="text-primary text-[18px]" />
+                                            <AppIcon name="check" className="text-primary text-[17px] shrink-0" />
                                         )}
                                     </button>
                                 );
@@ -358,13 +372,15 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                     </div>
 
                     {/* Upfront Contributions Section */}
-                    <div className="bg-surface-container-low rounded-2xl p-4 border border-outline-variant/30 space-y-3">
+                    <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-3">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <AppIcon name="payments" className="text-[18px] text-primary" />
-                                <span className="text-xs font-bold text-on-surface">Upfront Contributions</span>
+                                <span className="text-[11px] font-semibold font-mono uppercase tracking-[0.05em] text-on-surface-variant">
+                                    Upfront Contributions
+                                </span>
                                 {currentContributions.length > 0 && (
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-primary/10 text-primary border border-primary/20">
+                                    <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-status-settled-bg text-status-settled-text">
                                         ₹{totalContributed.toLocaleString('en-IN')}
                                     </span>
                                 )}
@@ -376,10 +392,10 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                         triggerHaptic('light');
                                         setIsAddingContrib(true);
                                     }}
-                                    className="text-xs font-semibold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                                    className="text-xs font-semibold text-secondary hover:underline flex items-center gap-1 cursor-pointer"
                                 >
                                     <AppIcon name="add" className="text-[15px]" />
-                                    <span>Add Contribution</span>
+                                    <span>Add</span>
                                 </button>
                             )}
                         </div>
@@ -390,16 +406,16 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                 {currentContributions.map((c, idx) => (
                                     <div
                                         key={`${c.person}-${c.amount}-${idx}`}
-                                        className="flex items-center justify-between p-2.5 rounded-xl bg-surface-container/60 border border-outline-variant/15 text-xs"
+                                        className="flex items-center justify-between p-2.5 rounded-xl bg-surface-card-subtle border border-border-subtle text-xs"
                                     >
                                         <div className="flex items-center gap-2">
                                             <div className="w-6 h-6 rounded-full bg-primary/10 text-primary font-bold text-[10px] flex items-center justify-center">
                                                 {c.person.charAt(0).toUpperCase()}
                                             </div>
                                             <span className="font-semibold text-on-surface">{c.person}</span>
-                                            <span className="text-[10px] text-on-surface-variant">(Paid upfront)</span>
+                                            <span className="text-[11px] text-on-surface-variant">(Paid upfront)</span>
                                         </div>
-                                        <span className="font-mono font-bold text-primary">
+                                        <span className="font-mono font-semibold text-primary">
                                             ₹{Number(c.amount).toLocaleString('en-IN')}
                                         </span>
                                     </div>
@@ -407,7 +423,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                             </div>
                         ) : (
                             !isAddingContrib && (
-                                <p className="text-[11px] text-on-surface-variant">
+                                <p className="text-xs text-on-surface-variant">
                                     No upfront contributions recorded for this split yet.
                                 </p>
                             )
@@ -415,9 +431,9 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
 
                         {/* Inline Add Contribution Form */}
                         {isAddingContrib && (
-                            <div className="p-3 rounded-xl bg-surface-container border border-primary/25 space-y-3 animate-in fade-in duration-150">
+                            <div className="p-3 rounded-xl bg-surface-canvas border border-border-strong space-y-3 animate-in fade-in duration-150">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[11px] font-bold text-primary uppercase tracking-wider font-mono">
+                                    <span className="text-[11px] font-semibold text-primary uppercase tracking-[0.05em] font-mono">
                                         New Contribution
                                     </span>
                                     <button
@@ -428,7 +444,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                             setContribAmount('');
                                         }}
                                         aria-label="Cancel adding contribution"
-                                        className="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high cursor-pointer"
+                                        className="w-6 h-6 rounded-full flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-card-subtle cursor-pointer"
                                     >
                                         <AppIcon name="close" className="text-[16px]" />
                                     </button>
@@ -441,11 +457,11 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                     <select
                                         value={effectiveContribPerson}
                                         onChange={(e) => setContribPerson(e.target.value)}
-                                        className="w-full h-9 px-3 rounded-lg bg-surface-container-low text-xs font-semibold text-on-surface border border-outline-variant/30 focus:outline-hidden"
+                                        className="w-full h-9 px-3 rounded-lg bg-surface-card text-xs font-semibold text-on-surface border border-border-strong focus:outline-hidden focus:border-primary"
                                     >
                                         {participants.map((p) => (
                                             <option key={p} value={p}>
-                                                {p} {p.toLowerCase() === split.paidBy.toLowerCase() ? '(Primary Payer)' : ''}
+                                                {p} {p.toLowerCase() === paidBy.toLowerCase() ? '(Primary Payer)' : ''}
                                             </option>
                                         ))}
                                     </select>
@@ -456,7 +472,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                         Amount (₹)
                                     </label>
                                     <div className="flex items-center gap-1.5">
-                                        <div className="flex-1 flex items-center h-9 px-3 rounded-lg bg-surface-container-low border border-outline-variant/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
+                                        <div className="flex-1 flex items-center h-9 px-3 rounded-lg bg-surface-card border border-border-strong focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
                                             <span className="text-xs font-bold text-primary font-mono mr-1">₹</span>
                                             <input
                                                 type="text"
@@ -470,7 +486,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                                     setContribAmount(cleaned);
                                                 }}
                                                 placeholder="0"
-                                                className="w-full bg-transparent text-xs font-mono font-bold text-on-surface focus:outline-hidden"
+                                                className="w-full bg-transparent text-xs font-mono font-semibold text-on-surface focus:outline-hidden"
                                             />
                                         </div>
                                     </div>
@@ -486,7 +502,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                                     const curr = parseFloat(contribAmount) || 0;
                                                     setContribAmount(String(curr + inc));
                                                 }}
-                                                className="px-2 py-0.5 rounded-md bg-surface-container-low hover:bg-surface-container-high text-on-surface font-mono text-[10px] font-semibold border border-outline-variant/20 cursor-pointer"
+                                                className="px-2 py-0.5 rounded-md bg-surface-card-subtle hover:bg-surface-container text-on-surface font-mono text-[10px] font-semibold border border-border-subtle cursor-pointer"
                                             >
                                                 +₹{inc}
                                             </button>
@@ -502,7 +518,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                             setIsAddingContrib(false);
                                             setContribAmount('');
                                         }}
-                                        className="flex-1 h-8 rounded-lg bg-surface-container-low text-on-surface-variant text-xs font-semibold hover:bg-surface-container-high cursor-pointer"
+                                        className="flex-1 h-8.5 rounded-lg bg-surface-card-subtle border border-border-subtle text-on-surface-variant text-xs font-semibold hover:bg-surface-container cursor-pointer"
                                     >
                                         Cancel
                                     </button>
@@ -510,7 +526,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                         type="button"
                                         disabled={isSavingContrib || !contribAmount}
                                         onClick={handleAddContribution}
-                                        className="flex-1 h-8 rounded-lg bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary/90 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                        className="flex-1 h-8.5 rounded-lg bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold shadow-xs flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 active:scale-[0.98] transition-all"
                                     >
                                         <AppIcon name={isSavingContrib ? 'hourglass_top' : 'check'} className="text-[14px]" />
                                         <span>{isSavingContrib ? 'Adding...' : 'Add Contribution'}</span>
@@ -522,11 +538,11 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                 </form>
 
                 {/* Footer Buttons */}
-                <div className="p-4 pb-safe border-t border-outline-variant/20 bg-surface-container-lowest shrink-0 flex items-center gap-2">
+                <div className="p-4 pb-safe border-t border-border-subtle bg-surface-card shrink-0 flex items-center gap-2.5">
                     <button
                         type="button"
                         onClick={onClose}
-                        className="flex-1 h-11 rounded-xl border border-outline-variant/40 text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors cursor-pointer"
+                        className="flex-1 h-11 rounded-xl bg-surface-card-subtle border border-border-strong text-xs font-semibold text-on-surface hover:bg-surface-container transition-all active:scale-[0.98] cursor-pointer"
                     >
                         Cancel
                     </button>
@@ -534,7 +550,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         type="submit"
                         form="edit-split-form"
                         disabled={isSaving}
-                        className="flex-1 h-11 rounded-xl bg-primary text-on-primary text-xs font-bold shadow-xs hover:bg-primary/90 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-[0.98]"
                     >
                         <AppIcon name={isSaving ? 'hourglass_top' : 'check'} className="text-[16px]" />
                         <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>

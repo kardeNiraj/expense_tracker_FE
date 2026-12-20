@@ -179,6 +179,9 @@ export interface UpdateSplitPayload {
     amount?: number;
     description?: string;
     category?: string;
+    paidBy?: string;
+    paidByUserId?: string | null;
+    timestamp?: string;
     participants?: string[];
     splitMode?: 'EQUAL' | 'CUSTOM';
     customShares?: { person: string; share: number }[];
@@ -823,10 +826,20 @@ export interface GenerateQuickExpenseTokenPayload {
 }
 
 export interface QuickExpensePayload {
+    type?: 'expense' | 'split' | 'lend';
+    mode?: 'expense' | 'split' | 'lend';
     amount: number;
     description?: string;
     category?: string;
     payee?: string;
+    paidBy?: string;
+    participants?: string[] | string;
+    splitMode?: 'EQUAL' | 'CUSTOM';
+    customShares?: { person: string; share: number }[];
+    direction?: 'LENT' | 'BORROWED';
+    counterparty?: string;
+    note?: string;
+    dueDate?: string;
     expenseId?: string;
     timestamp?: string;
     source?: string;
@@ -836,11 +849,18 @@ export interface QuickExpenseResponse {
     success: boolean;
     message: string;
     data: {
+        type?: 'expense' | 'split' | 'lend';
         expenseId: string | null;
+        splitId?: string | null;
+        loanId?: string | null;
         amount: number;
         category: string;
         description: string;
         payee: string;
+        paidBy?: string;
+        participants?: string[];
+        direction?: 'LENT' | 'BORROWED';
+        counterparty?: string;
         groupId: string | null;
         timestamp: string;
         source?: string;

@@ -8,7 +8,42 @@ const HISTORY_ROW_KEYS = ['hist-1', 'hist-2', 'hist-3', 'hist-4'] as const;
 const ANALYTICS_BAR_KEYS = ['bar-1', 'bar-2', 'bar-3'] as const;
 const NAV_TAB_KEYS = ['nav-home', 'nav-splits', 'nav-add', 'nav-charts', 'nav-people'] as const;
 
-export const AppShellSkeleton: React.FC = () => (
+export interface AppShellSkeletonProps {
+    syncLabel?: string;
+}
+
+export const AppBootSplash: React.FC<{ label?: string }> = ({
+    label = 'Opening your expense workspace...',
+}) => (
+    <div
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center p-6 select-none"
+        style={{
+            background:
+                'radial-gradient(circle at 50% 24%, rgba(6, 95, 70, 0.08) 0%, #f8fafc 58%)',
+        }}
+        aria-busy="true"
+        aria-label="Loading SplitNest"
+    >
+        <div className="flex flex-col items-center text-center gap-3.5 max-w-[280px]">
+            <img
+                src="/pwa-192x192.png"
+                alt="SplitNest"
+                className="w-21 h-21 rounded-[22px] shadow-[0_14px_32px_rgba(6,95,70,0.16)] object-cover"
+            />
+            <div>
+                <h1 className="text-[26px] font-bold tracking-tight text-[#111c2d] font-headline">
+                    SplitNest
+                </h1>
+                <p className="text-[13px] font-medium text-slate-600 mt-0.5">{label}</p>
+            </div>
+            <div className="w-36 h-1 rounded-full bg-slate-200 overflow-hidden mt-1">
+                <div className="w-1/2 h-full rounded-full bg-primary animate-pulse" />
+            </div>
+        </div>
+    </div>
+);
+
+export const AppShellSkeleton: React.FC<AppShellSkeletonProps> = ({ syncLabel }) => (
     <>
         {/* Desktop (>= 768px) placeholder matching MobileGate */}
         <div
@@ -18,6 +53,11 @@ export const AppShellSkeleton: React.FC = () => (
         >
             <div className="max-w-lg w-full bg-white/95 border border-neutral-200/80 rounded-3xl p-8 shadow-xl shadow-neutral-900/5 space-y-6">
                 <div className="w-40 h-7 rounded-full bg-primary/10 mx-auto animate-pulse" />
+                {syncLabel && (
+                    <p className="text-center text-xs font-semibold text-primary animate-pulse">
+                        {syncLabel}
+                    </p>
+                )}
                 <div className="w-24 h-40 rounded-2xl border-4 border-neutral-200 bg-neutral-50 mx-auto animate-pulse" />
                 <div className="space-y-2.5 max-w-xs mx-auto">
                     <div className="h-7 rounded-xl bg-neutral-200/75 animate-pulse" />
@@ -55,6 +95,14 @@ export const AppShellSkeleton: React.FC = () => (
 
             {/* Main Dashboard Body Skeleton */}
             <main className="flex-1 w-full max-w-md mx-auto px-4 pt-20 pb-24 space-y-5">
+                {syncLabel && (
+                    <div className="flex items-center justify-center">
+                        <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-[11px] font-semibold text-primary">
+                            <span className="w-2 h-2 rounded-full bg-primary animate-ping" />
+                            <span>{syncLabel}</span>
+                        </span>
+                    </div>
+                )}
                 {/* Greeting + Standing Pill */}
                 <div className="flex items-center justify-between pt-1">
                     <div className="space-y-1.5">
