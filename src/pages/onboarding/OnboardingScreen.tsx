@@ -14,7 +14,7 @@ import {
     useJoinGroupMutation,
     useUpdateProfileMutation,
 } from '../../api';
-import { AppIcon } from '../../components';
+import { AppIcon, SlidingTabs } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { parseGroupInviteCode } from '../../utils/qr';
 import { GoogleSignInButton } from './GoogleSignInButton';
@@ -453,38 +453,20 @@ export const OnboardingScreen: React.FC = () => {
                 {!isAuthenticated ? (
                     <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm p-4 space-y-4">
                         {/* Method Selector */}
-                        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant/25">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setAuthMethod('email');
-                                    setAuthError(null);
-                                }}
-                                className={`h-9 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                                    authMethod === 'email'
-                                        ? 'bg-surface-container-lowest text-primary shadow-xs'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                }`}
-                            >
-                                <AppIcon name="verified_user" className="text-[16px]" />
-                                <span>Email &amp; Password</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setAuthMethod('pin');
-                                    setAuthError(null);
-                                }}
-                                className={`h-9 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                                    authMethod === 'pin'
-                                        ? 'bg-surface-container-lowest text-primary shadow-xs'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                }`}
-                            >
-                                <AppIcon name="tag" className="text-[16px]" />
-                                <span>Quick PIN</span>
-                            </button>
-                        </div>
+                        <SlidingTabs
+                            ariaLabel="Sign in method"
+                            size="md"
+                            haptic="light"
+                            value={authMethod}
+                            onChange={(next) => {
+                                setAuthMethod(next);
+                                setAuthError(null);
+                            }}
+                            options={[
+                                { id: 'email', label: 'Email & Password', icon: 'verified_user' },
+                                { id: 'pin', label: 'Quick PIN', icon: 'tag' },
+                            ]}
+                        />
 
                         {authError && (
                             <div className="p-3 rounded-xl bg-error/10 border border-error/25 text-xs text-error flex items-start gap-2">
@@ -1045,38 +1027,20 @@ export const OnboardingScreen: React.FC = () => {
                         ) : (
                             /* CREATE OR JOIN ROOM CARD */
                             <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm p-4 space-y-4">
-                                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant/25">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setRoomAction('create');
-                                            setRoomError(null);
-                                        }}
-                                        className={`h-9 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                                            roomAction === 'create'
-                                                ? 'bg-surface-container-lowest text-primary shadow-xs'
-                                                : 'text-on-surface-variant hover:text-on-surface'
-                                        }`}
-                                    >
-                                        <AppIcon name="add_circle" className="text-[16px]" />
-                                        <span>Create Room</span>
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            setRoomAction('join');
-                                            setRoomError(null);
-                                        }}
-                                        className={`h-9 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                                            roomAction === 'join'
-                                                ? 'bg-surface-container-lowest text-primary shadow-xs'
-                                                : 'text-on-surface-variant hover:text-on-surface'
-                                        }`}
-                                    >
-                                        <AppIcon name="qr_code_scanner" className="text-[16px]" />
-                                        <span>Join Room</span>
-                                    </button>
-                                </div>
+                                <SlidingTabs
+                                    ariaLabel="Room setup action"
+                                    size="md"
+                                    haptic="light"
+                                    value={roomAction}
+                                    onChange={(next) => {
+                                        setRoomAction(next);
+                                        setRoomError(null);
+                                    }}
+                                    options={[
+                                        { id: 'create', label: 'Create Room', icon: 'add_circle' },
+                                        { id: 'join', label: 'Join Room', icon: 'qr_code_scanner' },
+                                    ]}
+                                />
 
                                 {roomAction === 'create' ? (
                                     <form onSubmit={handleCreateRoom} className="space-y-3.5">

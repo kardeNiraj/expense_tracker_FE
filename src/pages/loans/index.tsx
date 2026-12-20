@@ -10,7 +10,7 @@ import {
     useDeleteLoanMutation,
 } from '../../api';
 import type { LoanDirection, LoanRecord } from '../../api/types';
-import { AppIcon, Avatar, SplitsSkeleton } from '../../components';
+import { AppIcon, Avatar, SlidingTabs, SplitsSkeleton } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 
@@ -464,35 +464,18 @@ export function LoansPage() {
             )}
 
             {/* Filter Tabs */}
-            <div className="grid grid-cols-4 gap-1 bg-surface-container-low p-1 rounded-xl border border-outline-variant/30">
-                {(
-                    [
-                        { id: 'ACTIVE', label: 'Active' },
-                        { id: 'LENT', label: 'Lent' },
-                        { id: 'BORROWED', label: 'Borrowed' },
-                        { id: 'SETTLED', label: 'Settled' },
-                    ] as const
-                ).map((tab) => {
-                    const active = filter === tab.id;
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => {
-                                triggerHaptic('selection');
-                                setFilter(tab.id);
-                            }}
-                            className={`h-8 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
-                                active
-                                    ? 'bg-surface-container-lowest text-primary shadow-2xs'
-                                    : 'text-on-surface-variant hover:text-on-surface'
-                            }`}
-                        >
-                            {tab.label}
-                        </button>
-                    );
-                })}
-            </div>
+            <SlidingTabs
+                ariaLabel="Filter loans and IOUs"
+                size="sm"
+                value={filter}
+                onChange={(next) => setFilter(next)}
+                options={[
+                    { id: 'ACTIVE', label: 'Active' },
+                    { id: 'LENT', label: 'Lent' },
+                    { id: 'BORROWED', label: 'Borrowed' },
+                    { id: 'SETTLED', label: 'Settled' },
+                ]}
+            />
 
             {/* Loans List */}
             {isLoading ? (
@@ -798,32 +781,17 @@ export function LoansPage() {
 
                         <form onSubmit={handleSaveLoanForm} className="space-y-3.5">
                             {/* Direction Toggle */}
-                            <div className="grid grid-cols-2 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-outline-variant/30">
-                                <button
-                                    type="button"
-                                    onClick={() => setFormDirection('LENT')}
-                                    className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                                        formDirection === 'LENT'
-                                            ? 'bg-primary text-on-primary shadow-2xs'
-                                            : 'text-on-surface-variant hover:text-on-surface'
-                                    }`}
-                                >
-                                    <AppIcon name="arrow_upward" className="text-[15px]" />
-                                    <span>I Lent Money</span>
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setFormDirection('BORROWED')}
-                                    className={`h-9 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-                                        formDirection === 'BORROWED'
-                                            ? 'bg-error text-on-error shadow-2xs'
-                                            : 'text-on-surface-variant hover:text-on-surface'
-                                    }`}
-                                >
-                                    <AppIcon name="arrow_downward" className="text-[15px]" />
-                                    <span>I Borrowed</span>
-                                </button>
-                            </div>
+                            <SlidingTabs
+                                ariaLabel="Loan direction"
+                                size="md"
+                                haptic="light"
+                                value={formDirection}
+                                onChange={(next) => setFormDirection(next)}
+                                options={[
+                                    { id: 'LENT', label: 'I Lent Money', icon: 'arrow_upward', tone: 'primary' },
+                                    { id: 'BORROWED', label: 'I Borrowed', icon: 'arrow_downward', tone: 'negative' },
+                                ]}
+                            />
 
                             {/* Amount */}
                             <div>

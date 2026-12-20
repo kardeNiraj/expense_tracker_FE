@@ -1,6 +1,6 @@
 import React from 'react';
 import { useExpense } from '../../context';
-import { AppIcon } from '../../components';
+import { AppIcon, SlidingTabs } from '../../components';
 import { pushTabPath } from '../../context/expenseStorage';
 
 interface LegalPageProps {
@@ -57,32 +57,18 @@ export const LegalPage: React.FC<LegalPageProps> = ({ initialMode }) => {
             </div>
 
             {/* Mode Segmented Control */}
-            <div className="p-1 rounded-2xl bg-surface-container border border-outline-variant/30 flex items-center gap-1 mb-8 shadow-2xs">
-                <button
-                    type="button"
-                    onClick={() => handleSwitchMode('privacy')}
-                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                        mode === 'privacy'
-                            ? 'bg-surface-container-lowest text-primary shadow-xs'
-                            : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                >
-                    <AppIcon name="shield" className="text-[15px]" />
-                    <span>Privacy Policy</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => handleSwitchMode('terms')}
-                    className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                        mode === 'terms'
-                            ? 'bg-surface-container-lowest text-primary shadow-xs'
-                            : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                >
-                    <AppIcon name="gavel" className="text-[15px]" />
-                    <span>Terms of Service</span>
-                </button>
-            </div>
+            <SlidingTabs
+                ariaLabel="Legal document section"
+                size="md"
+                rounded="2xl"
+                className="mb-8"
+                value={mode}
+                onChange={(next) => handleSwitchMode(next)}
+                options={[
+                    { id: 'privacy', label: 'Privacy Policy', icon: 'shield' },
+                    { id: 'terms', label: 'Terms of Service', icon: 'gavel' },
+                ]}
+            />
 
             {/* Content Body */}
             {mode === 'privacy' ? (

@@ -12,6 +12,7 @@ import {
     type ParsedUpiQr,
 } from '../../utils/qr';
 import { AppIcon } from '../Icon/AppIcon';
+import { SlidingTabs } from '../Tabs/SlidingTabs';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
 
@@ -351,36 +352,17 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
                             </div>
 
                             {myUpiId && !isEditingUpi && (
-                                <div className="grid grid-cols-2 gap-1 bg-surface-container-lowest p-1 rounded-xl border border-outline-variant/25 text-[11px] font-semibold">
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            triggerHaptic('light');
-                                            setIncludeAmountInQr(true);
-                                        }}
-                                        className={`h-7 rounded-lg transition-colors cursor-pointer ${
-                                            includeAmountInQr
-                                                ? 'bg-primary text-on-primary shadow-xs font-bold'
-                                                : 'text-on-surface-variant hover:text-on-surface'
-                                        }`}
-                                    >
-                                        Fixed ₹{data.amount.toLocaleString('en-IN')}
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            triggerHaptic('light');
-                                            setIncludeAmountInQr(false);
-                                        }}
-                                        className={`h-7 rounded-lg transition-colors cursor-pointer ${
-                                            !includeAmountInQr
-                                                ? 'bg-primary text-on-primary shadow-xs font-bold'
-                                                : 'text-on-surface-variant hover:text-on-surface'
-                                        }`}
-                                    >
-                                        Open Amount
-                                    </button>
-                                </div>
+                                <SlidingTabs
+                                    ariaLabel="Collect QR amount mode"
+                                    size="sm"
+                                    haptic="light"
+                                    value={includeAmountInQr ? 'fixed' : 'open'}
+                                    onChange={(next) => setIncludeAmountInQr(next === 'fixed')}
+                                    options={[
+                                        { id: 'fixed', label: `Fixed ₹${data.amount.toLocaleString('en-IN')}` },
+                                        { id: 'open', label: 'Open Amount' },
+                                    ]}
+                                />
                             )}
                         </div>
 

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AppIcon } from '../Icon/AppIcon';
 import { Avatar } from '../Avatar';
+import { SlidingTabs } from '../Tabs/SlidingTabs';
 import { triggerHaptic } from '../../utils/haptics';
 import { useExpense } from '../../context';
 import {
@@ -497,32 +498,17 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                     {/* Platform Setup Guides */}
                     <div className="space-y-3">
                         {/* Segmented Pill Selector */}
-                        <div className="flex rounded-xl bg-surface-card-subtle p-0.5 border border-border-subtle">
-                            <button
-                                type="button"
-                                onClick={() => setActiveOsTab('ios')}
-                                className={`flex-1 h-7.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                                    activeOsTab === 'ios'
-                                        ? 'bg-surface-card text-primary shadow-2xs'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                }`}
-                            >
-                                <AppIcon name="phone_iphone" className="text-[14px]" />
-                                <span>Apple Shortcuts (iOS)</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => setActiveOsTab('android')}
-                                className={`flex-1 h-7.5 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                                    activeOsTab === 'android'
-                                        ? 'bg-surface-card text-primary shadow-2xs'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                }`}
-                            >
-                                <AppIcon name="phone_android" className="text-[14px]" />
-                                <span>Automate (Android)</span>
-                            </button>
-                        </div>
+                        <SlidingTabs
+                            ariaLabel="Automation platform setup"
+                            size="sm"
+                            haptic={false}
+                            value={activeOsTab}
+                            onChange={(next) => setActiveOsTab(next)}
+                            options={[
+                                { id: 'ios', label: 'Apple Shortcuts (iOS)', icon: 'phone_iphone' },
+                                { id: 'android', label: 'Automate (Android)', icon: 'phone_android' },
+                            ]}
+                        />
 
                         {/* iOS Guide Body */}
                         {activeOsTab === 'ios' && (
@@ -784,28 +770,19 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
 
                             {showJsonSchema && (
                                 <div className="p-3 bg-surface-card border-t border-border-subtle space-y-2.5">
-                                    <div className="flex rounded-lg bg-surface-card-subtle p-0.5 border border-border-subtle">
-                                        {(
-                                            [
-                                                { id: 'expense', label: 'Single Expense' },
-                                                { id: 'split', label: 'Group Split' },
-                                                { id: 'lend', label: 'Lent / IOU' },
-                                            ] as const
-                                        ).map((m) => (
-                                            <button
-                                                key={m.id}
-                                                type="button"
-                                                onClick={() => setSchemaMode(m.id)}
-                                                className={`flex-1 h-6.5 rounded-md text-[10px] font-bold transition-colors cursor-pointer ${
-                                                    schemaMode === m.id
-                                                        ? 'bg-surface-card text-primary shadow-2xs'
-                                                        : 'text-on-surface-variant hover:text-on-surface'
-                                                }`}
-                                            >
-                                                {m.label}
-                                            </button>
-                                        ))}
-                                    </div>
+                                    <SlidingTabs
+                                        ariaLabel="Webhook payload schema type"
+                                        size="xs"
+                                        rounded="lg"
+                                        haptic={false}
+                                        value={schemaMode}
+                                        onChange={(next) => setSchemaMode(next)}
+                                        options={[
+                                            { id: 'expense', label: 'Single Expense' },
+                                            { id: 'split', label: 'Group Split' },
+                                            { id: 'lend', label: 'Lent / IOU' },
+                                        ]}
+                                    />
                                     <div className="flex items-center justify-between">
                                         <span className="text-[10px] font-mono text-on-surface-variant uppercase font-bold">
                                             Terminal cURL Command ({schemaMode})

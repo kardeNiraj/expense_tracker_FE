@@ -19,6 +19,7 @@ import {
 import type { ExpenseRecord } from '../../api/types';
 import { AppIcon } from '../Icon/AppIcon';
 import { SpendHistorySkeleton } from '../Skeleton/AppSkeleton';
+import { SlidingTabs } from '../Tabs/SlidingTabs';
 import {
     SwipeableRow,
     IOSActionSheet,
@@ -679,25 +680,19 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                         </div>
 
                         {/* Type Filter Buttons */}
-                        <div className="flex items-center p-1 rounded-xl bg-surface-container-low border border-outline-variant/30 shrink-0">
-                            {(['ALL', 'PERSONAL', 'SPLIT'] as const).map((t) => (
-                                <button
-                                    key={t}
-                                    type="button"
-                                    onClick={() => {
-                                        triggerHaptic('selection');
-                                        setTypeFilter(t);
-                                    }}
-                                    className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer ${
-                                        typeFilter === t
-                                            ? 'bg-surface-container-lowest text-primary shadow-2xs font-extrabold'
-                                            : 'text-on-surface-variant hover:text-on-surface'
-                                    }`}
-                                >
-                                    {t === 'ALL' ? 'All' : t === 'PERSONAL' ? 'Personal' : 'Splits'}
-                                </button>
-                            ))}
-                        </div>
+                        <SlidingTabs
+                            ariaLabel="Filter history by transaction type"
+                            layout="fit"
+                            size="xs"
+                            className="shrink-0"
+                            value={typeFilter}
+                            onChange={(next) => setTypeFilter(next)}
+                            options={[
+                                { id: 'ALL', label: 'All' },
+                                { id: 'PERSONAL', label: 'Personal' },
+                                { id: 'SPLIT', label: 'Splits' },
+                            ]}
+                        />
                     </div>
 
                     {/* Month Filter Selector Pills */}

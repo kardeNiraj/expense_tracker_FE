@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import type { AnalyticsCategoryStat } from '../../../api/types';
 import { getCategoryMeta } from '../../../utils/formatters';
 import { triggerHaptic } from '../../../utils/haptics';
-import { AppIcon } from '../../../components';
+import { AppIcon, SlidingTabs } from '../../../components';
 
 // Strictly derived from DESIGN.md Section 2.1 & 2.3 Brand & Status Palette
 const CATEGORY_COLORS = [
@@ -99,36 +99,19 @@ export const CategoryDonutCard: React.FC<CategoryDonutCardProps> = ({
                 </div>
 
                 {!isGroupView && (
-                    <div className="flex items-center bg-surface-card-subtle p-0.5 rounded-xl border border-border-subtle shrink-0">
-                        <button
-                            type="button"
-                            onClick={() => {
-                                triggerHaptic('light');
-                                setMetricMode('share');
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                                metricMode === 'share'
-                                    ? 'bg-primary text-on-primary shadow-2xs'
-                                    : 'text-on-surface-variant hover:text-on-surface'
-                            }`}
-                        >
-                            My Share
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                triggerHaptic('light');
-                                setMetricMode('upfront');
-                            }}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                                metricMode === 'upfront'
-                                    ? 'bg-secondary text-on-secondary shadow-2xs'
-                                    : 'text-on-surface-variant hover:text-on-surface'
-                            }`}
-                        >
-                            Upfront
-                        </button>
-                    </div>
+                    <SlidingTabs
+                        ariaLabel="Category spending metric"
+                        layout="fit"
+                        size="sm"
+                        haptic="light"
+                        className="shrink-0"
+                        value={metricMode}
+                        onChange={(next) => setMetricMode(next)}
+                        options={[
+                            { id: 'share', label: 'My Share', tone: 'primary' },
+                            { id: 'upfront', label: 'Upfront', tone: 'secondary' },
+                        ]}
+                    />
                 )}
             </div>
 

@@ -1,9 +1,10 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useExpense } from '../../context';
 import type { AppTab } from '../../context/ExpenseContextDef';
 import { triggerHaptic } from '../../utils/haptics';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 import { AppIcon } from '../Icon/AppIcon';
+import { pulseTabPillStretch } from '../Tabs/tabMotion';
 
 export const BottomNav: React.FC = () => {
     const {
@@ -20,6 +21,14 @@ export const BottomNav: React.FC = () => {
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const preventClickRef = useRef(false);
     const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
+    const navTrackRef = useRef<HTMLDivElement | null>(null);
+    const navIndicatorRef = useRef<HTMLDivElement | null>(null);
+    const navPillVisualRef = useRef<HTMLDivElement | null>(null);
+    const navTabRefs = useRef<Partial<Record<AppTab, HTMLButtonElement | null>>>({});
+    const navTabContentRefs = useRef<Partial<Record<AppTab, HTMLSpanElement | null>>>({});
+    const latestActiveTabRef = useRef<AppTab>(activeTab);
+    const lastNavRectRef = useRef<{ left: number; top: number; width: number; height: number } | null>(null);
+    const hasNavIndicatorShownRef = useRef(false);
 
     // Close speed dial on Escape key
     useEffect(() => {
@@ -121,6 +130,112 @@ export const BottomNav: React.FC = () => {
         { id: 'people', label: 'People', icon: 'group' },
     ];
 
+    const hasAddTab = !isFormerActiveGroup && !isRoomArchived && !isRoomClosed;
+
+    const syncNavIndicator = useCallback((targetTab: AppTab, allowSlide: boolean) => {
+        const trackEl = navTrackRef.current;
+        const indicator = navIndicatorRef.current;
+        if (!trackEl || !indicator) return;
+
+        const activeBtn = targetTab !== 'add' ? navTabRefs.current[targetTab] : null;
+        const activeContent = targetTab !== 'add' ? navTabContentRefs.current[targetTab] : null;
+        if (!activeBtn || !activeContent) {
+            hasNavIndicatorShownRef.current = false;
+            lastNavRectRef.current = null;
+            indicator.style.opacity = '0';
+            return;
+        }
+
+        const trackRect = trackEl.getBoundingClientRect();
+        const contentRect = activeContent.getBoundingClientRect();
+        const nextRect = {
+            left: Math.round((contentRect.left - trackRect.left - trackEl.clientLeft + trackEl.scrollLeft) * 100) / 100,
+            top: Math.round((contentRect.top - trackRect.top - trackEl.clientTop + trackEl.scrollTop) * 100) / 100,
+            width: Math.round(contentRect.width * 100) / 100,
+            height: Math.round(contentRect.height * 100) / 100,
+        };
+
+        const prev = lastNavRectRef.current;
+        if (
+            prev &&
+            prev.left === nextRect.left &&
+            prev.top === nextRect.top &&
+            prev.width === nextRect.width &&
+            prev.height === nextRect.height &&
+            indicator.style.opacity === '1'
+        ) {
+            return;
+        }
+
+        const shouldSlide = allowSlide && hasNavIndicatorShownRef.current;
+        if (!shouldSlide) {
+            indicator.style.transition = 'none';
+        } else {
+            indicator.style.transition = '';
+        }
+
+        indicator.style.width = `${nextRect.width}px`;
+        indicator.style.height = `${nextRect.height}px`;
+        indicator.style.transform = `translate3d(${nextRect.left}px, ${nextRect.top}px, 0)`;
+        indicator.style.opacity = '1';
+        lastNavRectRef.current = nextRect;
+
+        if (!shouldSlide) {
+            void indicator.offsetWidth;
+            indicator.style.transition = '';
+        } else if (prev) {
+            pulseTabPillStretch(navPillVisualRef.current, nextRect.left - prev.left);
+        }
+        hasNavIndicatorShownRef.current = true;
+    }, []);
+
+    useLayoutEffect(() => {
+        latestActiveTabRef.current = activeTab;
+        syncNavIndicator(activeTab, true);
+    }, [activeTab, hasAddTab, syncNavIndicator]);
+
+    useEffect(() => {
+        const trackEl = navTrackRef.current;
+        const observer =
+            typeof ResizeObserver !== 'undefined' && trackEl
+                ? new ResizeObserver(() => {
+                      syncNavIndicator(latestActiveTabRef.current, true);
+                  })
+                : null;
+
+        if (observer && trackEl) {
+            observer.observe(trackEl);
+        }
+
+        return () => observer?.disconnect();
+    }, [syncNavIndicator]);
+
+    const handleNavKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+        const navIds = tabs.filter((t) => !t.isAdd).map((t) => t.id);
+        const pos = navIds.indexOf(tabs[currentIndex]?.id);
+        if (pos === -1) return;
+
+        let targetId: AppTab | null = null;
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            targetId = navIds[(pos + 1) % navIds.length];
+        } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+            e.preventDefault();
+            targetId = navIds[(pos - 1 + navIds.length) % navIds.length];
+        } else if (e.key === 'Home') {
+            e.preventDefault();
+            targetId = navIds[0];
+        } else if (e.key === 'End') {
+            e.preventDefault();
+            targetId = navIds[navIds.length - 1];
+        }
+
+        if (targetId) {
+            navTabRefs.current[targetId]?.focus();
+            handleTabClick(targetId);
+        }
+    };
+
     return (
         <>
             {/* Backdrop overlay for quick options speed dial */}
@@ -138,8 +253,25 @@ export const BottomNav: React.FC = () => {
                     showSpeedDial ? 'z-50' : 'z-40'
                 }`}
             >
-                <div className="max-w-md mx-auto h-16 px-1.5 flex items-center justify-around">
-                    {tabs.map((tab) => {
+                <div
+                    ref={navTrackRef}
+                    role="tablist"
+                    aria-label="Primary Tabs"
+                    aria-orientation="horizontal"
+                    className="relative max-w-md mx-auto min-h-16 py-1 px-1.5 flex items-center justify-around"
+                >
+                    {/* Translucent Damped-Spring Sliding Indicator */}
+                    <div
+                        ref={navIndicatorRef}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0 left-0 z-0 opacity-0 spring-tab-indicator"
+                    >
+                        <div
+                            ref={navPillVisualRef}
+                            className="w-full h-full rounded-2xl bg-primary/12 backdrop-blur-md border border-primary/25 shadow-[0_2px_10px_rgba(6,95,70,0.12),inset_0_1px_0_rgba(255,255,255,0.7)]"
+                        />
+                    </div>
+                    {tabs.map((tab, index) => {
                         const isActive = activeTab === tab.id;
 
                         if (tab.isAdd) {
@@ -351,22 +483,36 @@ export const BottomNav: React.FC = () => {
                         return (
                             <button
                                 key={tab.id}
+                                ref={(el) => {
+                                    navTabRefs.current[tab.id] = el;
+                                }}
                                 type="button"
+                                role="tab"
+                                aria-selected={isActive}
+                                tabIndex={isActive || activeTab === 'add' ? 0 : -1}
                                 onClick={() => handleTabClick(tab.id)}
-                                className={`flex-1 min-w-0 flex flex-col items-center justify-center gap-0.5 min-h-[44px] transition-colors cursor-pointer ${
+                                onKeyDown={(e) => handleNavKeyDown(e, index)}
+                                className={`relative z-10 flex-1 min-w-0 self-stretch flex items-center justify-center min-h-[48px] rounded-2xl transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-1 ${
                                     isActive
                                         ? 'text-primary font-bold'
                                         : 'text-on-surface-variant hover:text-on-surface'
                                 }`}
                             >
-                                <AppIcon
-                                    name={tab.icon}
-                                    className={`text-[21px] transition-transform ${
-                                        isActive ? 'scale-110' : ''
-                                    }`}
-                                />
-                                <span className="text-[10px] font-medium tracking-tight truncate">
-                                    {tab.label}
+                                <span
+                                    ref={(el) => {
+                                        navTabContentRefs.current[tab.id] = el;
+                                    }}
+                                    className="inline-flex flex-col items-center justify-center gap-0.5 px-2.5 py-1.5 min-w-[56px] max-w-full"
+                                >
+                                    <AppIcon
+                                        name={tab.icon}
+                                        className={`text-[21px] transition-transform duration-200 ${
+                                            isActive ? 'scale-110' : ''
+                                        }`}
+                                    />
+                                    <span className="text-[10px] font-medium tracking-tight truncate max-w-full">
+                                        {tab.label}
+                                    </span>
                                 </span>
                             </button>
                         );

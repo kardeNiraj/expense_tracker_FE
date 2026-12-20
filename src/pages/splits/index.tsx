@@ -22,6 +22,7 @@ import {
     GroupCollectQrModal,
     type GroupCollectQrModalData,
     EditSplitModal,
+    SlidingTabs,
 } from '../../components';
 import type { Split } from '../../api/types';
 import { triggerHaptic } from '../../utils/haptics';
@@ -621,8 +622,14 @@ export function SplitsPage() {
             </div>
 
             {/* Filter Toggle: ALL vs ACTIVE vs SETTLED */}
-            <div className="grid grid-cols-3 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-outline-variant/30">
-                {(
+            <SlidingTabs
+                ariaLabel="Filter splits by status"
+                value={effectiveStatusFilter}
+                onChange={(next) => {
+                    setFocusedSplitId(null);
+                    setStatusFilter(next);
+                }}
+                options={(
                     [
                         { id: 'ALL', label: 'All', count: visibleSplits.length },
                         { id: 'ACTIVE', label: 'Active', count: activeSplits.length },
@@ -630,35 +637,23 @@ export function SplitsPage() {
                     ] as const
                 ).map((tab) => {
                     const isSelected = effectiveStatusFilter === tab.id;
-                    return (
-                        <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => {
-                                triggerHaptic('selection');
-                                setFocusedSplitId(null);
-                                setStatusFilter(tab.id);
-                            }}
-                            className={`h-9 rounded-lg text-xs font-bold transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                                isSelected
-                                    ? 'bg-surface-container-lowest text-primary shadow-xs'
-                                    : 'text-on-surface-variant hover:text-on-surface'
-                            }`}
-                        >
-                            <span>{tab.label}</span>
+                    return {
+                        id: tab.id,
+                        label: tab.label,
+                        badge: (
                             <span
-                                className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full ${
+                                className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full transition-colors duration-200 ${
                                     isSelected
-                                        ? 'bg-primary/12 text-primary'
+                                        ? 'bg-primary/15 text-primary'
                                         : 'bg-outline-variant/25 text-on-surface-variant'
                                 }`}
                             >
                                 {tab.count}
                             </span>
-                        </button>
-                    );
+                        ),
+                    };
                 })}
-            </div>
+            />
 
             {/* 1-Tap Group WhatsApp Summary & Multi-Debtor QR Share */}
             {(effectiveStatusFilter === 'ALL' || effectiveStatusFilter === 'ACTIVE') && activeSplits.length > 0 && (

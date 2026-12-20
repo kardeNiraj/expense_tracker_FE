@@ -15,6 +15,7 @@ import {
     AppIcon,
     Avatar,
     CompactDateTimePicker,
+    SlidingTabs,
     VoiceExpenseButton,
     ReceiptSplitterModal,
     type AppliedReceiptSplit,
@@ -1062,44 +1063,18 @@ export function AddPage() {
             </div>
 
             {/* Mode Switcher Toggle */}
-            <div className="grid grid-cols-3 gap-1.5 bg-surface-container-low p-1 rounded-xl border border-outline-variant/30">
-                <button
-                    type="button"
-                    onClick={() => handleModeSwitch('split')}
-                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                        mode === 'split'
-                            ? 'bg-surface-container-lowest text-primary shadow-xs'
-                            : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                >
-                    <AppIcon name="call_split" className="text-[16px]" />
-                    <span>Group Split</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => handleModeSwitch('expense')}
-                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                        mode === 'expense'
-                            ? 'bg-surface-container-lowest text-primary shadow-xs'
-                            : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                >
-                    <AppIcon name="receipt" className="text-[16px]" />
-                    <span>Single</span>
-                </button>
-                <button
-                    type="button"
-                    onClick={() => handleModeSwitch('lend')}
-                    className={`h-10 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                        mode === 'lend'
-                            ? 'bg-surface-container-lowest text-primary shadow-xs'
-                            : 'text-on-surface-variant hover:text-on-surface'
-                    }`}
-                >
-                    <AppIcon name="handshake" className="text-[16px]" />
-                    <span>Lent / IOU</span>
-                </button>
-            </div>
+            <SlidingTabs
+                ariaLabel="Expense logging mode"
+                size="lg"
+                haptic={false}
+                value={mode}
+                onChange={(next) => handleModeSwitch(next)}
+                options={[
+                    { id: 'split', label: 'Group Split', icon: 'call_split' },
+                    { id: 'expense', label: 'Single', icon: 'receipt' },
+                    { id: 'lend', label: 'Lent / IOU', icon: 'handshake' },
+                ]}
+            />
 
             {/* Smart Fast Input: Voice Logging & Camera Receipt Splitter */}
             <div className="flex items-center justify-between flex-wrap gap-2 px-1 py-0.5">
@@ -1290,39 +1265,22 @@ export function AddPage() {
                         </div>
 
                         {/* Split Mode Segmented Switcher */}
-                        <div className="flex rounded-xl bg-surface-container p-1 border border-outline-variant/20">
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    triggerHaptic('light');
+                        <SlidingTabs
+                            ariaLabel="Split distribution mode"
+                            size="sm"
+                            haptic="light"
+                            value={splitDistributionMode}
+                            onChange={(next) => {
+                                if (next === 'EQUAL') {
                                     setReceiptCustomShares(null);
-                                    setSplitDistributionMode('EQUAL');
-                                }}
-                                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                                    splitDistributionMode === 'EQUAL'
-                                        ? 'bg-surface-container-lowest text-on-surface shadow-xs'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                }`}
-                            >
-                                <AppIcon name="equal" className="text-[16px]" />
-                                <span>Equal Split</span>
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    triggerHaptic('light');
-                                    setSplitDistributionMode('SHARES');
-                                }}
-                                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center justify-center gap-1 ${
-                                    splitDistributionMode === 'SHARES'
-                                        ? 'bg-surface-container-lowest text-primary shadow-xs'
-                                        : 'text-on-surface-variant hover:text-on-surface'
-                                }`}
-                            >
-                                <AppIcon name="pie_chart" className="text-[16px]" />
-                                <span>Shares / Weights</span>
-                            </button>
-                        </div>
+                                }
+                                setSplitDistributionMode(next);
+                            }}
+                            options={[
+                                { id: 'EQUAL', label: 'Equal Split', icon: 'equal', tone: 'neutral' },
+                                { id: 'SHARES', label: 'Shares / Weights', icon: 'pie_chart', tone: 'primary' },
+                            ]}
+                        />
 
                         {splitDistributionMode === 'EQUAL' ? (
                             /* Equal Split: 2-column checklist */

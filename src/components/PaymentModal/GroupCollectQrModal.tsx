@@ -14,6 +14,7 @@ import {
     type QrCardShareItem,
 } from '../../utils/qr';
 import { AppIcon } from '../Icon/AppIcon';
+import { SlidingTabs } from '../Tabs/SlidingTabs';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
 
@@ -727,36 +728,17 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
                                         </div>
                                     </div>
 
-                                    <div className="grid grid-cols-2 gap-1 bg-surface-container-lowest p-1 rounded-xl border border-outline-variant/25 text-[11px] font-semibold">
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                triggerHaptic('light');
-                                                setIncludeAmountInQr(true);
-                                            }}
-                                            className={`h-7 rounded-lg transition-colors cursor-pointer ${
-                                                includeAmountInQr
-                                                    ? 'bg-primary text-on-primary shadow-xs font-bold'
-                                                    : 'text-on-surface-variant hover:text-on-surface'
-                                            }`}
-                                        >
-                                            Fixed ₹ Per Debtor
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                triggerHaptic('light');
-                                                setIncludeAmountInQr(false);
-                                            }}
-                                            className={`h-7 rounded-lg transition-colors cursor-pointer ${
-                                                !includeAmountInQr
-                                                    ? 'bg-primary text-on-primary shadow-xs font-bold'
-                                                    : 'text-on-surface-variant hover:text-on-surface'
-                                            }`}
-                                        >
-                                            Open Amount QR
-                                        </button>
-                                    </div>
+                                    <SlidingTabs
+                                        ariaLabel="Group collect QR amount mode"
+                                        size="sm"
+                                        haptic="light"
+                                        value={includeAmountInQr ? 'fixed' : 'open'}
+                                        onChange={(next) => setIncludeAmountInQr(next === 'fixed')}
+                                        options={[
+                                            { id: 'fixed', label: 'Fixed ₹ Per Debtor' },
+                                            { id: 'open', label: 'Open Amount QR' },
+                                        ]}
+                                    />
                                 </div>
 
                                 {includeAmountInQr ? (

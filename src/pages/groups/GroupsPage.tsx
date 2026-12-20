@@ -15,7 +15,7 @@ import {
     type CreateGroupInviteResponse,
     type GroupInviteToken,
 } from '../../api';
-import { AppIcon, Avatar, QRCode, RoomStatusBadge, RoomLifecycleActions } from '../../components';
+import { AppIcon, Avatar, QRCode, RoomStatusBadge, RoomLifecycleActions, SlidingTabs } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { buildGroupInviteUrl, parseGroupInviteCode } from '../../utils/qr';
 import { shouldAnimateCard } from '../../utils/animationSanity';
@@ -472,42 +472,36 @@ export const GroupsPage: React.FC = () => {
 
                 {/* Status Filter Tabs */}
                 {groups.length > 0 && (
-                    <div className="flex items-center gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant/20 overflow-x-auto no-scrollbar">
-                        {(['ALL', 'ACTIVE', 'ARCHIVED', 'CLOSED'] as const).map((tab) => {
+                    <SlidingTabs
+                        ariaLabel="Filter rooms by status"
+                        layout="fit"
+                        scrollable
+                        size="sm"
+                        value={roomStatusFilter}
+                        onChange={(next) => setRoomStatusFilter(next)}
+                        options={(['ALL', 'ACTIVE', 'ARCHIVED', 'CLOSED'] as const).map((tab) => {
                             const count = statusCounts[tab];
                             const isSelected = roomStatusFilter === tab;
-                            return (
-                                <button
-                                    key={tab}
-                                    type="button"
-                                    onClick={() => {
-                                        triggerHaptic('selection');
-                                        setRoomStatusFilter(tab);
-                                    }}
-                                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-                                        isSelected
-                                            ? 'bg-primary text-on-primary shadow-xs'
-                                            : 'text-on-surface-variant hover:text-on-surface hover:bg-surface-container'
-                                    }`}
-                                >
-                                    <span>
-                                        {tab === 'ALL'
-                                            ? 'All'
-                                            : tab.charAt(0) + tab.slice(1).toLowerCase()}
-                                    </span>
+                            return {
+                                id: tab,
+                                label:
+                                    tab === 'ALL'
+                                        ? 'All'
+                                        : tab.charAt(0) + tab.slice(1).toLowerCase(),
+                                badge: (
                                     <span
-                                        className={`px-1.5 py-0.2 rounded-full text-[10px] ${
+                                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono transition-colors duration-200 ${
                                             isSelected
-                                                ? 'bg-on-primary/20 text-on-primary'
+                                                ? 'bg-primary/15 text-primary'
                                                 : 'bg-surface-container-high text-on-surface-variant'
                                         }`}
                                     >
                                         {count}
                                     </span>
-                                </button>
-                            );
+                                ),
+                            };
                         })}
-                    </div>
+                    />
                 )}
 
                 {groups.length === 0 && (

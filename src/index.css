@@ -337,3 +337,25 @@
 .animate-row-enter {
     animation: rowEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* Damped-spring tab selection indicator (~stiffness 400, damping 30, mass 0.8) */
+.spring-tab-indicator {
+    transition-property: transform, width, height, opacity, background-color, border-color, box-shadow;
+    transition-duration: 380ms, 380ms, 380ms, 180ms, 260ms, 260ms, 260ms;
+    transition-timing-function:
+        cubic-bezier(0.2, 1.12, 0.32, 1),
+        cubic-bezier(0.2, 1.12, 0.32, 1),
+        cubic-bezier(0.2, 1.12, 0.32, 1),
+        ease-out,
+        ease-out,
+        ease-out,
+        ease-out;
+    will-change: transform, width;
+    backface-visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .spring-tab-indicator {
+        transition-duration: 0ms !important;
+    }
+}

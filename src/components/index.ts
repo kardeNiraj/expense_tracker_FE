@@ -28,6 +28,12 @@ export {
     CompactDateTimePicker,
     type CompactDateTimePickerProps,
 } from './DateTimePicker/CompactDateTimePicker.tsx';
+export {
+    SlidingTabs,
+    type SlidingTabsProps,
+    type SlidingTabOption,
+    type SlidingTabTone,
+} from './Tabs/SlidingTabs.tsx';
 export { default as QRCode, type QRCodeProps } from './QRCode/QRCode.tsx';
 export { default as PullToRefresh, type PullToRefreshProps } from './PullToRefresh/PullToRefresh.tsx';
 export { default as PwaUpdatePrompt } from './PwaReload/PwaUpdatePrompt.tsx';

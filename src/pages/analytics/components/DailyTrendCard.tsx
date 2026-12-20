@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { AnalyticsDailyPoint } from '../../../api/types';
-import { triggerHaptic } from '../../../utils/haptics';
+import { SlidingTabs } from '../../../components';
 import { DailyBarsSvg, CumulativeAreaSvg } from './DailyTrendSvgCharts';
 import { buildCumulativePath, buildDailyAxisLabels } from './dailyTrendUtils';
 
@@ -61,36 +61,19 @@ export const DailyTrendCard: React.FC<DailyTrendCardProps> = ({
                     </p>
                 </div>
 
-                <div className="flex items-center bg-surface-card-subtle p-0.5 rounded-xl border border-border-subtle shrink-0">
-                    <button
-                        type="button"
-                        onClick={() => {
-                            triggerHaptic('light');
-                            setMode('daily');
-                        }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                            mode === 'daily'
-                                ? 'bg-primary text-on-primary shadow-2xs'
-                                : 'text-on-surface-variant hover:text-on-surface'
-                        }`}
-                    >
-                        Daily
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            triggerHaptic('light');
-                            setMode('cumulative');
-                        }}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
-                            mode === 'cumulative'
-                                ? 'bg-secondary text-on-secondary shadow-2xs'
-                                : 'text-on-surface-variant hover:text-on-surface'
-                        }`}
-                    >
-                        Cumulative
-                    </button>
-                </div>
+                <SlidingTabs
+                    ariaLabel="Spending timeline mode"
+                    layout="fit"
+                    size="sm"
+                    haptic="light"
+                    className="shrink-0"
+                    value={mode}
+                    onChange={(next) => setMode(next)}
+                    options={[
+                        { id: 'daily', label: 'Daily', tone: 'primary' },
+                        { id: 'cumulative', label: 'Cumulative', tone: 'secondary' },
+                    ]}
+                />
             </div>
 
             {dailyTrend.length === 0 ? (
