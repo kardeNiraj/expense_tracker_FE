@@ -1102,6 +1102,31 @@ export function Dashboard() {
                 <AppIcon name="arrow_forward" className="text-[18px] text-primary group-hover:translate-x-0.5 transition-transform shrink-0" />
             </button>
 
+            {/* Quick Link to Cross-Room Personal Ledger */}
+            <button
+                type="button"
+                onClick={() => {
+                    triggerHaptic('light');
+                    setActiveTab('personal');
+                }}
+                className="w-full px-3.5 py-2.5 rounded-2xl bg-surface-card border border-border-subtle hover:border-secondary/40 shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex items-center justify-between gap-2.5 active:scale-[0.99] transition-[border-color,transform] cursor-pointer group"
+            >
+                <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-xl bg-secondary/12 text-secondary flex items-center justify-center shrink-0">
+                        <AppIcon name="account_balance_wallet" className="text-[18px]" />
+                    </div>
+                    <div className="text-left min-w-0">
+                        <span className="text-xs font-bold text-on-surface block truncate">
+                            Personal Ledger Across All Rooms
+                        </span>
+                        <span className="text-[11px] text-on-surface-variant block truncate">
+                            View combined expenses, edit &amp; categorize across rooms
+                        </span>
+                    </div>
+                </div>
+                <AppIcon name="arrow_forward" className="text-[18px] text-secondary group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </button>
+
             {/* Compact Web Push Opt-In Banner */}
             {showPushOptInCard && (
                 <div className="bg-surface-card border border-border-subtle rounded-2xl p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2">

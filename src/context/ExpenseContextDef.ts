@@ -12,6 +12,7 @@ export type AppTab =
     | 'splits'
     | 'add'
     | 'analytics'
+    | 'personal'
     | 'people'
     | 'loans'
     | 'groups'

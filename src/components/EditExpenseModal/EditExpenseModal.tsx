@@ -9,6 +9,7 @@ import { AppIcon } from '../Icon/AppIcon';
 
 export interface EditExpenseItem {
     id: string;
+    groupId?: string | null;
     description: string;
     amount: number;
     category?: string;
@@ -65,6 +66,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
         try {
             await updateMutation.mutateAsync({
                 expenseId: expense.id,
+                groupId: expense.groupId,
                 amount: numAmount,
                 description: description.trim(),
                 category: category.trim(),

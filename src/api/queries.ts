@@ -2,6 +2,8 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { apiFetch } from './client';
 import { ENV } from '../config';
 import { getActiveGroupId } from '../utils/authStorage';
+import { setCustomCategoryIcons, setCustomCategoryMeta } from '../utils/formatters';
+import { setCustomCategoryKeywords } from '../utils/categoryKeywords';
 import type {
     AdminDashboardData,
     AnalyticsData,
@@ -16,6 +18,7 @@ import type {
     TripMetaItem,
     TripInfo,
     LoansListResponse,
+    PersonalOverviewResponse,
 } from './types';
 
 const DYNAMIC_LIST_STALE_TIME_MS = Math.min(ENV.QUERY_STALE_TIME_MS, 30_000);
@@ -31,6 +34,13 @@ export interface AnalyticsQueryParams {
     range?: AnalyticsRange;
 }
 
+export interface PersonalOverviewQueryParams {
+    month?: string;
+    range?: AnalyticsRange;
+    roomId?: string;
+    category?: string;
+}
+
 export interface SplitsFilterParams {
     payee?: string;
     participant?: string;
@@ -42,6 +52,7 @@ export interface SplitsFilterParams {
 // Query Keys (strictly scoped by active room / groupId so multi-room caches stay isolated)
 export const queryKeys = {
     categories: (refresh = false) => ['categories', { refresh }] as const,
+    categoryMeta: (refresh = false) => ['categories', 'meta', { refresh }] as const,
     people: (refresh = false, groupId?: string | null) =>
         ['people', getGroupCacheScope(groupId), { refresh }] as const,
     peopleDetails: (groupId?: string | null) =>
@@ -64,6 +75,8 @@ export const queryKeys = {
     pushConfig: () => ['notifications', 'config'] as const,
     pushStatus: () => ['notifications', 'status'] as const,
     loans: (userId?: string | null) => ['loans', userId || '__anon__'] as const,
+    personalOverview: (params?: PersonalOverviewQueryParams, userId?: string | null) =>
+        ['personal-overview', userId || '__anon__', params || {}] as const,
 };
 
 // 1. Categories Query
@@ -72,6 +85,41 @@ export function useCategories(refresh = false) {
         queryKey: queryKeys.categories(refresh),
         queryFn: () => apiFetch<string[]>(`/categories?refresh=${refresh}`),
         staleTime: 1000 * 60 * 30, // 30 minutes cache
+        gcTime: 1000 * 60 * 60 * 24 * 7,
+        networkMode: 'offlineFirst',
+    });
+}
+
+// 1b. Category Metadata, Custom Icons & Learned Keywords Query
+export function useCategoryMeta(enabled = true) {
+    return useQuery<{
+        categories: string[];
+        icons: Record<string, string>;
+        meta?: Record<string, { icon?: string | null; color?: string | null }>;
+        keywords?: Record<string, string[]>;
+        customCategories?: string[];
+    }>({
+        queryKey: queryKeys.categoryMeta(false),
+        queryFn: async () => {
+            const res = await apiFetch<{
+                categories: string[];
+                icons: Record<string, string>;
+                meta?: Record<string, { icon?: string | null; color?: string | null }>;
+                keywords?: Record<string, string[]>;
+                customCategories?: string[];
+            }>('/categories/meta');
+            if (res?.meta) {
+                setCustomCategoryMeta(res.meta, false);
+            } else if (res?.icons) {
+                setCustomCategoryIcons(res.icons, false);
+            }
+            if (res?.keywords) {
+                setCustomCategoryKeywords(res.keywords, false);
+            }
+            return res;
+        },
+        enabled,
+        staleTime: 1000 * 60 * 30,
         gcTime: 1000 * 60 * 60 * 24 * 7,
         networkMode: 'offlineFirst',
     });
@@ -305,6 +353,48 @@ export function useLoans(userId?: string | null, enabled = true) {
         gcTime: 1000 * 60 * 60 * 24 * 7,
         networkMode: 'offlineFirst',
         placeholderData: keepPreviousData,
+    });
+}
+
+// 17. Cross-Room Personal Expense Overview Query (Aggregated across all joined & former rooms)
+export function usePersonalOverview(
+    params?: PersonalOverviewQueryParams & { userId?: string | null; enabled?: boolean }
+) {
+    const queryParams = new URLSearchParams();
+    if (params?.month && params.month !== 'ALL') queryParams.set('month', params.month);
+    if (params?.range && params.range !== 'all') queryParams.set('range', params.range);
+    if (params?.roomId && params.roomId !== 'ALL') queryParams.set('roomId', params.roomId);
+    if (params?.category && params.category !== 'ALL') queryParams.set('category', params.category);
+
+    const qs = queryParams.toString();
+    const endpoint = qs ? `/analytics/personal-overview?${qs}` : '/analytics/personal-overview';
+
+    const cleanKeyParams: PersonalOverviewQueryParams = {
+        month: params?.month || 'ALL',
+        range: params?.range || 'all',
+        roomId: params?.roomId || 'ALL',
+        category: params?.category || 'ALL',
+    };
+
+    return useQuery<PersonalOverviewResponse>({
+        queryKey: queryKeys.personalOverview(cleanKeyParams, params?.userId),
+        queryFn: async () => {
+            const res = await apiFetch<PersonalOverviewResponse>(endpoint);
+            if (res?.categoryMeta) {
+                setCustomCategoryMeta(res.categoryMeta);
+            } else if (res?.categoryIcons) {
+                setCustomCategoryIcons(res.categoryIcons);
+            }
+            if (res?.categoryKeywords) {
+                setCustomCategoryKeywords(res.categoryKeywords);
+            }
+            return res;
+        },
+        enabled: (params?.enabled ?? true) && Boolean(params?.userId),
+        placeholderData: keepPreviousData,
+        staleTime: DYNAMIC_LIST_STALE_TIME_MS,
+        gcTime: 1000 * 60 * 60 * 24 * 7,
+        networkMode: 'offlineFirst',
     });
 }
 

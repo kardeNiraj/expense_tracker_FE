@@ -3,6 +3,16 @@ import { apiFetch } from './client';
 import { queryKeys } from './queries';
 import { getActiveGroupId } from '../utils/authStorage';
 import {
+    removeCustomCategoryMeta,
+    setCustomCategoryIcons,
+    setCustomCategoryMeta,
+} from '../utils/formatters';
+import {
+    learnLocalCategoryKeywords,
+    removeCustomCategoryKeywords,
+    setCustomCategoryKeywords,
+} from '../utils/categoryKeywords';
+import {
     enqueueOfflineMutation,
     processOfflineQueue,
 } from '../utils/offlineQueue';
@@ -28,6 +38,8 @@ import type {
     QuickExpenseIntegrationData,
     QuickExpensePayload,
     QuickExpenseResponse,
+    BulkRecategorizePayload,
+    BulkRecategorizeResponse,
 } from './types';
 
 function createClientId(prefix: string): string {
@@ -129,6 +141,7 @@ export function useAddExpenseMutation() {
                 timestamp: newExpense.timestamp || new Date().toISOString(),
             };
             preparedExpenseMap.set(newExpense, prepared);
+            learnLocalCategoryKeywords(prepared.category, prepared.description);
 
             const spendingsKey = queryKeys.spendings(prepared.payee, groupId);
             const prevSpendings = queryClient.getQueryData<SpendingsData>(spendingsKey);
@@ -217,6 +230,7 @@ export function useAddSplitMutation() {
                 timestamp: newSplitPayload.timestamp || new Date().toISOString(),
             };
             preparedSplitMap.set(newSplitPayload, prepared);
+            learnLocalCategoryKeywords(prepared.category, prepared.description);
 
             const previousSplits = queryClient.getQueriesData<Split[]>({ queryKey: ['splits'] });
             const spendingsKey = queryKeys.spendings(prepared.paidBy, groupId);
@@ -671,15 +685,21 @@ export function useDeleteExpenseMutation() {
         mutationFn: ({
             expenseId,
             requestedBy,
+            groupId,
         }: {
             expenseId: string;
             requestedBy?: string;
+            groupId?: string | null;
         }) => {
-            const queryParam = requestedBy ? `?requestedBy=${encodeURIComponent(requestedBy)}` : '';
+            const params = new URLSearchParams();
+            if (requestedBy) params.set('requestedBy', requestedBy);
+            if (groupId) params.set('groupId', groupId);
+            const qs = params.toString();
             return apiFetch<{ success: boolean; message: string }>(
-                `/expenses/${encodeURIComponent(expenseId)}${queryParam}`,
+                `/expenses/${encodeURIComponent(expenseId)}${qs ? `?${qs}` : ''}`,
                 {
                     method: 'DELETE',
+                    headers: groupId ? { 'x-group-id': groupId } : undefined,
                 }
             );
         },
@@ -687,6 +707,7 @@ export function useDeleteExpenseMutation() {
             queryClient.invalidateQueries({ queryKey: ['spendings'] });
             queryClient.invalidateQueries({ queryKey: ['spends'] });
             queryClient.invalidateQueries({ queryKey: ['analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['personal-overview'] });
             queryClient.invalidateQueries({ queryKey: ['trip-info'] });
             queryClient.invalidateQueries({ queryKey: ['tripInfo'] });
             queryClient.invalidateQueries({ queryKey: ['people'] });
@@ -705,6 +726,7 @@ export function useUpdateExpenseMutation() {
             category,
             timestamp,
             requestedBy,
+            groupId,
         }: {
             expenseId: string;
             amount?: number;
@@ -712,13 +734,18 @@ export function useUpdateExpenseMutation() {
             category?: string;
             timestamp?: string;
             requestedBy?: string;
+            groupId?: string | null;
         }) => {
-            const queryParam = requestedBy ? `?requestedBy=${encodeURIComponent(requestedBy)}` : '';
-            return apiFetch<{ success: boolean; message: string; data?: any }>(
-                `/expenses/${encodeURIComponent(expenseId)}${queryParam}`,
+            const params = new URLSearchParams();
+            if (requestedBy) params.set('requestedBy', requestedBy);
+            if (groupId) params.set('groupId', groupId);
+            const qs = params.toString();
+            return apiFetch<{ success: boolean; message: string; data?: Record<string, unknown> }>(
+                `/expenses/${encodeURIComponent(expenseId)}${qs ? `?${qs}` : ''}`,
                 {
                     method: 'PUT',
-                    body: JSON.stringify({ amount, description, category, timestamp, requestedBy }),
+                    headers: groupId ? { 'x-group-id': groupId } : undefined,
+                    body: JSON.stringify({ amount, description, category, timestamp, requestedBy, groupId }),
                 }
             );
         },
@@ -726,6 +753,7 @@ export function useUpdateExpenseMutation() {
             queryClient.invalidateQueries({ queryKey: ['spendings'] });
             queryClient.invalidateQueries({ queryKey: ['spends'] });
             queryClient.invalidateQueries({ queryKey: ['analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['personal-overview'] });
             queryClient.invalidateQueries({ queryKey: ['trip-info'] });
             queryClient.invalidateQueries({ queryKey: ['tripInfo'] });
             queryClient.invalidateQueries({ queryKey: ['people'] });
@@ -824,6 +852,211 @@ export function useDeleteLoanMutation() {
             ),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['loans'] });
+        },
+    });
+}
+
+// 19. Bulk / Cross-Room Expense Categorization Mutation
+export function useBulkRecategorizeMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (payload: BulkRecategorizePayload) =>
+            apiFetch<BulkRecategorizeResponse>('/personal/recategorize', {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            }),
+        onSuccess: (res) => {
+            if (res?.categoryKeywords) {
+                setCustomCategoryKeywords(res.categoryKeywords);
+            }
+            queryClient.invalidateQueries({ queryKey: ['personal-overview'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['spendings'] });
+            queryClient.invalidateQueries({ queryKey: ['splits'] });
+            queryClient.invalidateQueries({ queryKey: ['split'] });
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
+        },
+    });
+}
+
+// 20. Add Custom Category Mutation (with optional icon, theme color & keywords)
+export function useAddCategoryMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (
+            input:
+                | string
+                | { name: string; icon?: string | null; color?: string | null; keywords?: string[] }
+        ) => {
+            const body =
+                typeof input === 'string'
+                    ? { name: input }
+                    : {
+                          name: input.name,
+                          ...(input.icon ? { icon: input.icon } : {}),
+                          ...(input.color ? { color: input.color } : {}),
+                          ...(Array.isArray(input.keywords) && input.keywords.length > 0
+                              ? { keywords: input.keywords }
+                              : {}),
+                      };
+            return apiFetch<{
+                category: string;
+                icon: string | null;
+                color?: string | null;
+                keywords?: string[];
+                categories: string[];
+                categoryIcons?: Record<string, string>;
+                categoryMeta?: Record<string, { icon?: string | null; color?: string | null }>;
+                categoryKeywords?: Record<string, string[]>;
+                customCategories?: string[];
+            }>('/categories', {
+                method: 'POST',
+                body: JSON.stringify(body),
+            });
+        },
+        onSuccess: (res) => {
+            if (res?.categoryMeta) {
+                setCustomCategoryMeta(res.categoryMeta, false);
+            } else if (res?.category && (res?.icon || res?.color)) {
+                setCustomCategoryMeta({
+                    [res.category]: { icon: res.icon, color: res.color },
+                });
+            }
+            if (res?.categoryIcons) {
+                setCustomCategoryIcons(res.categoryIcons, false);
+            }
+            if (res?.categoryKeywords) {
+                setCustomCategoryKeywords(res.categoryKeywords, false);
+            } else if (res?.category && Array.isArray(res?.keywords)) {
+                setCustomCategoryKeywords({ [res.category]: res.keywords });
+            }
+            if (Array.isArray(res?.categories)) {
+                queryClient.setQueryData(queryKeys.categories(false), res.categories);
+                queryClient.setQueryData(queryKeys.categories(true), res.categories);
+            }
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
+            queryClient.invalidateQueries({ queryKey: ['personal-overview'] });
+        },
+    });
+}
+
+// 20b. Update / Rename Custom Category Mutation
+export function useUpdateCategoryMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (input: {
+            currentName: string;
+            name?: string;
+            icon?: string | null;
+            color?: string | null;
+            keywords?: string[];
+        }) =>
+            apiFetch<{
+                previousName: string;
+                category: string;
+                icon: string | null;
+                color?: string | null;
+                keywords?: string[];
+                categories: string[];
+                categoryIcons?: Record<string, string>;
+                categoryMeta?: Record<string, { icon?: string | null; color?: string | null }>;
+                categoryKeywords?: Record<string, string[]>;
+                customCategories?: string[];
+            }>('/categories', {
+                method: 'PATCH',
+                body: JSON.stringify(input),
+            }),
+        onSuccess: (res) => {
+            if (res?.previousName && res.previousName !== res.category) {
+                removeCustomCategoryMeta(res.previousName);
+                removeCustomCategoryKeywords(res.previousName);
+            }
+            if (res?.categoryMeta) {
+                setCustomCategoryMeta(res.categoryMeta, false);
+            } else if (res?.category && (res?.icon || res?.color)) {
+                setCustomCategoryMeta({
+                    [res.category]: { icon: res.icon, color: res.color },
+                });
+            }
+            if (res?.categoryKeywords) {
+                setCustomCategoryKeywords(res.categoryKeywords, false);
+            }
+            if (Array.isArray(res?.categories)) {
+                queryClient.setQueryData(queryKeys.categories(false), res.categories);
+                queryClient.setQueryData(queryKeys.categories(true), res.categories);
+            }
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
+            queryClient.invalidateQueries({ queryKey: ['personal-overview'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['spendings'] });
+            queryClient.invalidateQueries({ queryKey: ['splits'] });
+            queryClient.invalidateQueries({ queryKey: ['split'] });
+        },
+    });
+}
+
+// 20c. Delete Custom Category Mutation
+export function useDeleteCategoryMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (name: string) =>
+            apiFetch<{
+                deletedCategory: string;
+                clearedExpensesCount: number;
+                clearedSplitsCount: number;
+                categories: string[];
+                categoryIcons?: Record<string, string>;
+                categoryMeta?: Record<string, { icon?: string | null; color?: string | null }>;
+                categoryKeywords?: Record<string, string[]>;
+                customCategories?: string[];
+            }>(`/categories?name=${encodeURIComponent(name)}`, {
+                method: 'DELETE',
+                body: JSON.stringify({ name }),
+            }),
+        onSuccess: (res, deletedName) => {
+            removeCustomCategoryMeta(res?.deletedCategory || deletedName);
+            removeCustomCategoryKeywords(res?.deletedCategory || deletedName);
+            if (res?.categoryMeta) {
+                setCustomCategoryMeta(res.categoryMeta, false);
+            }
+            if (res?.categoryKeywords) {
+                setCustomCategoryKeywords(res.categoryKeywords, false);
+            }
+            if (Array.isArray(res?.categories)) {
+                queryClient.setQueryData(queryKeys.categories(false), res.categories);
+                queryClient.setQueryData(queryKeys.categories(true), res.categories);
+            }
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
+            queryClient.invalidateQueries({ queryKey: ['personal-overview'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['spendings'] });
+            queryClient.invalidateQueries({ queryKey: ['splits'] });
+            queryClient.invalidateQueries({ queryKey: ['split'] });
+        },
+    });
+}
+
+// 21. Sync Category Keywords from Tagged Expense History Mutation
+export function useSyncCategoryKeywordsMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: () =>
+            apiFetch<{
+                updatedCount: number;
+                categories: string[];
+                keywords: Record<string, string[]>;
+            }>('/categories/sync-keywords', {
+                method: 'POST',
+            }),
+        onSuccess: (res) => {
+            if (res?.keywords) {
+                setCustomCategoryKeywords(res.keywords, false);
+            }
+            if (Array.isArray(res?.categories)) {
+                queryClient.setQueryData(queryKeys.categories(false), res.categories);
+            }
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
+            queryClient.invalidateQueries({ queryKey: ['personal-overview'] });
         },
     });
 }

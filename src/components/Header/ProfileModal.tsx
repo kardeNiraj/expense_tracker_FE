@@ -30,6 +30,7 @@ interface ProfileModalProps {
     activeGroup?: GroupSummary | null;
     groupsCount?: number;
     onOpenGroups?: () => void;
+    onOpenPersonal?: () => void;
     onLogoutUser?: () => void;
     onOpenPrivacy?: () => void;
     onOpenTerms?: () => void;
@@ -58,6 +59,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     activeGroup,
     groupsCount = 0,
     onOpenGroups,
+    onOpenPersonal,
     onLogoutUser,
     onOpenPrivacy,
     onOpenTerms,
@@ -361,6 +363,24 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                                             </button>
                                         </div>
                                     </form>
+                                )}
+
+                                {onOpenPersonal && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            triggerHaptic('light');
+                                            handleClose();
+                                            onOpenPersonal();
+                                        }}
+                                        className="w-full h-10 px-3 rounded-xl bg-secondary/12 hover:bg-secondary/18 border border-secondary/25 text-secondary text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                                    >
+                                        <span className="flex items-center gap-1.5">
+                                            <AppIcon name="account_balance_wallet" className="text-[17px]" />
+                                            <span>Personal Ledger Across All Rooms</span>
+                                        </span>
+                                        <AppIcon name="arrow_forward" className="text-[15px]" />
+                                    </button>
                                 )}
 
                                 {onOpenGroups && (

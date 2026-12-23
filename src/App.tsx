@@ -41,6 +41,7 @@ const GroupsPage = lazy(() => import('./pages/groups/GroupsPage.tsx'));
 const OnboardingScreen = lazy(() => import('./pages/onboarding/OnboardingScreen.tsx'));
 const DeviceBlockedScreen = lazy(() => import('./pages/claim/DeviceBlockedScreen.tsx'));
 const AnalyticsPage = lazy(() => import('./pages/analytics/index.tsx'));
+const PersonalPage = lazy(() => import('./pages/personal/index.tsx'));
 const AdminPage = lazy(() => import('./pages/admin/index.tsx'));
 const LegalPage = lazy(() => import('./pages/legal/LegalPage.tsx'));
 
@@ -363,6 +364,7 @@ function MainApp() {
         !isFormerActiveGroup &&
         activeTab !== 'groups' &&
         activeTab !== 'loans' &&
+        activeTab !== 'personal' &&
         !pendingInviteCode
     ) {
         return (
@@ -437,6 +439,11 @@ function MainApp() {
                     {activeTab === 'analytics' && (
                         <Suspense fallback={<AnalyticsSkeleton />}>
                             <AnalyticsPage />
+                        </Suspense>
+                    )}
+                    {activeTab === 'personal' && (
+                        <Suspense fallback={<AnalyticsSkeleton />}>
+                            <PersonalPage />
                         </Suspense>
                     )}
                     {activeTab === 'admin' && (

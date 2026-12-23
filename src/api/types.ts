@@ -962,6 +962,121 @@ export interface AddLoanRepaymentPayload {
     timestamp?: string;
 }
 
+// Cross-Room Personal Expense Overview Types
+export interface PersonalOverviewScope {
+    userId: string;
+    userName: string;
+    month: string;
+    range: string;
+    roomId: string;
+    category: string;
+    generatedAt: string;
+    availableMonths: string[];
+}
+
+export interface PersonalOverviewSummary {
+    totalSpend: number;
+    outOfPocketPaid: number;
+    directSpend: number;
+    splitShareSpend: number;
+    directCount: number;
+    splitCount: number;
+    totalTransactions: number;
+    roomsCount: number;
+    activeSpendRoomsCount: number;
+    uncategorizedCount: number;
+    avgTransaction: number;
+    todaySpend: number;
+    currentMonthSpend: number;
+    previousMonthSpend: number;
+    monthOverMonthDeltaPct: number | null;
+}
+
+export interface PersonalOverviewRoomStat {
+    groupId: string;
+    roomName: string;
+    roomIcon: string;
+    roomStatus: string;
+    membershipStatus: 'ACTIVE' | 'FORMER' | string;
+    isReadOnly: boolean;
+    totalSpend: number;
+    outOfPocketPaid: number;
+    directSpend: number;
+    splitShareSpend: number;
+    count: number;
+    percentage: number;
+}
+
+export interface PersonalOverviewCategoryStat {
+    category: string;
+    amount: number;
+    directAmount: number;
+    splitAmount: number;
+    upfrontAmount: number;
+    percentage: number;
+    count: number;
+    avgAmount: number;
+}
+
+export interface PersonalOverviewItem {
+    id: string;
+    kind: 'DIRECT' | 'SPLIT';
+    expenseId: string | null;
+    splitId: string | null;
+    groupId: string;
+    roomName: string;
+    roomIcon: string;
+    roomStatus: string;
+    membershipStatus: 'ACTIVE' | 'FORMER' | string;
+    isReadOnlyRoom: boolean;
+    description: string;
+    category: string;
+    amount: number;
+    upfrontAmount: number;
+    totalBill: number;
+    paidBy: string;
+    participantsCount: number;
+    timestamp: string | null;
+    date: string | null;
+    month: string;
+    epoch: number;
+    canEdit: boolean;
+    canCategorize: boolean;
+    isSettledLocked: boolean;
+}
+
+export interface PersonalOverviewResponse {
+    scope: PersonalOverviewScope;
+    summary: PersonalOverviewSummary;
+    categories: string[];
+    categoryIcons?: Record<string, string>;
+    categoryMeta?: Record<string, { icon?: string | null; color?: string | null }>;
+    categoryKeywords?: Record<string, string[]>;
+    byRoom: PersonalOverviewRoomStat[];
+    byCategory: PersonalOverviewCategoryStat[];
+    items: PersonalOverviewItem[];
+}
+
+export interface BulkRecategorizeItem {
+    kind: 'DIRECT' | 'SPLIT';
+    id: string;
+    groupId: string;
+}
+
+export interface BulkRecategorizePayload {
+    category: string;
+    items: BulkRecategorizeItem[];
+}
+
+export interface BulkRecategorizeResponse {
+    category: string;
+    updatedCount: number;
+    skippedCount: number;
+    skipped: { id: string; reason: string }[];
+    categoryKeywords?: Record<string, string[]>;
+}
+
+
 
 
 

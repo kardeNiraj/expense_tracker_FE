@@ -3,6 +3,7 @@ import { useExpense } from '../../context';
 import {
     apiFetch,
     useCategories,
+    useCategoryMeta,
     usePeople,
     usePeopleDetails,
     useLoans,
@@ -22,504 +23,11 @@ import {
 } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { toDateTimeLocalInput, fromDateTimeLocalInput } from '../../utils/formatters';
+import { detectCategory } from '../../utils/categoryKeywords';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 import { DEFAULT_CATEGORIES } from '../../config';
 import type { ParsedVoiceExpense } from '../../utils/voiceExpenseParser';
 
-
-const CATEGORY_KEYWORDS: Record<string, string[]> = {
-    'Food & Dining': [
-        'street food',
-        'food & dining',
-        'restaurant',
-        'restaurants',
-        'dining',
-        'dhaba',
-        'dhabas',
-        'cafe',
-        'cafes',
-        'breakfast',
-        'brunch',
-        'lunch',
-        'dinner',
-        'supper',
-        'meal',
-        'meals',
-        'momos',
-        'momo',
-        'maggi',
-        'paratha',
-        'parathas',
-        'biryani',
-        'thali',
-        'roti',
-        'naan',
-        'paneer',
-        'dosa',
-        'idli',
-        'poha',
-        'chole',
-        'pav bhaji',
-        'vada pav',
-        'chaat',
-        'samosa',
-        'pizza',
-        'burger',
-        'pasta',
-        'sandwich',
-        'shawarma',
-        'noodles',
-        'fried rice',
-        'curry',
-        'buffet',
-        'bakery',
-        'canteen',
-        'tiffin',
-        'food',
-    ],
-    'Beverages & Snacks': [
-        'water bottle',
-        'water bottles',
-        'soft drink',
-        'soft drinks',
-        'cold drink',
-        'cold drinks',
-        'energy drink',
-        'beverages & snacks',
-        'beverage',
-        'beverages',
-        'refreshment',
-        'refreshments',
-        'drinks',
-        'drink',
-        'water',
-        'bottle',
-        'bottles',
-        'tea',
-        'chai',
-        'coffee',
-        'latte',
-        'cappuccino',
-        'espresso',
-        'juice',
-        'soda',
-        'coke',
-        'pepsi',
-        'sprite',
-        'lassi',
-        'milkshake',
-        'smoothie',
-        'chips',
-        'biscuit',
-        'biscuits',
-        'cookies',
-        'namkeen',
-        'snack',
-        'snacks',
-        'beer',
-        'wine',
-        'alcohol',
-        'cocktail',
-        'whiskey',
-        'vodka',
-        'rum',
-        'bar',
-    ],
-    Accommodation: [
-        'early check-in',
-        'early checkin',
-        'room upgrade',
-        'room upgrades',
-        'guest house',
-        'night stay',
-        'accommodation',
-        'lodging',
-        'homestay',
-        'homestays',
-        'check-in',
-        'checkin',
-        'checkout',
-        'hotel',
-        'hotels',
-        'hostel',
-        'hostels',
-        'resort',
-        'resorts',
-        'airbnb',
-        'zostel',
-        'oyo',
-        'lodge',
-        'guesthouse',
-        'cottage',
-        'villa',
-        'camp',
-        'camping',
-        'tent',
-        'dorm',
-        'dormitory',
-        'room',
-        'stay',
-    ],
-    Transportation: [
-        'bus ticket',
-        'bus tickets',
-        'train ticket',
-        'train tickets',
-        'flight ticket',
-        'flight tickets',
-        'local cab',
-        'local cabs',
-        'bike rental',
-        'bike rentals',
-        'scooter rental',
-        'scooty rental',
-        'car rental',
-        'e-rickshaw',
-        'transportation',
-        'transport',
-        'commute',
-        'bus',
-        'taxi',
-        'taxis',
-        'cab',
-        'cabs',
-        'uber',
-        'ola',
-        'rapido',
-        'auto',
-        'rickshaw',
-        'rental',
-        'rentals',
-        'parking',
-        'toll',
-        'tolls',
-        'fastag',
-        'flight',
-        'train',
-        'metro',
-        'ferry',
-        'shuttle',
-        'fare',
-        'transfer',
-        'pickup',
-        'drop',
-        'volvo',
-        'travel',
-    ],
-    Fuel: [
-        'ev charging',
-        'charging station',
-        'petrol pump',
-        'fuel pump',
-        'full tank',
-        'tank full',
-        'fuel',
-        'petrol',
-        'diesel',
-        'cng',
-        'gasoline',
-        'refuel',
-        'ev',
-    ],
-    'Activities & Adventure': [
-        'sightseeing entry fee',
-        'sightseeing entry fees',
-        'activities & adventure',
-        'snow activities',
-        'snow activity',
-        'river rafting',
-        'entry fee',
-        'entry fees',
-        'cable car',
-        'zip line',
-        'park entry',
-        'horse riding',
-        'yak ride',
-        'paragliding',
-        'sightseeing',
-        'adventure',
-        'activities',
-        'activity',
-        'tourism',
-        'skiing',
-        'ski',
-        'rafting',
-        'ropeway',
-        'gondola',
-        'snow',
-        'trek',
-        'trekking',
-        'safari',
-        'boating',
-        'kayaking',
-        'zipline',
-        'bungee',
-        'scuba',
-        'snorkeling',
-        'museum',
-        'monument',
-        'fort',
-        'ticket',
-    ],
-    Shopping: [
-        'local product',
-        'local products',
-        'handicraft',
-        'handicrafts',
-        'souvenir',
-        'souvenirs',
-        'shopping',
-        'clothes',
-        'clothing',
-        'gifts',
-        'gift',
-        'jacket',
-        'sweater',
-        'hoodie',
-        'shawl',
-        'gloves',
-        'shoes',
-        't-shirt',
-        'tshirt',
-        'jeans',
-        'merchandise',
-        'emporium',
-        'bazaar',
-        'market',
-        'mall',
-        'keychain',
-        'keepsake',
-        'backpack',
-        'perfume',
-        'fragrance',
-        'deodorant',
-        'cosmetics',
-        'skincare',
-    ],
-    'Groceries & Supplies': [
-        'groceries & supplies',
-        'd-mart',
-        'dmart',
-        'disposable items',
-        'disposable item',
-        'snacks in bulk',
-        'packaged food',
-        'bulk snacks',
-        'paper plates',
-        'paper cups',
-        'wet wipes',
-        'first aid',
-        'groceries',
-        'grocery',
-        'supplies',
-        'toiletries',
-        'toiletry',
-        'tissue',
-        'tissues',
-        'medicines',
-        'medicine',
-        'disposable',
-        'disposables',
-        'napkin',
-        'napkins',
-        'wipes',
-        'sanitizer',
-        'sunscreen',
-        'soap',
-        'shampoo',
-        'toothpaste',
-        'toothbrush',
-        'pharmacy',
-        'chemist',
-        'supermarket',
-        'kirana',
-        'mart',
-        'bulk',
-        'milk',
-        'bread',
-        'eggs',
-        'fruits',
-    ],
-    Entertainment: [
-        'recreational events',
-        'recreational event',
-        'movie ticket',
-        'movie tickets',
-        'club entry',
-        'entertainment',
-        'recreational',
-        'recreation',
-        'nightclub',
-        'movie',
-        'movies',
-        'cinema',
-        'theatre',
-        'theater',
-        'pvr',
-        'inox',
-        'club',
-        'disco',
-        'dj',
-        'party',
-        'games',
-        'game',
-        'gaming',
-        'bowling',
-        'arcade',
-        'billiards',
-        'snooker',
-        'concert',
-        'comedy',
-        'standup',
-        'karaoke',
-        'event',
-        'events',
-        'music',
-        'show',
-    ],
-    Personal: [
-        'personal medicines',
-        'personal medicine',
-        'individual purchases',
-        'individual purchase',
-        'personal services',
-        'personal service',
-        'dry cleaning',
-        'dry clean',
-        'sim card',
-        'personal',
-        'individual',
-        'laundry',
-        'ironing',
-        'haircut',
-        'salon',
-        'barber',
-        'spa',
-        'massage',
-        'grooming',
-        'tailor',
-        'recharge',
-    ],
-    Miscellaneous: [
-        'unclassified small fees',
-        'unclassified small fee',
-        'unexpected charges',
-        'unexpected charge',
-        'incidental expenses',
-        'incidental expense',
-        'convenience fee',
-        'processing fee',
-        'service charge',
-        'miscellaneous',
-        'unclassified',
-        'incidental',
-        'incidentals',
-        'unexpected',
-        'small fees',
-        'small fee',
-        'late fee',
-        'bank fee',
-        'atm fee',
-        'penalty',
-        'porter',
-        'coolie',
-        'charge',
-        'charges',
-        'misc',
-        'fees',
-        'fee',
-        'tip',
-        'tips',
-        'fine',
-        'atm',
-    ],
-};
-
-const CATEGORY_PRIORITY_ORDER = [
-    'Personal',
-    'Fuel',
-    'Groceries & Supplies',
-    'Beverages & Snacks',
-    'Food & Dining',
-    'Accommodation',
-    'Transportation',
-    'Entertainment',
-    'Activities & Adventure',
-    'Shopping',
-    'Miscellaneous',
-];
-
-const CATEGORY_LEGACY_ALIASES: Record<string, string[]> = {
-    'Food & Dining': ['food', 'dining'],
-    'Beverages & Snacks': ['drinks', 'beverages', 'snacks', 'food'],
-    Accommodation: ['stay', 'hotel'],
-    Transportation: ['travel', 'transport'],
-    Fuel: ['fuel', 'travel'],
-    'Activities & Adventure': ['activities', 'activity', 'adventure'],
-    Shopping: ['shopping'],
-    'Groceries & Supplies': ['groceries', 'supplies', 'shopping'],
-    Entertainment: ['entertainment', 'activities'],
-    Personal: ['personal', 'misc'],
-    Miscellaneous: ['misc', 'miscellaneous', 'general', 'other'],
-};
-
-function matchesKeyword(lowerDesc: string, keyword: string): boolean {
-    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const regex = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i');
-    return regex.test(lowerDesc);
-}
-
-function resolveAvailableCategory(catName: string, availableCategories: string[]): string | null {
-    const targetLower = catName.toLowerCase();
-    const exact = availableCategories.find((c) => c.toLowerCase() === targetLower);
-    if (exact) return exact;
-
-    const partial = availableCategories.find(
-        (c) => c.toLowerCase().includes(targetLower) || targetLower.includes(c.toLowerCase())
-    );
-    if (partial) return partial;
-
-    const aliases = CATEGORY_LEGACY_ALIASES[catName] || [];
-    for (const alias of aliases) {
-        const aliasMatch = availableCategories.find(
-            (c) =>
-                c.toLowerCase() === alias ||
-                c.toLowerCase().includes(alias) ||
-                alias.includes(c.toLowerCase())
-        );
-        if (aliasMatch) return aliasMatch;
-    }
-
-    return null;
-}
-
-function detectCategory(description: string, availableCategories: string[]): string | null {
-    if (!description.trim() || availableCategories.length === 0) return null;
-    const lower = description.toLowerCase();
-
-    let bestMatch: { catName: string; specificity: number; priority: number } | null = null;
-
-    for (const catName of CATEGORY_PRIORITY_ORDER) {
-        const keywords = CATEGORY_KEYWORDS[catName] || [];
-        const priority = CATEGORY_PRIORITY_ORDER.indexOf(catName);
-
-        for (const kw of keywords) {
-            if (matchesKeyword(lower, kw)) {
-                const specificity = kw.length + (kw.includes(' ') ? 10 : 0);
-                if (
-                    !bestMatch ||
-                    specificity > bestMatch.specificity ||
-                    (specificity === bestMatch.specificity && priority < bestMatch.priority)
-                ) {
-                    bestMatch = { catName, specificity, priority };
-                }
-            }
-        }
-    }
-
-    if (!bestMatch) return null;
-    return resolveAvailableCategory(bestMatch.catName, availableCategories);
-}
 
 export function AddPage() {
     const {
@@ -540,7 +48,9 @@ export function AddPage() {
     const [autoStartVoice, setAutoStartVoice] = useState(false);
 
     const { data: rawCategories = [] } = useCategories();
+    const { data: categoryMetaData } = useCategoryMeta(isAuthenticated);
     const categories = rawCategories.length > 0 ? rawCategories : DEFAULT_CATEGORIES;
+    const learnedCategoryKeywords = categoryMetaData?.keywords;
     const { data: people = [], refetch: refetchPeople, isFetching: isPeopleFetching } = usePeople();
     const { data: peopleDetails = [] } = usePeopleDetails();
     const { data: loansData } = useLoans(user?.userId, isAuthenticated);
@@ -723,7 +233,7 @@ export function AddPage() {
         const newDesc = e.target.value;
         setSplitDesc(newDesc);
         if (!isSplitCategoryManual) {
-            const detected = detectCategory(newDesc, categories);
+            const detected = detectCategory(newDesc, categories, learnedCategoryKeywords);
             if (detected && detected !== splitCategory) {
                 setSplitCategory(detected);
             }
@@ -734,7 +244,7 @@ export function AddPage() {
         const newDesc = e.target.value;
         setExpenseDesc(newDesc);
         if (!isExpenseCategoryManual) {
-            const detected = detectCategory(newDesc, categories);
+            const detected = detectCategory(newDesc, categories, learnedCategoryKeywords);
             if (detected && detected !== expenseCategory) {
                 setExpenseCategory(detected);
             }
@@ -970,7 +480,8 @@ export function AddPage() {
         setMode('split');
         setSplitAmount(String(data.totalAmount));
         setSplitDesc(data.description);
-        const detected = detectCategory(data.description, categories) || 'Food & Dining';
+        const detected =
+            detectCategory(data.description, categories, learnedCategoryKeywords) || 'Food & Dining';
         setSplitCategory(detected);
         setIsSplitCategoryManual(true);
         setSelectedParticipants(data.participants);
@@ -1105,7 +616,7 @@ export function AddPage() {
                     </button>
                     <VoiceExpenseButton
                         people={people}
-                        detectCategory={(desc) => detectCategory(desc, categories)}
+                        detectCategory={(desc) => detectCategory(desc, categories, learnedCategoryKeywords)}
                         onExpenseParsed={handleVoiceParsed}
                         onToast={showToast}
                         autoStart={autoStartVoice}
@@ -1134,7 +645,7 @@ export function AddPage() {
                             <label className="text-xs font-semibold text-on-surface-variant block">
                                 Description
                             </label>
-                            {detectCategory(splitDesc, categories) && !isSplitCategoryManual && (
+                            {detectCategory(splitDesc, categories, learnedCategoryKeywords) && !isSplitCategoryManual && (
                                 <span className="text-[10px] text-primary font-semibold flex items-center gap-0.5 animate-in fade-in">
                                     <AppIcon name="auto_awesome" className="text-[13px]" />
                                     <span>Category: {activeSplitCategory}</span>
@@ -1466,7 +977,7 @@ export function AddPage() {
                             <label className="text-xs font-semibold text-on-surface-variant block">
                                 What was this for?
                             </label>
-                            {detectCategory(expenseDesc, categories) && !isExpenseCategoryManual && (
+                            {detectCategory(expenseDesc, categories, learnedCategoryKeywords) && !isExpenseCategoryManual && (
                                 <span className="text-[10px] text-primary font-semibold flex items-center gap-0.5 animate-in fade-in">
                                     <AppIcon name="auto_awesome" className="text-[13px]" />
                                     <span>Category: {activeExpenseCategory}</span>

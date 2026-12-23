@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useExpense } from '../../context';
-import { usePeople, useTripInfo } from '../../api';
+import { useCategoryMeta, usePeople, useTripInfo } from '../../api';
 import { Avatar } from '../Avatar';
 import { ENV } from '../../config';
 import { ProfileModal } from './ProfileModal';
@@ -32,10 +32,12 @@ export const Header: React.FC = () => {
         isSwitcherUnlocked,
         lockSwitcher,
         logoutUser,
+        activeTab,
         setActiveTab,
         showToast,
     } = useExpense();
 
+    useCategoryMeta(isAuthenticated);
     const { data: people = [] } = usePeople();
     const {
         data: tripInfo,
@@ -346,46 +348,64 @@ export const Header: React.FC = () => {
                                 )}
                             </div>
 
-                            <div className="p-2 border-t border-outline-variant/20 bg-surface-container-low/50 grid grid-cols-2 gap-1.5">
-                                {!isFormerActiveGroup && activeGroup ? (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            triggerHaptic('light');
-                                            setShowRoomMenu(false);
-                                            setShowJoinModal(true);
-                                        }}
-                                        className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                                    >
-                                        <AppIcon name="qr_code_2" className="text-[15px] text-primary" />
-                                        <span>Invite QR</span>
-                                    </button>
-                                ) : (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            triggerHaptic('light');
-                                            setShowRoomMenu(false);
-                                            setActiveTab('splits');
-                                        }}
-                                        className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                                    >
-                                        <AppIcon name="pie_chart" className="text-[15px] text-primary" />
-                                        <span>Past Splits</span>
-                                    </button>
-                                )}
+                            <div className="p-2 border-t border-outline-variant/20 bg-surface-container-low/50 space-y-1.5">
                                 <button
                                     type="button"
                                     onClick={() => {
                                         triggerHaptic('light');
                                         setShowRoomMenu(false);
-                                        setActiveTab('groups');
+                                        setActiveTab('personal');
                                     }}
-                                    className="h-9 px-2.5 rounded-xl bg-primary/12 hover:bg-primary/20 text-primary text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                                    className="w-full h-9 px-3 rounded-xl bg-surface-container-lowest hover:bg-primary/8 border border-outline-variant/30 text-on-surface text-[11px] font-bold flex items-center justify-between gap-2 cursor-pointer transition-colors"
                                 >
-                                    <AppIcon name="groups" className="text-[15px]" />
-                                    <span>Manage Rooms</span>
+                                    <span className="flex items-center gap-1.5 min-w-0">
+                                        <AppIcon name="account_balance_wallet" className="text-[16px] text-primary shrink-0" />
+                                        <span className="truncate">Personal Ledger (All Rooms)</span>
+                                    </span>
+                                    <AppIcon name="arrow_forward" className="text-[14px] text-primary shrink-0" />
                                 </button>
+
+                                <div className="grid grid-cols-2 gap-1.5">
+                                    {!isFormerActiveGroup && activeGroup ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                triggerHaptic('light');
+                                                setShowRoomMenu(false);
+                                                setShowJoinModal(true);
+                                            }}
+                                            className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                                        >
+                                            <AppIcon name="qr_code_2" className="text-[15px] text-primary" />
+                                            <span>Invite QR</span>
+                                        </button>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                triggerHaptic('light');
+                                                setShowRoomMenu(false);
+                                                setActiveTab('splits');
+                                            }}
+                                            className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                                        >
+                                            <AppIcon name="pie_chart" className="text-[15px] text-primary" />
+                                            <span>Past Splits</span>
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            triggerHaptic('light');
+                                            setShowRoomMenu(false);
+                                            setActiveTab('groups');
+                                        }}
+                                        className="h-9 px-2.5 rounded-xl bg-primary/12 hover:bg-primary/20 text-primary text-[11px] font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                                    >
+                                        <AppIcon name="groups" className="text-[15px]" />
+                                        <span>Manage Rooms</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     )}
@@ -432,6 +452,26 @@ export const Header: React.FC = () => {
                                         ? `${pendingCount} wait`
                                         : `${pendingCount} sync`}
                                 </span>
+                            </button>
+                        )}
+
+                        {isAuthenticated && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    triggerHaptic('light');
+                                    setShowRoomMenu(false);
+                                    setActiveTab(activeTab === 'personal' ? 'dashboard' : 'personal');
+                                }}
+                                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all cursor-pointer shrink-0 active:scale-95 ${
+                                    activeTab === 'personal'
+                                        ? 'bg-primary text-on-primary border-primary shadow-xs'
+                                        : 'bg-surface-container hover:bg-surface-container-high text-primary border-outline-variant/30'
+                                }`}
+                                title="Personal Ledger (All Rooms)"
+                                aria-label="Open Personal Ledger across all rooms"
+                            >
+                                <AppIcon name="account_balance_wallet" className="text-[18px]" />
                             </button>
                         )}
 
@@ -503,6 +543,7 @@ export const Header: React.FC = () => {
                 activeGroup={activeGroup}
                 groupsCount={groups.length + formerGroups.length}
                 onOpenGroups={() => setActiveTab('groups')}
+                onOpenPersonal={() => setActiveTab('personal')}
                 onLogoutUser={logoutUser}
                 onOpenPrivacy={() => {
                     setShowSwitcher(false);
