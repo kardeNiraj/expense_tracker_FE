@@ -4,6 +4,7 @@ import { triggerHaptic } from '../../utils/haptics';
 import { useExpense } from '../../context';
 import { buildGroupInviteUrl } from '../../utils/qr';
 import { AppIcon } from '../Icon/AppIcon';
+import { AnimatedSheet } from '../Motion/MotionPrimitives';
 
 interface JoinTripModalProps {
     isOpen: boolean;
@@ -22,8 +23,6 @@ export const JoinTripModal: React.FC<JoinTripModalProps> = ({
 }) => {
     const { activeGroup, groups, setActiveGroupId, setActiveTab, showToast } = useExpense();
     const [copied, setCopied] = useState<'link' | 'code' | null>(null);
-
-    if (!isOpen) return null;
 
     const inviteCode = activeGroup ? activeGroup.inviteCode || '' : '';
     const roomCode = activeGroup ? activeGroup.roomCode || null : null;
@@ -60,12 +59,12 @@ export const JoinTripModal: React.FC<JoinTripModalProps> = ({
     };
 
     return (
-        <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-            {/* Backdrop click dismiss */}
-            <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
-
-            {/* Bottom Sheet Card */}
-            <div className="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface animate-in slide-in-from-bottom duration-250">
+        <AnimatedSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            zIndexClass="z-60"
+            sheetClassName="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface"
+        >
                 {/* Mobile Handle Pill */}
                 <div className="w-12 h-1 bg-outline-variant/40 rounded-full mx-auto -mt-1 mb-2 sm:hidden" />
 
@@ -213,8 +212,7 @@ export const JoinTripModal: React.FC<JoinTripModalProps> = ({
                         <span>Manage Room &amp; Revocable Links</span>
                     </button>
                 </div>
-            </div>
-        </div>
+        </AnimatedSheet>
     );
 };
 

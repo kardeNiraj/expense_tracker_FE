@@ -3,6 +3,7 @@ import { useExpense } from '../../context';
 import { useGroupInvitePreview, useJoinGroupMutation, ApiError } from '../../api';
 import { AppIcon } from '../Icon/AppIcon';
 import { triggerHaptic } from '../../utils/haptics';
+import { AnimatedSheet } from '../Motion/MotionPrimitives';
 
 export const JoinRoomModal: React.FC = () => {
     const {
@@ -33,9 +34,7 @@ export const JoinRoomModal: React.FC = () => {
         return autoMatch ? autoMatch.name : '__new__';
     }, [preview, selectedSlot, user]);
 
-    if (!isAuthenticated || !pendingInviteCode) {
-        return null;
-    }
+    const isOpen = Boolean(isAuthenticated && pendingInviteCode);
 
     const handleClose = () => {
         setError(null);
@@ -79,12 +78,12 @@ export const JoinRoomModal: React.FC = () => {
     };
 
     return (
-        <div className="fixed inset-0 z-70 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200">
-            {/* Backdrop */}
-            <div className="fixed inset-0" onClick={handleClose} aria-hidden="true" />
-
-            {/* Bottom Sheet Card */}
-            <div className="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface animate-in slide-in-from-bottom duration-250">
+        <AnimatedSheet
+            isOpen={isOpen}
+            onClose={handleClose}
+            zIndexClass="z-70"
+            sheetClassName="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface"
+        >
                 <div className="w-12 h-1 bg-outline-variant/40 rounded-full mx-auto -mt-1 mb-1 sm:hidden" />
 
                 {/* Header */}
@@ -268,8 +267,7 @@ export const JoinRoomModal: React.FC = () => {
                         </div>
                     </form>
                 )}
-            </div>
-        </div>
+        </AnimatedSheet>
     );
 };
 

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { useExpense } from '../../context';
+import { SPRING_SNAPPY } from '../Motion/motionPresets';
 import type { AppTab } from '../../context/ExpenseContextDef';
 import { triggerHaptic } from '../../utils/haptics';
 import { useOfflineSync } from '../../utils/useOfflineSync';
@@ -278,12 +280,18 @@ export const BottomNav: React.FC = () => {
                             return (
                                 <div key={tab.id} className="relative flex-1 min-w-0 flex flex-col items-center justify-center">
                                     {/* Quick Speed Dial Menu */}
-                                    {showSpeedDial && (
-                                        <div
-                                            role="menu"
-                                            aria-label="Quick log options"
-                                            className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 bg-surface-container-lowest border border-outline-variant/30 rounded-3xl p-2 shadow-2xl space-y-1 z-50 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-150"
-                                        >
+                                    <AnimatePresence>
+                                        {showSpeedDial && (
+                                            <m.div
+                                                role="menu"
+                                                aria-label="Quick log options"
+                                                initial={{ opacity: 0, y: 14, scale: 0.9 }}
+                                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                                exit={{ opacity: 0, y: 10, scale: 0.92 }}
+                                                transition={SPRING_SNAPPY}
+                                                style={{ transformOrigin: 'bottom center' }}
+                                                className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 bg-surface-container-lowest border border-outline-variant/30 rounded-3xl p-2 shadow-2xl space-y-1 z-50"
+                                            >
                                             <div className="px-2.5 pt-1.5 pb-1 flex items-center justify-between border-b border-outline-variant/20 mb-1">
                                                 <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
                                                     Quick Log
@@ -431,10 +439,13 @@ export const BottomNav: React.FC = () => {
                                             </button>
 
                                             <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-surface-container-lowest rotate-45 border-r border-b border-outline-variant/30" />
-                                        </div>
-                                    )}
+                                            </m.div>
+                                        )}
+                                    </AnimatePresence>
 
-                                    <button
+                                    <m.button
+                                        whileTap={{ scale: 0.9 }}
+                                        transition={SPRING_SNAPPY}
                                         type="button"
                                         data-micro-action="true"
                                         data-tour={`nav-tab-${tab.id}`}
@@ -477,13 +488,15 @@ export const BottomNav: React.FC = () => {
                                         >
                                             {showSpeedDial ? 'Close' : tab.label}
                                         </span>
-                                    </button>
+                                    </m.button>
                                 </div>
                             );
                         }
 
                         return (
-                            <button
+                            <m.button
+                                whileTap={{ scale: 0.93 }}
+                                transition={SPRING_SNAPPY}
                                 key={tab.id}
                                 ref={(el) => {
                                     navTabRefs.current[tab.id] = el;
@@ -518,7 +531,7 @@ export const BottomNav: React.FC = () => {
                                         {tab.label}
                                     </span>
                                 </span>
-                            </button>
+                            </m.button>
                         );
                     })}
                 </div>

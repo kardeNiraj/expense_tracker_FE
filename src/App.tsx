@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, lazy, Suspense } from 'react';
+import { LazyMotion, domAnimation, MotionConfig, AnimatePresence, m } from 'motion/react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { ExpenseProvider, useExpense } from './context';
 import { getTabFromPathname } from './context/expenseStorage';
@@ -15,6 +16,7 @@ import {
     AppTour,
     TourGuideModal,
     hasCompletedFullTour,
+    PAGE_TRANSITION,
     AppBootSplash,
     AppShellSkeleton,
     SplitsSkeleton,
@@ -478,47 +480,57 @@ function MainApp() {
                             </button>
                         </div>
                     )}
-                    {activeTab === 'dashboard' && <Dashboard />}
-                    {activeTab === 'splits' && (
-                        <Suspense fallback={<SplitsSkeleton />}>
-                            <SplitsPage />
-                        </Suspense>
-                    )}
-                    {activeTab === 'add' && (
-                        <Suspense fallback={<AddPageSkeleton />}>
-                            <AddPage />
-                        </Suspense>
-                    )}
-                    {activeTab === 'analytics' && (
-                        <Suspense fallback={<AnalyticsSkeleton />}>
-                            <AnalyticsPage />
-                        </Suspense>
-                    )}
-                    {activeTab === 'personal' && (
-                        <Suspense fallback={<AnalyticsSkeleton />}>
-                            <PersonalPage />
-                        </Suspense>
-                    )}
-                    {activeTab === 'admin' && (
-                        <Suspense fallback={<AdminSkeleton />}>
-                            <AdminPage />
-                        </Suspense>
-                    )}
-                    {activeTab === 'people' && (
-                        <Suspense fallback={<PeopleSkeleton />}>
-                            <PeoplePage />
-                        </Suspense>
-                    )}
-                    {activeTab === 'loans' && (
-                        <Suspense fallback={<SplitsSkeleton />}>
-                            <LoansPage />
-                        </Suspense>
-                    )}
-                    {activeTab === 'groups' && (
-                        <Suspense fallback={<PeopleSkeleton />}>
-                            <GroupsPage />
-                        </Suspense>
-                    )}
+                    <AnimatePresence mode="wait" initial={false}>
+                        <m.div
+                            key={activeTab}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -6 }}
+                            transition={PAGE_TRANSITION}
+                        >
+                            {activeTab === 'dashboard' && <Dashboard />}
+                            {activeTab === 'splits' && (
+                                <Suspense fallback={<SplitsSkeleton />}>
+                                    <SplitsPage />
+                                </Suspense>
+                            )}
+                            {activeTab === 'add' && (
+                                <Suspense fallback={<AddPageSkeleton />}>
+                                    <AddPage />
+                                </Suspense>
+                            )}
+                            {activeTab === 'analytics' && (
+                                <Suspense fallback={<AnalyticsSkeleton />}>
+                                    <AnalyticsPage />
+                                </Suspense>
+                            )}
+                            {activeTab === 'personal' && (
+                                <Suspense fallback={<AnalyticsSkeleton />}>
+                                    <PersonalPage />
+                                </Suspense>
+                            )}
+                            {activeTab === 'admin' && (
+                                <Suspense fallback={<AdminSkeleton />}>
+                                    <AdminPage />
+                                </Suspense>
+                            )}
+                            {activeTab === 'people' && (
+                                <Suspense fallback={<PeopleSkeleton />}>
+                                    <PeoplePage />
+                                </Suspense>
+                            )}
+                            {activeTab === 'loans' && (
+                                <Suspense fallback={<SplitsSkeleton />}>
+                                    <LoansPage />
+                                </Suspense>
+                            )}
+                            {activeTab === 'groups' && (
+                                <Suspense fallback={<PeopleSkeleton />}>
+                                    <GroupsPage />
+                                </Suspense>
+                            )}
+                        </m.div>
+                    </AnimatePresence>
                 </main>
             </PullToRefresh>
 
@@ -629,14 +641,18 @@ export function App() {
     }
 
     return (
-        <QueryClientProvider client={queryClient}>
-            <ExpenseProvider>
-                <TouchTooltipOverlay />
-                <MobileGate>
-                    <MainApp />
-                </MobileGate>
-            </ExpenseProvider>
-        </QueryClientProvider>
+        <LazyMotion features={domAnimation} strict>
+            <MotionConfig reducedMotion="user">
+                <QueryClientProvider client={queryClient}>
+                    <ExpenseProvider>
+                        <TouchTooltipOverlay />
+                        <MobileGate>
+                            <MainApp />
+                        </MobileGate>
+                    </ExpenseProvider>
+                </QueryClientProvider>
+            </MotionConfig>
+        </LazyMotion>
     );
 }
 

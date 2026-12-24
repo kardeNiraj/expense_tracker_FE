@@ -9,6 +9,7 @@ import {
 } from 'react-joyride';
 import type { AppTab } from '../../context/ExpenseContextDef';
 import { AppIcon } from '../Icon/AppIcon';
+import { AnimatedSheet } from '../Motion/MotionPrimitives';
 import {
     TOUR_SECTIONS,
     getTourSteps,
@@ -180,8 +181,6 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
     onClose,
     onStartSectionTour,
 }) => {
-    if (!isOpen) return null;
-
     const currentSectionId = getSectionForTab(activeTab);
     const currentSection = currentSectionId
         ? TOUR_SECTIONS.find((s) => s.id === currentSectionId)
@@ -193,14 +192,13 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
     };
 
     return (
-        <div
-            className="fixed inset-0 z-100 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-xs p-0 sm:p-4 animate-in fade-in duration-150"
-            onClick={onClose}
+        <AnimatedSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            zIndexClass="z-100"
+            backdropClassName="bg-black/50 backdrop-blur-xs"
+            sheetClassName="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/25 shadow-2xl overflow-hidden flex flex-col max-h-[86dvh]"
         >
-            <div
-                className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/25 shadow-2xl overflow-hidden flex flex-col max-h-[86dvh]"
-                onClick={(e) => e.stopPropagation()}
-            >
                 {/* Header */}
                 <div className="px-4 py-3.5 border-b border-outline-variant/20 flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -321,7 +319,6 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
                         })}
                     </div>
                 </div>
-            </div>
-        </div>
+        </AnimatedSheet>
     );
 };

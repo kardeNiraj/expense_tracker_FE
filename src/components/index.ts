@@ -101,4 +101,10 @@ export {
     type TourSectionId,
     type TourSectionMeta,
 } from './Tour/tourSteps.ts';
+export { AnimatedSheet } from './Motion/MotionPrimitives.tsx';
+export {
+    SPRING_SNAPPY,
+    SPRING_SHEET,
+    PAGE_TRANSITION,
+} from './Motion/motionPresets.ts';
 

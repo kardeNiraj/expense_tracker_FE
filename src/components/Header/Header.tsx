@@ -1,5 +1,7 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
+import { AnimatePresence, m } from 'motion/react';
 import { useExpense } from '../../context';
+import { SPRING_SNAPPY } from '../Motion/motionPresets';
 import {
     useCategoryMeta,
     usePeople,
@@ -290,12 +292,18 @@ export const Header: React.FC = () => {
                     </div>
 
                     {/* 1-Tap Room Switcher Dropdown Popover */}
-                    {showRoomMenu && isAuthenticated && (groups.length > 0 || formerGroups.length > 0) && (
-                        <div
-                            className="absolute left-4 top-[calc(100%-2px)] w-[min(320px,calc(100vw-2rem))] rounded-2xl bg-surface-container-lowest border border-outline-variant/40 shadow-2xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-150"
-                            role="menu"
-                            aria-label="Room Switcher"
-                        >
+                    <AnimatePresence>
+                        {showRoomMenu && isAuthenticated && (groups.length > 0 || formerGroups.length > 0) && (
+                            <m.div
+                                initial={{ opacity: 0, y: -8, scale: 0.96 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -8, scale: 0.96 }}
+                                transition={SPRING_SNAPPY}
+                                style={{ transformOrigin: 'top left' }}
+                                className="absolute left-4 top-[calc(100%-2px)] w-[min(320px,calc(100vw-2rem))] rounded-2xl bg-surface-container-lowest border border-outline-variant/40 shadow-2xl overflow-hidden z-50"
+                                role="menu"
+                                aria-label="Room Switcher"
+                            >
                             <div className="px-3.5 py-2.5 bg-surface-container-low/70 border-b border-outline-variant/20 flex items-center justify-between">
                                 <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant font-mono">
                                     Your Rooms ({groups.length})
@@ -492,8 +500,9 @@ export const Header: React.FC = () => {
                                     </button>
                                 </div>
                             </div>
-                        </div>
-                    )}
+                        </m.div>
+                        )}
+                    </AnimatePresence>
 
                     {/* Active Member Switcher / Claim Button & Offline Sync Status */}
                     <div className="flex items-center gap-1.5">
@@ -541,7 +550,9 @@ export const Header: React.FC = () => {
                         )}
 
                         {isAuthenticated && (
-                            <button
+                            <m.button
+                                whileTap={{ scale: 0.92 }}
+                                transition={SPRING_SNAPPY}
                                 type="button"
                                 data-tour="header-guide-btn"
                                 onClick={() => {
@@ -549,16 +560,18 @@ export const Header: React.FC = () => {
                                     setShowRoomMenu(false);
                                     openTourGuide();
                                 }}
-                                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-primary border border-outline-variant/30 flex items-center justify-center transition-all cursor-pointer shrink-0 active:scale-95"
+                                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-primary border border-outline-variant/30 flex items-center justify-center transition-colors cursor-pointer shrink-0"
                                 title="App Guide & Section Tours"
                                 aria-label="Open app guide and section tours"
                             >
                                 <AppIcon name="help_outline" className="text-[17px]" />
-                            </button>
+                            </m.button>
                         )}
 
                         {isAuthenticated && (
-                            <button
+                            <m.button
+                                whileTap={{ scale: 0.92 }}
+                                transition={SPRING_SNAPPY}
                                 type="button"
                                 data-tour="header-personal-btn"
                                 onClick={() => {
@@ -566,7 +579,7 @@ export const Header: React.FC = () => {
                                     setShowRoomMenu(false);
                                     setActiveTab(activeTab === 'personal' ? 'dashboard' : 'personal');
                                 }}
-                                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all cursor-pointer shrink-0 active:scale-95 ${
+                                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
                                     activeTab === 'personal'
                                         ? 'bg-primary text-on-primary border-primary shadow-xs'
                                         : 'bg-surface-container hover:bg-surface-container-high text-primary border-outline-variant/30'
@@ -575,10 +588,12 @@ export const Header: React.FC = () => {
                                 aria-label="Open Personal Ledger across all rooms"
                             >
                                 <AppIcon name="account_balance_wallet" className="text-[18px]" />
-                            </button>
+                            </m.button>
                         )}
 
-                        <button
+                        <m.button
+                            whileTap={{ scale: 0.95 }}
+                            transition={SPRING_SNAPPY}
                             type="button"
                             data-tour="header-profile-btn"
                             onClick={() => setShowSwitcher(!showSwitcher)}
@@ -619,7 +634,7 @@ export const Header: React.FC = () => {
                                 {activePerson} {isSwitcherUnlocked ? '(Admin)' : isDeviceClaimed ? '(You)' : ''}
                             </span>
                             <AppIcon name="arrow_drop_down" className="text-on-surface-variant text-[16px]" />
-                        </button>
+                        </m.button>
                     </div>
                 </div>
             </header>

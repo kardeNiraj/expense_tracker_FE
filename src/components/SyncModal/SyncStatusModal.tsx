@@ -11,6 +11,7 @@ import type {
 } from '../../api/types';
 import type { QueuedItem, QueuedGroup } from '../../utils/offlineQueue';
 import { AppIcon } from '../Icon/AppIcon';
+import { AnimatedSheet } from '../Motion/MotionPrimitives';
 
 export interface SyncStatusModalProps {
     isOpen: boolean;
@@ -33,8 +34,6 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
 
     const [discardConfirmGroup, setDiscardConfirmGroup] = useState<string | null>(null);
     const [clearQueueConfirm, setClearQueueConfirm] = useState<boolean>(false);
-
-    if (!isOpen) return null;
 
     const formatMutationName = (item: QueuedItem): { title: string; subtitle: string; icon: string } => {
         switch (item.type) {
@@ -140,14 +139,12 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
     };
 
     return (
-        <div
-            className="fixed inset-0 z-60 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
-            onClick={onClose}
+        <AnimatedSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            zIndexClass="z-60"
+            sheetClassName="bg-surface w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[88vh] flex flex-col shadow-2xl border border-outline-variant/30 overflow-hidden"
         >
-            <div
-                className="bg-surface w-full max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[88vh] flex flex-col shadow-2xl border border-outline-variant/30 overflow-hidden"
-                onClick={(e) => e.stopPropagation()}
-            >
                 {/* Mobile Drag Indicator */}
                 <div className="w-12 h-1 bg-outline-variant/60 rounded-full mx-auto mt-2.5 mb-1 sm:hidden shrink-0" />
 
@@ -481,8 +478,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                         Close
                     </button>
                 </div>
-            </div>
-        </div>
+        </AnimatedSheet>
     );
 };
 

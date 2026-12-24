@@ -8,6 +8,7 @@ import type { AuthUser, GroupSummary } from '../../api/types';
 import { useUpdateProfileMutation } from '../../api';
 import { AppIcon } from '../Icon/AppIcon';
 import { APP_VERSION } from '../../config/appInfo';
+import { AnimatedSheet } from '../Motion/MotionPrimitives';
 
 interface ProfileModalProps {
     isOpen: boolean;
@@ -84,8 +85,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const [upiDraft, setUpiDraft] = useState('');
     const [profileEditError, setProfileEditError] = useState<string | null>(null);
     const [reloadingType, setReloadingType] = useState<'reload' | 'hard' | null>(null);
-
-    if (!isOpen) return null;
 
     const handleReloadAction = async (force: boolean) => {
         if (reloadingType !== null) return;
@@ -188,14 +187,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     };
 
     return (
-        <div
-            className="fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-200"
-            onClick={handleClose}
-        >
-            <div
-                className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant/30 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col animate-in slide-in-from-bottom duration-200"
-                onClick={(e) => e.stopPropagation()}
-            >
+        <AnimatedSheet isOpen={isOpen} onClose={handleClose} zIndexClass="z-60">
                 {/* Drag Handle (Mobile) */}
                 <div className="sm:hidden pt-2.5 pb-1 flex justify-center shrink-0">
                     <div className="w-10 h-1 rounded-full bg-outline-variant/60" />
@@ -862,7 +854,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                         Close
                     </button>
                 </div>
-            </div>
-        </div>
+        </AnimatedSheet>
     );
 };
