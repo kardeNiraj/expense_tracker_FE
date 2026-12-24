@@ -714,7 +714,7 @@ export function SplitsPage() {
     return (
         <div className="flex flex-col w-full pb-12 space-y-4">
             {/* Page Header */}
-            <div className="flex items-start justify-between gap-2 pt-1">
+            <div data-tour="splits-header" className="flex items-start justify-between gap-2 pt-1">
                 <div className="min-w-0">
                     <h1 className="text-2xl font-bold text-on-surface tracking-tight font-headline">
                         Money Splitter
@@ -740,7 +740,8 @@ export function SplitsPage() {
             </div>
 
             {/* Filter Toggle: ALL vs ACTIVE vs SETTLED */}
-            <SlidingTabs
+            <div data-tour="splits-filter-tabs">
+                <SlidingTabs
                 ariaLabel="Filter splits by status"
                 value={effectiveStatusFilter}
                 onChange={(next) => {
@@ -772,6 +773,7 @@ export function SplitsPage() {
                     };
                 })}
             />
+            </div>
 
             {/* 1-Tap Group WhatsApp Summary & Multi-Debtor QR Share */}
             {(effectiveStatusFilter === 'ALL' || effectiveStatusFilter === 'ACTIVE') && activeSplits.length > 0 && (

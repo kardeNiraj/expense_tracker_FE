@@ -53,7 +53,7 @@ export function PeoplePage() {
     return (
         <div className="flex flex-col w-full pb-12 space-y-4">
             {/* Header */}
-            <div className="flex items-center justify-between pt-1">
+            <div data-tour="people-header" className="flex items-center justify-between pt-1">
                 <div>
                     <h1 className="text-2xl font-bold text-on-surface tracking-tight font-headline">
                         Trip Directory & UPI

@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { TourSectionId } from '../components/Tour/tourSteps';
 import type {
     AuthConfigResponse,
     AuthResponse,
@@ -86,6 +87,15 @@ export interface ExpenseContextType {
     consumeAddIntent: () => void;
     toast: { message: string; icon?: string; visible: boolean };
     showToast: (message: string, icon?: string) => void;
+
+    // Interactive App Tour & Section Guides
+    tourRun: boolean;
+    activeTourSection: TourSectionId;
+    isTourGuideOpen: boolean;
+    openTourGuide: () => void;
+    closeTourGuide: () => void;
+    startTour: (sectionId: TourSectionId) => void;
+    finishTour: (sectionId: TourSectionId) => void;
 }
 
 export const ExpenseContext = createContext<ExpenseContextType | undefined>(undefined);

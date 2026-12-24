@@ -269,7 +269,7 @@ export function PersonalPage() {
                     >
                         <AppIcon name="arrow_back" className="text-[18px]" />
                     </button>
-                    <div className="min-w-0">
+                    <div data-tour="personal-header" className="min-w-0">
                         <h1 className="text-xl sm:text-2xl font-bold text-on-surface tracking-tight font-headline truncate">
                             Personal Ledger
                         </h1>

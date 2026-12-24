@@ -437,6 +437,7 @@ export const BottomNav: React.FC = () => {
                                     <button
                                         type="button"
                                         data-micro-action="true"
+                                        data-tour={`nav-tab-${tab.id}`}
                                         onClick={handleAddClick}
                                         onTouchStart={(e) => startLongPress(e.touches[0].clientX, e.touches[0].clientY)}
                                         onTouchMove={handleTouchMove}
@@ -489,6 +490,7 @@ export const BottomNav: React.FC = () => {
                                 }}
                                 type="button"
                                 role="tab"
+                                data-tour={`nav-tab-${tab.id}`}
                                 aria-selected={isActive}
                                 tabIndex={isActive || activeTab === 'add' ? 0 : -1}
                                 title={tab.title}

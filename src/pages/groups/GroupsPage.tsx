@@ -481,7 +481,7 @@ export const GroupsPage: React.FC = () => {
             </div>
 
             {/* Action Buttons */}
-            <div className="grid grid-cols-2 gap-2.5">
+            <div data-tour="groups-actions" className="grid grid-cols-2 gap-2.5">
                 <button
                     type="button"
                     onClick={() => {

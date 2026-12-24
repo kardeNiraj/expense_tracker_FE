@@ -12,6 +12,9 @@ import {
     PullToRefresh,
     PwaUpdatePrompt,
     JoinRoomModal,
+    AppTour,
+    TourGuideModal,
+    hasCompletedFullTour,
     AppBootSplash,
     AppShellSkeleton,
     SplitsSkeleton,
@@ -86,12 +89,45 @@ function MainApp() {
         refreshDeviceStatus,
         refreshAuthAndGroups,
         showToast,
+        tourRun,
+        activeTourSection,
+        isTourGuideOpen,
+        closeTourGuide,
+        startTour,
+        finishTour,
     } = useExpense();
     const queryClient = useQueryClient();
     const [bootSyncDone, setBootSyncDone] = useState<boolean>(() => !getUserToken());
     const bootSyncStartedRef = useRef(false);
     const hasShownStaleToastRef = useRef(false);
     const lastForegroundSyncRef = useRef(0);
+    const autoTourTriggeredRef = useRef(false);
+
+    // Automatically launch the onboarding walkthrough once for newly joined users
+    useEffect(() => {
+        if (autoTourTriggeredRef.current) return;
+        if (!isAuthenticated || !bootSyncDone || isAuthLoading || isDeviceBlocked) return;
+        if (groups.length === 0 && !activeGroup) return;
+        if (['admin', 'about', 'privacy', 'terms'].includes(activeTab)) return;
+        if (hasCompletedFullTour()) {
+            autoTourTriggeredRef.current = true;
+            return;
+        }
+        autoTourTriggeredRef.current = true;
+        const timerId = window.setTimeout(() => {
+            startTour('full');
+        }, 700);
+        return () => window.clearTimeout(timerId);
+    }, [
+        activeGroup,
+        activeTab,
+        bootSyncDone,
+        groups.length,
+        isAuthLoading,
+        isAuthenticated,
+        isDeviceBlocked,
+        startTour,
+    ]);
 
     // Automatically check SW updates + fetch fresh data on cold start,
     // showing a skeleton first and warning the user if connectivity degrades.
@@ -494,6 +530,19 @@ function MainApp() {
 
             {/* Seamless In-App Room Invite Join Dialog */}
             <JoinRoomModal />
+
+            {/* Interactive Onboarding & Per-Section Feature Guides */}
+            <AppTour
+                run={tourRun}
+                sectionId={activeTourSection}
+                onFinish={finishTour}
+            />
+            <TourGuideModal
+                isOpen={isTourGuideOpen}
+                activeTab={activeTab}
+                onClose={closeTourGuide}
+                onStartSectionTour={startTour}
+            />
         </div>
     );
 }

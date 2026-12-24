@@ -90,4 +90,15 @@ export {
     type ReceiptSplitterModalProps,
     type AppliedReceiptSplit,
 } from './ReceiptSplitter/ReceiptSplitterModal.tsx';
+export {
+    AppTour,
+    TourGuideModal,
+} from './Tour/AppTour.tsx';
+export {
+    TOUR_SECTIONS,
+    hasCompletedFullTour,
+    markFullTourCompleted,
+    type TourSectionId,
+    type TourSectionMeta,
+} from './Tour/tourSteps.ts';
 

@@ -574,21 +574,23 @@ export function AddPage() {
             </div>
 
             {/* Mode Switcher Toggle */}
-            <SlidingTabs
-                ariaLabel="Expense logging mode"
-                size="lg"
-                haptic={false}
-                value={mode}
-                onChange={(next) => handleModeSwitch(next)}
-                options={[
-                    { id: 'split', label: 'Group Split', icon: 'call_split' },
-                    { id: 'expense', label: 'Single', icon: 'receipt' },
-                    { id: 'lend', label: 'Lent / IOU', icon: 'handshake' },
-                ]}
-            />
+            <div data-tour="add-mode-tabs">
+                <SlidingTabs
+                    ariaLabel="Expense logging mode"
+                    size="lg"
+                    haptic={false}
+                    value={mode}
+                    onChange={(next) => handleModeSwitch(next)}
+                    options={[
+                        { id: 'split', label: 'Group Split', icon: 'call_split' },
+                        { id: 'expense', label: 'Single', icon: 'receipt' },
+                        { id: 'lend', label: 'Lent / IOU', icon: 'handshake' },
+                    ]}
+                />
+            </div>
 
             {/* Smart Fast Input: Voice Logging & Camera Receipt Splitter */}
-            <div className="flex items-center justify-between flex-wrap gap-2 px-1 py-0.5">
+            <div data-tour="add-smart-fill" className="flex items-center justify-between flex-wrap gap-2 px-1 py-0.5">
                 <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
                     Smart Fill
                 </span>
@@ -629,15 +631,17 @@ export function AddPage() {
             {mode === 'split' && (
                 <form onSubmit={handleGroupSplitSubmit} className="space-y-4">
                     {/* Amount Input */}
-                    <AmountInputCard
-                        label="Total Bill Amount"
-                        value={splitAmount}
-                        onChangeValue={(val) => {
-                            setReceiptCustomShares(null);
-                            setSplitAmount(val);
-                        }}
-                        onBeforeQuickAction={() => setReceiptCustomShares(null)}
-                    />
+                    <div data-tour="add-amount">
+                        <AmountInputCard
+                            label="Total Bill Amount"
+                            value={splitAmount}
+                            onChangeValue={(val) => {
+                                setReceiptCustomShares(null);
+                                setSplitAmount(val);
+                            }}
+                            onBeforeQuickAction={() => setReceiptCustomShares(null)}
+                        />
+                    </div>
 
                     {/* Description with Smart Auto-detection */}
                     <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-1.5">

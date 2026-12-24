@@ -2,6 +2,11 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query';
 import type { AddIntent, AppTab } from './ExpenseContextDef';
 import { ExpenseContext } from './ExpenseContextDef';
+import {
+    TOUR_SECTIONS,
+    markFullTourCompleted,
+    type TourSectionId,
+} from '../components/Tour/tourSteps';
 import { ENV } from '../config';
 import { queryKeys } from '../api';
 import { ApiError } from '../api/client';
@@ -98,6 +103,10 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         message: '',
         visible: false,
     });
+    const [tourRun, setTourRun] = useState(false);
+    const [activeTourSection, setActiveTourSection] = useState<TourSectionId>('full');
+    const [isTourGuideOpen, setIsTourGuideOpen] = useState(false);
+    const tourLaunchTimerRef = useRef<number | null>(null);
 
     const authConfigQuery = useAuthConfig(true);
     const authMeQuery = useAuthMe(hasUserSession);
@@ -701,6 +710,57 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const personLocks = useMemo(() => deviceState?.personLocks || {}, [deviceState]);
     const blockedPeopleForDevice = useMemo(() => deviceState?.blockedPeople || [], [deviceState]);
 
+    const openTourGuide = useCallback(() => {
+        setIsTourGuideOpen(true);
+    }, []);
+
+    const closeTourGuide = useCallback(() => {
+        setIsTourGuideOpen(false);
+    }, []);
+
+    const startTour = useCallback(
+        (sectionId: TourSectionId) => {
+            if (tourLaunchTimerRef.current) {
+                window.clearTimeout(tourLaunchTimerRef.current);
+                tourLaunchTimerRef.current = null;
+            }
+            setIsTourGuideOpen(false);
+            setTourRun(false);
+
+            const sectionMeta = TOUR_SECTIONS.find((s) => s.id === sectionId);
+            const targetTab: AppTab | undefined =
+                sectionId === 'full'
+                    ? ['admin', 'about', 'privacy', 'terms', 'groups'].includes(activeTabRef.current)
+                        ? 'dashboard'
+                        : undefined
+                    : sectionMeta?.targetTab;
+
+            const needsTabSwitch = Boolean(targetTab && activeTabRef.current !== targetTab);
+            if (targetTab && needsTabSwitch) {
+                activeTabRef.current = targetTab;
+                setActiveTabState(targetTab);
+                pushTabPath(targetTab);
+            }
+
+            setActiveTourSection(sectionId);
+            tourLaunchTimerRef.current = window.setTimeout(
+                () => {
+                    tourLaunchTimerRef.current = null;
+                    setTourRun(true);
+                },
+                needsTabSwitch ? 260 : 80
+            );
+        },
+        []
+    );
+
+    const finishTour = useCallback((sectionId: TourSectionId) => {
+        setTourRun(false);
+        if (sectionId === 'full') {
+            markFullTourCompleted();
+        }
+    }, []);
+
     const contextValue = useMemo(
         () => ({
             user,
@@ -754,6 +814,13 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             consumeAddIntent,
             toast,
             showToast,
+            tourRun,
+            activeTourSection,
+            isTourGuideOpen,
+            openTourGuide,
+            closeTourGuide,
+            startTour,
+            finishTour,
         }),
         [
             user,
@@ -807,6 +874,13 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             consumeAddIntent,
             toast,
             showToast,
+            tourRun,
+            activeTourSection,
+            isTourGuideOpen,
+            openTourGuide,
+            closeTourGuide,
+            startTour,
+            finishTour,
         ]
     );
 

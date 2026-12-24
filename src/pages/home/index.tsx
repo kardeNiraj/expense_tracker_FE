@@ -752,6 +752,7 @@ export function Dashboard() {
 
                 {/* Net Standing Pill */}
                 <div
+                    data-tour="home-net-standing"
                     className={`px-3 py-1.5 rounded-full flex items-center gap-1.5 shadow-2xs shrink-0 border ${
                         isSplitsLoading
                             ? 'bg-surface-container border-outline-variant/30 text-on-surface-variant'

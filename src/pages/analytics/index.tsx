@@ -107,21 +107,23 @@ export function AnalyticsPage() {
 
     return (
         <div className="flex flex-col w-full pb-12 space-y-4">
-            <AnalyticsHeaderBar
-                effectivePerson={effectivePerson}
-                isGroupView={isGroupView}
-                canSwitchScope={canSwitchScope}
-                selectedPerson={selectedPerson}
-                selectedRange={selectedRange}
-                selectedMonth={selectedMonth}
-                availablePeople={availablePeople}
-                availableMonths={availableMonths}
-                isRefreshing={isManualRefreshing || isFetching}
-                onRefresh={handleForceRefresh}
-                onSelectPerson={handleSelectPerson}
-                onSelectRange={handleSelectRange}
-                onSelectMonth={handleSelectMonth}
-            />
+            <div data-tour="analytics-header">
+                <AnalyticsHeaderBar
+                    effectivePerson={effectivePerson}
+                    isGroupView={isGroupView}
+                    canSwitchScope={canSwitchScope}
+                    selectedPerson={selectedPerson}
+                    selectedRange={selectedRange}
+                    selectedMonth={selectedMonth}
+                    availablePeople={availablePeople}
+                    availableMonths={availableMonths}
+                    isRefreshing={isManualRefreshing || isFetching}
+                    onRefresh={handleForceRefresh}
+                    onSelectPerson={handleSelectPerson}
+                    onSelectRange={handleSelectRange}
+                    onSelectMonth={handleSelectMonth}
+                />
+            </div>
 
             {isLoading && !data ? (
                 <AnalyticsSkeleton />
@@ -151,12 +153,14 @@ export function AnalyticsPage() {
                         <AnalyticsHeroSection summary={summary} isGroupView={isGroupView} />
                         <InsightsStrip insights={data.insights} />
 
-                        <CategoryDonutCard
-                            categories={data.byCategory}
-                            selectedCategory={selectedCategory}
-                            onSelectCategory={setSelectedCategory}
-                            isGroupView={isGroupView}
-                        />
+                        <div data-tour="analytics-categories">
+                            <CategoryDonutCard
+                                categories={data.byCategory}
+                                selectedCategory={selectedCategory}
+                                onSelectCategory={setSelectedCategory}
+                                isGroupView={isGroupView}
+                            />
+                        </div>
 
                         <DailyTrendCard
                             dailyTrend={data.dailyTrend}

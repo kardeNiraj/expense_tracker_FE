@@ -48,6 +48,7 @@ export const Header: React.FC = () => {
         setActiveTab,
         setPendingInviteCode,
         showToast,
+        openTourGuide,
     } = useExpense();
 
     useCategoryMeta(isAuthenticated);
@@ -185,6 +186,7 @@ export const Header: React.FC = () => {
                     <div className="flex items-center gap-1.5 min-w-0">
                         <button
                             type="button"
+                            data-tour="header-room-switcher"
                             onClick={() => {
                                 triggerHaptic('light');
                                 if (isAuthenticated && (groups.length > 0 || formerGroups.length > 0)) {
@@ -247,6 +249,7 @@ export const Header: React.FC = () => {
                         {isAuthenticated && activeGroup && !isFormerActiveGroup && (
                             <button
                                 type="button"
+                                data-tour="header-invite-qr"
                                 onClick={() => {
                                     triggerHaptic('light');
                                     setShowRoomMenu(false);
@@ -540,6 +543,24 @@ export const Header: React.FC = () => {
                         {isAuthenticated && (
                             <button
                                 type="button"
+                                data-tour="header-guide-btn"
+                                onClick={() => {
+                                    triggerHaptic('light');
+                                    setShowRoomMenu(false);
+                                    openTourGuide();
+                                }}
+                                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-primary border border-outline-variant/30 flex items-center justify-center transition-all cursor-pointer shrink-0 active:scale-95"
+                                title="App Guide & Section Tours"
+                                aria-label="Open app guide and section tours"
+                            >
+                                <AppIcon name="help_outline" className="text-[17px]" />
+                            </button>
+                        )}
+
+                        {isAuthenticated && (
+                            <button
+                                type="button"
+                                data-tour="header-personal-btn"
                                 onClick={() => {
                                     triggerHaptic('light');
                                     setShowRoomMenu(false);
@@ -559,6 +580,7 @@ export const Header: React.FC = () => {
 
                         <button
                             type="button"
+                            data-tour="header-profile-btn"
                             onClick={() => setShowSwitcher(!showSwitcher)}
                             className={`h-9 px-3 rounded-full flex items-center gap-2 text-on-surface transition-colors cursor-pointer border text-xs font-semibold ${
                                 isSwitcherUnlocked
@@ -655,6 +677,10 @@ export const Header: React.FC = () => {
                 onOpenUpiAutomation={() => {
                     setShowSwitcher(false);
                     setShowUpiAutomationModal(true);
+                }}
+                onOpenTourGuide={() => {
+                    setShowSwitcher(false);
+                    openTourGuide();
                 }}
             />
 
