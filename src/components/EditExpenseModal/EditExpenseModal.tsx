@@ -6,6 +6,7 @@ import { triggerHaptic } from '../../utils/haptics';
 import { DEFAULT_CATEGORIES } from '../../config';
 import { getCategoryMeta } from '../../utils/formatters';
 import { AppIcon } from '../Icon/AppIcon';
+import { AmountInputCard } from '../AmountInput/AmountInputCard';
 
 export interface EditExpenseItem {
     id: string;
@@ -117,25 +118,13 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                 {/* Form */}
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Amount Input */}
-                    <div>
-                        <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5">
-                            Amount (₹)
-                        </label>
-                        <div className="relative">
-                            <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-lg font-bold text-on-surface-variant">
-                                ₹
-                            </span>
-                            <input
-                                type="number"
-                                step="any"
-                                value={amount}
-                                onChange={(e) => setAmount(e.target.value)}
-                                placeholder="0.00"
-                                required
-                                className="w-full h-12 pl-9 pr-4 rounded-xl bg-surface-container-low border border-outline-variant/30 text-lg font-bold text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all font-mono"
-                            />
-                        </div>
-                    </div>
+                    <AmountInputCard
+                        label="Amount (₹)"
+                        value={amount}
+                        onChangeValue={setAmount}
+                        compact
+                        increments={[]}
+                    />
 
                     {/* Description Input */}
                     <div>

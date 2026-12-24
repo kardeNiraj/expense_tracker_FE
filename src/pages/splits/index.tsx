@@ -12,6 +12,7 @@ import {
     usePeopleDetails,
 } from '../../api';
 import {
+    AmountInputCard,
     AppIcon,
     Avatar,
     SplitsSkeleton,
@@ -299,7 +300,8 @@ export function SplitsPage() {
         fromPerson: string,
         toPerson?: string,
         fromUserId?: string | null,
-        toUserId?: string | null
+        toUserId?: string | null,
+        settled = true
     ) => {
         const targetSplitId = resolveSplitId(splitId);
 
@@ -313,11 +315,14 @@ export function SplitsPage() {
                 to: toPerson,
                 toUserId: toUserId || (toPerson ? resolveUserId(toPerson) : null),
                 confirmedBy: activePerson,
+                settled,
             });
-            triggerHaptic('success');
+            triggerHaptic(settled ? 'success' : 'light');
             showToast(
-                `Payment from ${fromPerson} confirmed settled!`,
-                'check_circle'
+                settled
+                    ? `Payment from ${fromPerson} confirmed settled!`
+                    : `Reset ${fromPerson}'s status back to Pending.`,
+                settled ? 'check_circle' : 'undo'
             );
         } catch (err: unknown) {
             triggerHaptic('warning');
@@ -519,15 +524,25 @@ export function SplitsPage() {
         );
 
         if (isPayer) {
-            const pendingReceivable =
-                split.settlements
-                    ?.filter(
-                        (s) =>
-                            s.to.toLowerCase() === activeUser.toLowerCase() &&
-                            s.status === 'PENDING'
-                    )
-                    .reduce((sum, s) => sum + s.amount, 0) || 0;
+            const unpaidToMe =
+                split.settlements?.filter(
+                    (s) =>
+                        s.to.toLowerCase() === activeUser.toLowerCase() &&
+                        s.status !== 'SETTLED'
+                ) || [];
+            const awaitingReceivable = unpaidToMe
+                .filter((s) => s.status === 'PAYMENT_SENT')
+                .reduce((sum, s) => sum + s.amount, 0);
+            const pendingReceivable = unpaidToMe.reduce((sum, s) => sum + s.amount, 0);
 
+            if (awaitingReceivable > 0 && awaitingReceivable === pendingReceivable) {
+                return {
+                    text: `Verify ₹${awaitingReceivable.toLocaleString('en-IN')} paid`,
+                    badgeClass:
+                        'bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 font-mono text-[11px] font-bold',
+                    icon: 'verified_user',
+                };
+            }
             if (pendingReceivable > 0) {
                 return {
                     text: `You get ₹${pendingReceivable.toLocaleString('en-IN')}`,
@@ -553,6 +568,15 @@ export function SplitsPage() {
         );
 
         if (mySettlement) {
+            if (mySettlement.status === 'PAYMENT_SENT') {
+                return {
+                    text: 'Paid · Awaiting Confirm',
+                    subtext: `for ${mySettlement.to}`,
+                    badgeClass:
+                        'bg-status-awaiting-bg text-status-awaiting-text font-mono text-[11px] font-bold border border-status-awaiting-text/25',
+                    icon: 'hourglass_top',
+                };
+            }
             if (mySettlement.status === 'PENDING') {
                 return {
                     text: `You owe ₹${mySettlement.amount.toLocaleString('en-IN')}`,
@@ -863,8 +887,11 @@ export function SplitsPage() {
 
                     {splits.map((split, index) => {
                         const totalSettlements = split.settlements?.length || 0;
-                        const pendingSettlements =
+                        const awaitingSettlements =
+                            split.settlements?.filter((s) => s.status === 'PAYMENT_SENT').length || 0;
+                        const pendingOnlySettlements =
                             split.settlements?.filter((s) => s.status === 'PENDING').length || 0;
+                        const openSettlements = awaitingSettlements + pendingOnlySettlements;
                         const expanded = isExpanded(split.splitId, index);
                         const userStake = getUserSplitStake(split, activePerson);
                         const isOwner =
@@ -874,7 +901,7 @@ export function SplitsPage() {
                         const splitCreditorDebtors = (split.settlements || [])
                             .filter(
                                 (st) =>
-                                    st.status === 'PENDING' &&
+                                    st.status !== 'SETTLED' &&
                                     st.to.toLowerCase() === activePerson.toLowerCase()
                             )
                             .map((st) => ({
@@ -925,20 +952,30 @@ export function SplitsPage() {
                                                     <AppIcon name="done_all" className="text-[13px]" />
                                                     <span>Settled</span>
                                                 </span>
-                                            ) : pendingSettlements === 0 ? (
+                                            ) : openSettlements === 0 ? (
                                                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-settled-bg text-status-settled-text uppercase">
                                                     <AppIcon name="check" className="text-[13px]" />
                                                     <span>All Paid</span>
                                                 </span>
-                                            ) : pendingSettlements < totalSettlements ? (
+                                            ) : pendingOnlySettlements === 0 && awaitingSettlements > 0 ? (
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text uppercase">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text animate-pulse" />
+                                                    <span>{awaitingSettlements} awaiting confirm</span>
+                                                </span>
+                                            ) : awaitingSettlements > 0 ? (
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text uppercase">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text animate-pulse" />
+                                                    <span>{awaitingSettlements} sent · {pendingOnlySettlements} due</span>
+                                                </span>
+                                            ) : openSettlements < totalSettlements ? (
                                                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-partial-bg text-status-partial-text uppercase">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-[#9333ea] animate-pulse" />
-                                                    <span>{pendingSettlements} of {totalSettlements} due</span>
+                                                    <span>{openSettlements} of {totalSettlements} due</span>
                                                 </span>
                                             ) : (
                                                 <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text uppercase">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-[#d97706]" />
-                                                    <span>{pendingSettlements} due</span>
+                                                    <span>{openSettlements} due</span>
                                                 </span>
                                             )}
                                         </div>
@@ -1102,7 +1139,9 @@ export function SplitsPage() {
 
                                             <div className="space-y-2">
                                                 {split.settlements?.map((s) => {
+                                                    const isPaymentSent = s.status === 'PAYMENT_SENT';
                                                     const isPending = s.status === 'PENDING';
+                                                    const isOpen = s.status !== 'SETTLED';
                                                     const isCreditor = s.to.toLowerCase() === activePerson.toLowerCase();
                                                     const isDebtor = s.from.toLowerCase() === activePerson.toLowerCase();
 
@@ -1113,17 +1152,20 @@ export function SplitsPage() {
                                                         >
                                                             {/* Row 1: Who owes who + status tag + amount */}
                                                             <div className="flex items-center justify-between gap-2">
-                                                                <div className="flex items-center gap-2 min-w-0">
+                                                                <div className="flex items-center gap-2 min-w-0 flex-wrap">
                                                                     <span className="font-semibold text-xs sm:text-sm text-on-surface truncate">
                                                                         {s.from} owes {s.to}
                                                                     </span>
                                                                     <span
-                                                                        className={`text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full shrink-0 ${isPending
-                                                                                ? 'bg-status-pending-bg text-status-pending-text'
-                                                                                : 'bg-status-settled-bg text-status-settled-text'
-                                                                            }`}
+                                                                        className={`text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full shrink-0 ${
+                                                                            isPaymentSent
+                                                                                ? 'bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25'
+                                                                                : isPending
+                                                                                  ? 'bg-status-pending-bg text-status-pending-text'
+                                                                                  : 'bg-status-settled-bg text-status-settled-text'
+                                                                        }`}
                                                                     >
-                                                                        {s.status}
+                                                                        {isPaymentSent ? 'AWAITING CONFIRM' : s.status}
                                                                     </span>
                                                                 </div>
                                                                 <span className="font-bold text-sm sm:text-base text-primary font-mono shrink-0">
@@ -1139,7 +1181,7 @@ export function SplitsPage() {
                                                             )}
 
                                                             {/* Pairwise Net Context Hint (when mutual offset applies) */}
-                                                            {isPending &&
+                                                            {isOpen &&
                                                                 (isCreditor || isDebtor) &&
                                                                 (() => {
                                                                     const otherKey = (isCreditor ? s.from : s.to)
@@ -1164,10 +1206,24 @@ export function SplitsPage() {
                                                                     );
                                                                 })()}
 
+                                                            {/* Intermediate Status Info Banner */}
+                                                            {isPaymentSent && (
+                                                                <div className="px-2.5 py-1.5 rounded-xl bg-status-awaiting-bg/70 border border-status-awaiting-text/20 text-[11px] font-medium text-status-awaiting-text flex items-center gap-1.5">
+                                                                    <AppIcon name={isCreditor ? 'verified_user' : 'hourglass_top'} className="text-[14px] shrink-0" />
+                                                                    <span>
+                                                                        {isCreditor
+                                                                            ? `${s.from} marked ₹${s.amount.toLocaleString('en-IN')} as paid — verify in your UPI app & confirm.`
+                                                                            : isDebtor
+                                                                              ? `You marked ₹${s.amount.toLocaleString('en-IN')} paid — waiting for ${s.to} to validate & confirm.`
+                                                                              : `${s.from} marked paid — awaiting confirmation from ${s.to}.`}
+                                                                    </span>
+                                                                </div>
+                                                            )}
+
                                                             {/* Row 3: Action Buttons (Dedicated Line Below Details) */}
-                                                            {isPending && canSettle && (
+                                                            {isOpen && canSettle && (
                                                                 <>
-                                                                    {/* Creditor: Collect via QR, Remind & Confirm */}
+                                                                    {/* Creditor: Collect via QR, Remind/Undo & Verify/Confirm */}
                                                                     {isCreditor && (
                                                                         <div className="pt-2 border-t border-outline-variant/15 flex items-center gap-1.5">
                                                                             <button
@@ -1186,33 +1242,50 @@ export function SplitsPage() {
                                                                                 <AppIcon name="qr_code_2" className="text-[16px] text-primary" />
                                                                                 <span>Show QR</span>
                                                                             </button>
-                                                                            <button
-                                                                                type="button"
-                                                                                disabled={
-                                                                                    remindingKey === `${split.splitId}_${s.from}` ||
-                                                                                    settlingKey === `${split.splitId}_${s.from}` ||
-                                                                                    settlingKey === `offset_${s.from}` ||
-                                                                                    settlingKey === `offset_${s.to}`
-                                                                                }
-                                                                                onClick={() => void handleRemind(split.splitId, s.from, s.to)}
-                                                                                className="h-8.5 px-2.5 rounded-xl bg-status-awaiting-bg/85 hover:bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-xs font-bold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
-                                                                                title={`Send push payment reminder to ${s.from}`}
-                                                                                aria-label={`Remind ${s.from}`}
-                                                                            >
-                                                                                <AppIcon
-                                                                                    name={
-                                                                                        remindingKey === `${split.splitId}_${s.from}`
-                                                                                            ? 'hourglass_top'
-                                                                                            : 'notifications_active'
+                                                                            {isPaymentSent ? (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    disabled={
+                                                                                        settlingKey === `${split.splitId}_${s.from}` ||
+                                                                                        settlingKey === `offset_${s.from}` ||
+                                                                                        settlingKey === `offset_${s.to}`
                                                                                     }
-                                                                                    className="text-[15px]"
-                                                                                />
-                                                                                <span>
-                                                                                    {remindingKey === `${split.splitId}_${s.from}`
-                                                                                        ? 'Sending'
-                                                                                        : 'Remind'}
-                                                                                </span>
-                                                                            </button>
+                                                                                    onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId, false)}
+                                                                                    className="h-8.5 px-2.5 rounded-xl bg-surface-container hover:bg-error-container/40 text-on-surface-variant hover:text-error border border-outline-variant/30 text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
+                                                                                    title={`Payment not received yet — reset ${s.from} to Pending`}
+                                                                                >
+                                                                                    <AppIcon name="undo" className="text-[15px]" />
+                                                                                    <span>Unpaid</span>
+                                                                                </button>
+                                                                            ) : (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    disabled={
+                                                                                        remindingKey === `${split.splitId}_${s.from}` ||
+                                                                                        settlingKey === `${split.splitId}_${s.from}` ||
+                                                                                        settlingKey === `offset_${s.from}` ||
+                                                                                        settlingKey === `offset_${s.to}`
+                                                                                    }
+                                                                                    onClick={() => void handleRemind(split.splitId, s.from, s.to)}
+                                                                                    className="h-8.5 px-2.5 rounded-xl bg-status-awaiting-bg/85 hover:bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-xs font-bold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
+                                                                                    title={`Send push payment reminder to ${s.from}`}
+                                                                                    aria-label={`Remind ${s.from}`}
+                                                                                >
+                                                                                    <AppIcon
+                                                                                        name={
+                                                                                            remindingKey === `${split.splitId}_${s.from}`
+                                                                                                ? 'hourglass_top'
+                                                                                                : 'notifications_active'
+                                                                                        }
+                                                                                        className="text-[15px]"
+                                                                                    />
+                                                                                    <span>
+                                                                                        {remindingKey === `${split.splitId}_${s.from}`
+                                                                                            ? 'Sending'
+                                                                                            : 'Remind'}
+                                                                                    </span>
+                                                                                </button>
+                                                                            )}
                                                                             <button
                                                                                 type="button"
                                                                                 disabled={
@@ -1221,17 +1294,21 @@ export function SplitsPage() {
                                                                                     settlingKey === `offset_${s.to}`
                                                                                 }
                                                                                 onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId)}
-                                                                                className="flex-1 h-8.5 px-2.5 rounded-xl bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary text-xs font-bold transition-all flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50 cursor-pointer active:scale-[0.99] whitespace-nowrap"
+                                                                                className={`flex-1 h-8.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50 cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+                                                                                    isPaymentSent
+                                                                                        ? 'bg-primary text-on-primary hover:bg-primary/90'
+                                                                                        : 'bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary'
+                                                                                }`}
                                                                                 title={`Confirm you have received ₹${s.amount} from ${s.from}`}
                                                                                 aria-label={`Confirm receipt of ₹${s.amount} from ${s.from}`}
                                                                             >
                                                                                 <AppIcon name="done_all" className="text-[15px]" />
-                                                                                <span>Confirm</span>
+                                                                                <span>{isPaymentSent ? 'Verify & Confirm' : 'Confirm'}</span>
                                                                             </button>
                                                                         </div>
                                                                     )}
 
-                                                                    {/* Debtor: Pay via QR / Scan Camera QR */}
+                                                                    {/* Debtor: Pay via QR / View Sent Status */}
                                                                     {isDebtor && (() => {
                                                                         const resolvedUpiId = s.toUpiId || peopleDetails.find((p) => p.name.toLowerCase() === s.to.toLowerCase())?.upiId;
                                                                         const hasUpi = Boolean(s.upiIntent || resolvedUpiId);
@@ -1248,18 +1325,31 @@ export function SplitsPage() {
                                                                                             upiIntent: s.upiIntent,
                                                                                             description: split.description,
                                                                                             splitId: split.splitId,
+                                                                                            isPaymentSent,
                                                                                         })
                                                                                     }
-                                                                                    className="w-full h-8.5 px-3 rounded-xl bg-primary text-on-primary text-xs font-semibold flex items-center justify-center gap-1.5 shadow-xs hover:bg-primary/90 transition-all cursor-pointer active:scale-[0.99]"
+                                                                                    className={`w-full h-8.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.99] ${
+                                                                                        isPaymentSent
+                                                                                            ? 'bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 hover:opacity-90'
+                                                                                            : 'bg-primary text-on-primary shadow-xs hover:bg-primary/90'
+                                                                                    }`}
                                                                                 >
                                                                                     <AppIcon
-                                                                                        name={hasUpi ? 'qr_code_2' : 'qr_code_scanner'}
+                                                                                        name={
+                                                                                            isPaymentSent
+                                                                                                ? 'hourglass_top'
+                                                                                                : hasUpi
+                                                                                                  ? 'qr_code_2'
+                                                                                                  : 'qr_code_scanner'
+                                                                                        }
                                                                                         className="text-[16px]"
                                                                                     />
                                                                                     <span>
-                                                                                        {hasUpi
-                                                                                            ? `Pay ₹${s.amount.toLocaleString('en-IN')} via QR`
-                                                                                            : `Scan ${s.to}'s QR (₹${s.amount.toLocaleString('en-IN')})`}
+                                                                                        {isPaymentSent
+                                                                                            ? `Awaiting ${s.to}'s Confirm · View QR`
+                                                                                            : hasUpi
+                                                                                              ? `Pay ₹${s.amount.toLocaleString('en-IN')} via QR`
+                                                                                              : `Scan ${s.to}'s QR (₹${s.amount.toLocaleString('en-IN')})`}
                                                                                     </span>
                                                                                 </button>
                                                                             </div>
@@ -1269,7 +1359,11 @@ export function SplitsPage() {
                                                                     {/* Third Party Viewing */}
                                                                     {!isDebtor && !isCreditor && (
                                                                         <div className="pt-1.5 border-t border-outline-variant/15 flex items-center justify-center text-[11px] text-on-surface-variant/80 italic">
-                                                                            <span>Settlement pending between {s.from} and {s.to}</span>
+                                                                            <span>
+                                                                                {isPaymentSent
+                                                                                    ? `${s.from} marked paid — awaiting confirmation from ${s.to}`
+                                                                                    : `Settlement pending between ${s.from} and ${s.to}`}
+                                                                            </span>
                                                                         </div>
                                                                     )}
                                                                 </>
@@ -1455,26 +1549,14 @@ export function SplitsPage() {
                                 </select>
                             </div>
 
-                            <div>
-                                <label htmlFor="contribute-amount-input" className="text-xs font-semibold text-on-surface-variant block mb-1">
-                                    Amount
-                                </label>
-                                <div className="flex items-center rounded-xl bg-surface-container-low border border-outline-variant/30 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 px-3 transition-all">
-                                    <span className="text-base font-bold text-primary font-mono mr-1.5 select-none">
-                                        ₹
-                                    </span>
-                                    <input
-                                        id="contribute-amount-input"
-                                        type="number"
-                                        min="1"
-                                        value={contributionAmount}
-                                        onChange={(e) => setContributionAmount(e.target.value)}
-                                        placeholder="0"
-                                        className="w-full h-10 bg-transparent text-sm font-mono font-bold text-on-surface focus:outline-none"
-                                        required
-                                    />
-                                </div>
-                            </div>
+                            <AmountInputCard
+                                label="Contribution Amount"
+                                value={contributionAmount}
+                                onChangeValue={setContributionAmount}
+                                placeholder="0"
+                                compact
+                                increments={[]}
+                            />
 
                             <div className="flex items-center gap-2 pt-2">
                                 <button

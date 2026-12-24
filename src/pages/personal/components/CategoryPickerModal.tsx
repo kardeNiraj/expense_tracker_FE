@@ -374,12 +374,12 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
 
                 {/* Inline Delete Confirmation Banner */}
                 {pendingDeleteCategory && (
-                    <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-between gap-3 shrink-0 animate-in fade-in duration-150">
+                    <div className="p-3 rounded-2xl bg-error-container/45 border border-negative/25 flex items-center justify-between gap-3 shrink-0 animate-in fade-in duration-150">
                         <div className="min-w-0">
-                            <p className="text-xs font-bold text-rose-700 dark:text-rose-300 truncate">
+                            <p className="text-xs font-bold text-negative truncate">
                                 Remove &ldquo;{pendingDeleteCategory}&rdquo;?
                             </p>
-                            <p className="text-[10px] text-rose-600/90 dark:text-rose-400/90">
+                            <p className="text-[10px] text-on-error-container/85">
                                 Existing expenses using it will move to Uncategorized.
                             </p>
                         </div>
@@ -396,7 +396,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                                 type="button"
                                 disabled={busy}
                                 onClick={() => void handleConfirmDelete(pendingDeleteCategory)}
-                                className="h-8 px-2.5 rounded-lg bg-rose-600 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                className="h-8 px-2.5 rounded-lg bg-negative hover:bg-negative/90 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                             >
                                 <AppIcon
                                     name={
@@ -505,7 +505,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                                                     }}
                                                     title={`Remove ${cat}`}
                                                     aria-label={`Remove ${cat}`}
-                                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-rose-500/15 hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer disabled:opacity-45"
+                                                    className="w-7 h-7 rounded-lg flex items-center justify-center text-on-surface-variant hover:bg-error-container/50 hover:text-negative transition-colors cursor-pointer disabled:opacity-45"
                                                 >
                                                     <AppIcon name="delete" className="text-[15px]" />
                                                 </button>

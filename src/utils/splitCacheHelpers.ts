@@ -202,7 +202,10 @@ export function withSettlementStatus(
         const match =
             settle.from.trim().toLowerCase() === targetFrom &&
             (!targetTo || settle.to.trim().toLowerCase() === targetTo);
-        return match ? { ...settle, status: nextSettlementStatus } : settle;
+        if (!match) return settle;
+        return settled
+            ? { ...settle, status: nextSettlementStatus }
+            : { ...settle, status: nextSettlementStatus, paymentSentAt: null, paymentSentBy: null };
     });
 
     const allSettled =
@@ -214,6 +217,39 @@ export function withSettlementStatus(
         ...split,
         settlements,
         status: allSettled ? ('SETTLED' as const) : ('ACTIVE' as const),
+    };
+}
+
+/**
+ * Transitions matching PENDING settlements from `from` -> `to` to intermediate `PAYMENT_SENT` status.
+ */
+export function withPaymentSentStatus(
+    split: Split,
+    from: string,
+    to?: string
+): Split {
+    const targetFrom = from.trim().toLowerCase();
+    const targetTo = to?.trim().toLowerCase();
+    const nowIso = new Date().toISOString();
+
+    const settlements = (split.settlements || []).map((settle) => {
+        if (settle.status !== 'PENDING') return settle;
+        const match =
+            settle.from.trim().toLowerCase() === targetFrom &&
+            (!targetTo || settle.to.trim().toLowerCase() === targetTo);
+        return match
+            ? {
+                  ...settle,
+                  status: 'PAYMENT_SENT' as const,
+                  paymentSentAt: settle.paymentSentAt || nowIso,
+                  paymentSentBy: settle.paymentSentBy || from,
+              }
+            : settle;
+    });
+
+    return {
+        ...split,
+        settlements,
     };
 }
 

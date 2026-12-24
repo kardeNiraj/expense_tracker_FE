@@ -12,8 +12,7 @@ import {
 } from '../../utils/qr';
 import { AppIcon } from '../Icon/AppIcon';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
-import { notifyPaymentSentApi } from '../../api/pushApi';
-import { usePeopleDetails } from '../../api';
+import { useMarkPaymentSentMutation, usePeopleDetails } from '../../api';
 import { ApiError } from '../../api/client';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
@@ -29,6 +28,7 @@ export interface PaymentSettlementData {
     description?: string;
     splitId?: string;
     splitIds?: string[];
+    isPaymentSent?: boolean;
 }
 
 export interface PaymentModalProps {
@@ -48,6 +48,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
 }) => {
     const { showToast, activePerson, claimedPerson } = useExpense();
     const { data: peopleDetails = [] } = usePeopleDetails();
+    const markPaymentSentMutation = useMarkPaymentSentMutation();
     const hasPositiveAmount = settlement.amount > 0;
     const [includeAmountInQr, setIncludeAmountInQr] = useState(hasPositiveAmount);
     const [copiedUpi, setCopiedUpi] = useState(false);
@@ -55,8 +56,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
     const [isSharingQr, setIsSharingQr] = useState(false);
     const [showScanner, setShowScanner] = useState(false);
     const [scannedQr, setScannedQr] = useState<ParsedUpiQr | null>(null);
-    const [isNotifyingInApp, setIsNotifyingInApp] = useState(false);
-    const [hasNotifiedInApp, setHasNotifiedInApp] = useState(false);
+    const [hasMarkedPaid, setHasMarkedPaid] = useState(Boolean(settlement.isPaymentSent));
 
     const savedUpiId = useMemo(() => {
         const direct = settlement.toUpiId?.trim();
@@ -167,7 +167,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
     };
 
     const handleNotifyPaidInApp = async () => {
-        if (isNotifyingInApp || hasNotifiedInApp) return;
+        if (markPaymentSentMutation.isPending || hasMarkedPaid) return;
         const payer = settlement.from || activePerson;
         if (!payer || !settlement.to) return;
 
@@ -180,10 +180,9 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
         const fromUserId = settlement.fromUserId || payerDetail?.userId || null;
         const toUserId = settlement.toUserId || payeeDetail?.userId || null;
 
-        setIsNotifyingInApp(true);
         try {
             triggerHaptic('medium');
-            const res = await notifyPaymentSentApi({
+            const res = await markPaymentSentMutation.mutateAsync({
                 splitId: settlement.splitId,
                 splitIds: settlement.splitIds,
                 from: payer,
@@ -195,23 +194,18 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                 requestedBy: claimedPerson || payer,
             });
 
-            if (res.delivered > 0) {
-                triggerHaptic('success');
-                setHasNotifiedInApp(true);
-                showToast(res.message || `Payment alert sent to ${settlement.to}!`, 'check_circle');
-            } else {
-                triggerHaptic('warning');
-                showToast(
-                    res.message || `${settlement.to} hasn't enabled push notifications on their device yet.`,
-                    'info'
-                );
-            }
+            triggerHaptic('success');
+            setHasMarkedPaid(true);
+            showToast(
+                res.delivered > 0
+                    ? `Marked paid & notified ${settlement.to}! Waiting for confirmation.`
+                    : res.message || `Payment marked as sent. Waiting for ${settlement.to} to confirm.`,
+                'check_circle'
+            );
         } catch (err: unknown) {
             triggerHaptic('warning');
             const msg = err instanceof ApiError ? err.message : String(err);
-            showToast(msg || 'Failed to send payment alert', 'error');
-        } finally {
-            setIsNotifyingInApp(false);
+            showToast(msg || 'Failed to mark payment as sent', 'error');
         }
     };
 
@@ -415,25 +409,41 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
 
                     {/* Payment Confirmation / In-App Notification Actions */}
                     <div className="space-y-2">
+                        {hasMarkedPaid && (
+                            <div className="p-2.5 rounded-xl bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-xs font-semibold flex items-center gap-2">
+                                <AppIcon name="hourglass_top" className="text-[17px] shrink-0" />
+                                <span>
+                                    Payment marked as sent — awaiting validation &amp; confirmation from{' '}
+                                    <strong>{settlement.to}</strong>.
+                                </span>
+                            </div>
+                        )}
+
                         <button
                             type="button"
-                            disabled={isNotifyingInApp || hasNotifiedInApp}
+                            disabled={markPaymentSentMutation.isPending || hasMarkedPaid}
                             onClick={() => void handleNotifyPaidInApp()}
                             className={`w-full h-11 px-3.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 shadow-xs transition-colors active:scale-[0.98] cursor-pointer ${
-                                hasNotifiedInApp
-                                    ? 'bg-status-settled-bg text-status-settled-text border border-status-settled-text/30 cursor-default'
+                                hasMarkedPaid
+                                    ? 'bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 cursor-default'
                                     : 'bg-primary hover:bg-primary/90 text-on-primary'
-                            } disabled:opacity-75`}
+                            } disabled:opacity-80`}
                         >
                             <AppIcon
-                                name={hasNotifiedInApp ? 'check_circle' : isNotifyingInApp ? 'hourglass_top' : 'notifications_active'}
+                                name={
+                                    hasMarkedPaid
+                                        ? 'hourglass_top'
+                                        : markPaymentSentMutation.isPending
+                                          ? 'hourglass_top'
+                                          : 'notifications_active'
+                                }
                                 className="text-[18px]"
                             />
                             <span>
-                                {hasNotifiedInApp
-                                    ? `Notified ${settlement.to} in SplitNest ✓`
-                                    : isNotifyingInApp
-                                      ? 'Sending Payment Alert...'
+                                {hasMarkedPaid
+                                    ? `Paid · Awaiting ${settlement.to}'s Confirmation`
+                                    : markPaymentSentMutation.isPending
+                                      ? 'Marking Payment Sent...'
                                       : `I've Paid — Notify ${settlement.to} in SplitNest`}
                             </span>
                         </button>
@@ -490,7 +500,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
     return (
         <PaymentModalContent
-            key={`${settlement.to}-${settlement.amount}-${settlement.description || ''}`}
+            key={`${settlement.to}-${settlement.amount}-${settlement.description || ''}-${settlement.isPaymentSent ? 'sent' : 'pending'}`}
             onClose={onClose}
             settlement={settlement}
         />

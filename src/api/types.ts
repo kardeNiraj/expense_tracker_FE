@@ -25,7 +25,9 @@ export interface Settlement {
     amount: number;
     toUpiId?: string | null;
     upiIntent?: string;
-    status: 'PENDING' | 'SETTLED';
+    status: 'PENDING' | 'PAYMENT_SENT' | 'SETTLED';
+    paymentSentAt?: string | null;
+    paymentSentBy?: string | null;
 }
 
 export interface IndividualNotification {
@@ -561,13 +563,16 @@ export interface NotifyPaymentSentPayload {
 
 export interface NotifyPaymentSentResponse {
     configured: boolean;
-    targetPerson: string;
+    targetPerson?: string;
     subscribedDevices?: number;
     delivered: number;
     failed?: number;
     pruned?: number;
     amount: number;
     message: string;
+    markedCount?: number;
+    paymentSentAt?: string | null;
+    updatedSplitIds?: string[];
 }
 
 export interface TestPushResponse {

@@ -10,7 +10,7 @@ import {
     useDeleteLoanMutation,
 } from '../../api';
 import type { LoanDirection, LoanRecord } from '../../api/types';
-import { AppIcon, Avatar, SlidingTabs, SplitsSkeleton } from '../../components';
+import { AmountInputCard, AppIcon, Avatar, SlidingTabs, SplitsSkeleton } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 
@@ -794,21 +794,14 @@ export function LoansPage() {
                             />
 
                             {/* Amount */}
-                            <div>
-                                <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono block mb-1">
-                                    Amount (₹) *
-                                </label>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    step="0.01"
-                                    required
-                                    value={formAmount}
-                                    onChange={(e) => setFormAmount(e.target.value)}
-                                    placeholder="e.g. 2500"
-                                    className="w-full h-11 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-base font-bold font-mono text-on-surface focus:outline-none focus:border-primary"
-                                />
-                            </div>
+                            <AmountInputCard
+                                label="Amount (₹) *"
+                                value={formAmount}
+                                onChangeValue={setFormAmount}
+                                placeholder="2500"
+                                compact
+                                increments={[]}
+                            />
 
                             {/* Person Name + Suggestions */}
                             <div>
@@ -935,22 +928,15 @@ export function LoansPage() {
 
                         <form onSubmit={handleRecordRepayment} className="space-y-3">
                             <div>
-                                <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono block mb-1">
-                                    Amount Returned (₹)
-                                </label>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    max={repayingLoan.remainingAmount}
-                                    step="0.01"
-                                    required
-                                    autoFocus
+                                <AmountInputCard
+                                    label="Amount Returned (₹)"
                                     value={repayAmount}
-                                    onChange={(e) => setRepayAmount(e.target.value)}
+                                    onChangeValue={setRepayAmount}
                                     placeholder={`Up to ₹${repayingLoan.remainingAmount}`}
-                                    className="w-full h-11 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-base font-bold font-mono text-on-surface focus:outline-none focus:border-primary"
+                                    compact
+                                    increments={[]}
                                 />
-                                <div className="flex items-center gap-1.5 mt-2">
+                                <div className="flex items-center gap-1.5 mt-2 flex-wrap">
                                     {[
                                         {
                                             label: '25%',

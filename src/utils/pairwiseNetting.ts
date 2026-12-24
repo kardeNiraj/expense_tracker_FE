@@ -13,6 +13,9 @@ export interface PairwiseSettlementRef {
     to: string;
     toUserId?: string | null;
     direction: 'OWED_TO_ME' | 'I_OWE';
+    status: 'PENDING' | 'PAYMENT_SENT';
+    paymentSentAt?: string | null;
+    paymentSentBy?: string | null;
     toUpiId?: string | null;
     upiIntent?: string;
 }
@@ -24,6 +27,8 @@ export interface NetReceivableGroup {
     grossIOwe: number;
     offsetAmount: number;
     hasMutualOffset: boolean;
+    paymentSentCount: number;
+    allPaymentSent: boolean;
     owedToMeSplits: PairwiseSettlementRef[];
     counterSplits: PairwiseSettlementRef[];
     allSplits: PairwiseSettlementRef[];
@@ -36,6 +41,8 @@ export interface NetPayableGroup {
     grossOwedToMe: number;
     offsetAmount: number;
     hasMutualOffset: boolean;
+    paymentSentCount: number;
+    allPaymentSent: boolean;
     toUpiId?: string | null;
     upiIntent?: string;
     youOweSplits: PairwiseSettlementRef[];
@@ -194,7 +201,10 @@ export function computePersonalPairwiseBalances(
 
     for (const split of activeSplits) {
         for (const st of split.settlements || []) {
-            if (!st || (st.status || 'PENDING').trim().toUpperCase() !== 'PENDING') continue;
+            const stStatusUpper = (st?.status || 'PENDING').trim().toUpperCase();
+            if (!st || stStatusUpper === 'SETTLED') continue;
+            const refStatus: 'PENDING' | 'PAYMENT_SENT' =
+                stStatusUpper === 'PAYMENT_SENT' ? 'PAYMENT_SENT' : 'PENDING';
             const amount = round2(st.amount);
             if (amount <= 0) continue;
 
@@ -230,6 +240,9 @@ export function computePersonalPairwiseBalances(
                     to: toTrimmed,
                     toUserId: st.toUserId || null,
                     direction: 'I_OWE',
+                    status: refStatus,
+                    paymentSentAt: st.paymentSentAt || null,
+                    paymentSentBy: st.paymentSentBy || null,
                     toUpiId: resolvedUpi,
                     upiIntent: st.upiIntent,
                 });
@@ -245,6 +258,9 @@ export function computePersonalPairwiseBalances(
                     to: toTrimmed,
                     toUserId: st.toUserId || null,
                     direction: 'OWED_TO_ME',
+                    status: refStatus,
+                    paymentSentAt: st.paymentSentAt || null,
+                    paymentSentBy: st.paymentSentBy || null,
                 });
             }
         }
@@ -283,6 +299,9 @@ export function computePersonalPairwiseBalances(
                 });
             }
         } else if (netSigned > 0) {
+            const paymentSentCount = b.owedToMeSplits.filter(
+                (s) => s.status === 'PAYMENT_SENT'
+            ).length;
             receivables.push({
                 from: b.counterparty,
                 netAmount: netSigned,
@@ -290,12 +309,18 @@ export function computePersonalPairwiseBalances(
                 grossIOwe,
                 offsetAmount,
                 hasMutualOffset,
+                paymentSentCount,
+                allPaymentSent:
+                    b.owedToMeSplits.length > 0 && paymentSentCount === b.owedToMeSplits.length,
                 owedToMeSplits: b.owedToMeSplits,
                 counterSplits: b.youOweSplits,
                 allSplits,
             });
         } else {
             const absPayable = round2(Math.abs(netSigned));
+            const paymentSentCount = b.youOweSplits.filter(
+                (s) => s.status === 'PAYMENT_SENT'
+            ).length;
             payables.push({
                 to: b.counterparty,
                 netAmount: absPayable,
@@ -303,6 +328,9 @@ export function computePersonalPairwiseBalances(
                 grossOwedToMe,
                 offsetAmount,
                 hasMutualOffset,
+                paymentSentCount,
+                allPaymentSent:
+                    b.youOweSplits.length > 0 && paymentSentCount === b.youOweSplits.length,
                 toUpiId: b.toUpiId,
                 // Keep prebuilt intent only when 1 un-offset settlement matches exact amount
                 upiIntent:
@@ -371,7 +399,7 @@ export function computeGroupPairwiseNetBalances(
 
     for (const split of activeSplits) {
         for (const st of split.settlements || []) {
-            if (!st || (st.status || 'PENDING').trim().toUpperCase() !== 'PENDING') continue;
+            if (!st || (st.status || 'PENDING').trim().toUpperCase() === 'SETTLED') continue;
             const amount = round2(st.amount);
             if (amount <= 0) continue;
 

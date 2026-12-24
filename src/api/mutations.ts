@@ -21,9 +21,11 @@ import {
     applySplitRemoveToCaches,
     applySplitTransformToCaches,
     findCachedSplitById,
+    withPaymentSentStatus,
     withSettlementStatus,
     withUpdatedSplitFields,
 } from '../utils/splitCacheHelpers';
+import { notifyPaymentSentApi } from './pushApi';
 import type {
     AddExpensePayload,
     AddSplitPayload,
@@ -40,6 +42,8 @@ import type {
     QuickExpenseResponse,
     BulkRecategorizePayload,
     BulkRecategorizeResponse,
+    NotifyPaymentSentPayload,
+    NotifyPaymentSentResponse,
 } from './types';
 
 function createClientId(prefix: string): string {
@@ -404,6 +408,64 @@ export function useSettleParticipantMutation() {
         },
         onSuccess: () => {
             // Handled when processOfflineQueue invalidates queries
+        },
+    });
+}
+
+// 4b. MARK PAYMENT SENT (INTERMEDIATE STATUS) + PUSH ALERT TO CREDITOR
+export function useMarkPaymentSentMutation() {
+    const queryClient = useQueryClient();
+
+    return useMutation<
+        NotifyPaymentSentResponse,
+        Error,
+        NotifyPaymentSentPayload,
+        { previousSplits: [readonly unknown[], Split[] | undefined][] }
+    >({
+        mutationFn: (payload) => notifyPaymentSentApi(payload),
+        onMutate: async (payload) => {
+            const groupId = payload.groupId ?? getActiveGroupId();
+            const previousSplits = queryClient.getQueriesData<Split[]>({ queryKey: ['splits'] });
+            await queryClient.cancelQueries({ queryKey: ['splits'] });
+
+            const targetSplitIds = [
+                ...(payload.splitId ? [payload.splitId] : []),
+                ...(Array.isArray(payload.splitIds) ? payload.splitIds : []),
+            ].filter(Boolean);
+
+            if (targetSplitIds.length > 0) {
+                for (const id of targetSplitIds) {
+                    applySplitTransformToCaches(
+                        queryClient,
+                        id,
+                        (s) => withPaymentSentStatus(s, payload.from, payload.to),
+                        undefined,
+                        groupId
+                    );
+                }
+            } else {
+                for (const [key, list] of previousSplits) {
+                    if (!Array.isArray(list)) continue;
+                    queryClient.setQueryData<Split[]>(
+                        key,
+                        list.map((sp) => withPaymentSentStatus(sp, payload.from, payload.to))
+                    );
+                }
+            }
+            return { previousSplits };
+        },
+        onError: (_err, _vars, context) => {
+            if (context?.previousSplits) {
+                for (const [key, data] of context.previousSplits) {
+                    queryClient.setQueryData(key, data);
+                }
+            }
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['splits'] });
+            queryClient.invalidateQueries({ queryKey: ['split'] });
+            queryClient.invalidateQueries({ queryKey: ['analytics'] });
+            queryClient.invalidateQueries({ queryKey: ['people'] });
         },
     });
 }
