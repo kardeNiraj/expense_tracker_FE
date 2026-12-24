@@ -172,23 +172,49 @@ export const AdminPushCard: React.FC = () => {
         }
     };
 
+    if (isAdminAlertsReady && canShowControls) {
+        return (
+            <div className="bg-surface-card border border-border-subtle rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-status-settled-text shrink-0" />
+                    <span className="text-xs font-semibold text-on-surface truncate">
+                        Admin push alerts active
+                    </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        disabled={isTesting || isBusy}
+                        onClick={() => void handleTest()}
+                        className="text-xs font-semibold text-primary hover:underline cursor-pointer disabled:opacity-50"
+                    >
+                        {isTesting ? 'Sending...' : 'Test'}
+                    </button>
+                    <span className="text-border-strong text-xs">·</span>
+                    <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => void handlePause()}
+                        className="text-xs font-medium text-on-surface-variant hover:text-on-surface cursor-pointer disabled:opacity-50"
+                    >
+                        Pause
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return (
-        <section className="bg-surface-card border border-border-subtle rounded-2xl p-3.5 space-y-2.5 shadow-xs">
+        <section className="bg-surface-card border border-border-subtle rounded-2xl p-3.5 space-y-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
             <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-start gap-2.5 min-w-0">
-                    <div
-                        className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                            isAdminAlertsReady
-                                ? 'bg-status-settled-bg text-status-settled-text'
-                                : 'bg-primary/10 text-primary'
-                        }`}
-                    >
-                        <AppIcon name={isAdminAlertsReady ? 'notifications_active' : 'notification_important'} className="text-[19px]" />
+                    <div className="w-8.5 h-8.5 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <AppIcon name="notification_important" className="text-[18px]" />
                     </div>
                     <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                             <h3 className="text-xs font-bold text-on-surface font-headline">
-                                Admin Approval Push Alerts
+                                Admin Push Alerts
                             </h3>
                             <span
                                 className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${badge.className}`}
@@ -204,39 +230,15 @@ export const AdminPushCard: React.FC = () => {
             </div>
 
             {canShowControls && (
-                <div className="flex items-center gap-2 pt-0.5">
-                    {isAdminAlertsReady ? (
-                        <>
-                            <button
-                                type="button"
-                                disabled={isTesting || isBusy}
-                                onClick={() => void handleTest()}
-                                className="flex-1 h-8.5 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
-                            >
-                                <AppIcon name="send" className="text-[15px]" />
-                                <span>{isTesting ? 'Sending...' : 'Send Test Alert'}</span>
-                            </button>
-                            <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handlePause()}
-                                className="h-8.5 px-3 rounded-xl bg-surface-card-subtle hover:bg-surface-container text-on-surface-variant text-xs font-semibold border border-border-subtle cursor-pointer transition-colors disabled:opacity-50"
-                            >
-                                Pause
-                            </button>
-                        </>
-                    ) : (
-                        <button
-                            type="button"
-                            disabled={isBusy || permissionState === 'denied'}
-                            onClick={() => void handleEnableOrSync()}
-                            className="w-full h-9 px-3.5 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
-                        >
-                            <AppIcon name="notifications_active" className="text-[16px]" />
-                            <span>{actionLabel}</span>
-                        </button>
-                    )}
-                </div>
+                <button
+                    type="button"
+                    disabled={isBusy || permissionState === 'denied'}
+                    onClick={() => void handleEnableOrSync()}
+                    className="w-full h-8.5 px-3.5 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                    <AppIcon name="notifications_active" className="text-[16px]" />
+                    <span>{actionLabel}</span>
+                </button>
             )}
         </section>
     );

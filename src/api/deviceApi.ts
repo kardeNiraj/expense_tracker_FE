@@ -1,8 +1,10 @@
 import { apiFetch } from './client';
 import { getDeviceIdSync, getDevicePlatformLabel } from '../utils/deviceIdentity';
 import type {
+    AdminDeleteRoomResponse,
     AdminLoginResponse,
     AdminUpdateDevicePayload,
+    AdminVerifyResponse,
     DeviceStateResponse,
 } from './types';
 
@@ -21,12 +23,21 @@ export async function loginAdminApi(passcode: string): Promise<AdminLoginRespons
     });
 }
 
-export async function verifyAdminTokenApi(): Promise<{
-    valid: boolean;
-    role: string;
-    exp: number | null;
-}> {
-    return apiFetch('/admin/verify', { method: 'GET' });
+export async function unlockRoomAdminApi(): Promise<AdminLoginResponse> {
+    return apiFetch<AdminLoginResponse>('/admin/room-unlock', {
+        method: 'POST',
+        body: JSON.stringify({}),
+    });
+}
+
+export async function verifyAdminTokenApi(): Promise<AdminVerifyResponse> {
+    return apiFetch<AdminVerifyResponse>('/admin/verify', { method: 'GET' });
+}
+
+export async function deleteAdminRoomApi(groupId: string): Promise<AdminDeleteRoomResponse> {
+    return apiFetch<AdminDeleteRoomResponse>(`/admin/rooms/${encodeURIComponent(groupId)}`, {
+        method: 'DELETE',
+    });
 }
 
 export async function heartbeatDeviceApi(params: {
@@ -78,32 +89,54 @@ export async function unclaimDeviceApi(passcode?: string): Promise<DeviceStateRe
     });
 }
 
+function buildScopeHeaders(scopeGroupId?: string | null): Record<string, string> | undefined {
+    if (scopeGroupId === undefined) return undefined;
+    return { 'x-group-id': scopeGroupId || 'ALL' };
+}
+
+function buildScopeQuery(scopeGroupId?: string | null): string {
+    if (scopeGroupId === undefined) return '';
+    return `?groupId=${encodeURIComponent(scopeGroupId || 'ALL')}`;
+}
+
 export async function updateAdminDeviceApi(
     deviceId: string,
-    updates: AdminUpdateDevicePayload
+    updates: AdminUpdateDevicePayload,
+    scopeGroupId?: string | null
 ): Promise<DeviceStateResponse> {
-    return apiFetch<DeviceStateResponse>(`/admin/devices/${encodeURIComponent(deviceId)}`, {
-        method: 'PATCH',
-        body: JSON.stringify(updates),
-    });
+    return apiFetch<DeviceStateResponse>(
+        `/admin/devices/${encodeURIComponent(deviceId)}${buildScopeQuery(scopeGroupId)}`,
+        {
+            method: 'PATCH',
+            headers: buildScopeHeaders(scopeGroupId),
+            body: JSON.stringify(updates),
+        }
+    );
 }
 
 export async function setPersonLockApi(
     person: string,
-    locked: boolean
+    locked: boolean,
+    scopeGroupId?: string | null
 ): Promise<{ person: string; locked: boolean; updatedAt: string; updatedBy: string }> {
-    return apiFetch(`/admin/locks/${encodeURIComponent(person)}`, {
-        method: 'PUT',
-        body: JSON.stringify({ locked }),
-    });
+    return apiFetch(
+        `/admin/locks/${encodeURIComponent(person)}${buildScopeQuery(scopeGroupId)}`,
+        {
+            method: 'PUT',
+            headers: buildScopeHeaders(scopeGroupId),
+            body: JSON.stringify({ locked }),
+        }
+    );
 }
 
 export async function setBulkPersonLocksApi(
     locked: boolean,
-    people?: string[]
+    people?: string[],
+    scopeGroupId?: string | null
 ): Promise<Array<{ person: string; locked: boolean; updatedAt: string; updatedBy: string }>> {
-    return apiFetch('/admin/locks', {
+    return apiFetch(`/admin/locks${buildScopeQuery(scopeGroupId)}`, {
         method: 'POST',
+        headers: buildScopeHeaders(scopeGroupId),
         body: JSON.stringify({
             locked,
             ...(people && people.length > 0 ? { people } : {}),

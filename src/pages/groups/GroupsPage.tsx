@@ -11,6 +11,8 @@ import {
     useLeaveGroupMutation,
     useRemoveGroupMemberMutation,
     useRevokeGroupInviteMutation,
+    useRotateRoomAdminPasscodeMutation,
+    useUpdateGroupMemberRoleMutation,
     useUpdateGroupMutation,
     type CreateGroupInviteResponse,
     type GroupInviteToken,
@@ -86,6 +88,7 @@ export const GroupsPage: React.FC = () => {
 
     // Revocable Invite Tokens State
     const [showTokensPanel, setShowTokensPanel] = useState(false);
+    const [showAdminPasscode, setShowAdminPasscode] = useState(false);
     const [tokenLabel, setTokenLabel] = useState('');
     const [tokenMaxUses, setTokenMaxUses] = useState<string>('0');
     const [tokenExpiryHours, setTokenExpiryHours] = useState<string>('24');
@@ -126,6 +129,8 @@ export const GroupsPage: React.FC = () => {
     const updateMutation = useUpdateGroupMutation();
     const addMemberMutation = useAddGroupMemberMutation();
     const removeMemberMutation = useRemoveGroupMemberMutation();
+    const rotateAdminPasscodeMutation = useRotateRoomAdminPasscodeMutation();
+    const updateMemberRoleMutation = useUpdateGroupMemberRoleMutation();
     const leaveMutation = useLeaveGroupMutation();
     const createInviteMutation = useCreateGroupInviteMutation();
     const revokeInviteMutation = useRevokeGroupInviteMutation();
@@ -152,7 +157,9 @@ export const GroupsPage: React.FC = () => {
             showToast(
                 type === 'code' || type === 'token_code'
                     ? `Invite code ${text} copied!`
-                    : 'Invite link copied!',
+                    : type === 'admin_passcode'
+                      ? `Room admin passcode ${text} copied!`
+                      : 'Invite link copied!',
                 'content_copy'
             );
             setTimeout(() => setCopiedType(null), 2200);
@@ -184,6 +191,45 @@ export const GroupsPage: React.FC = () => {
             showToast('Generated a fresh primary invite QR & code!', 'refresh');
         } catch (err) {
             showToast(err instanceof ApiError ? err.message : 'Failed to rotate invite code', 'error');
+        }
+    };
+
+    const handleRotateAdminPasscode = async () => {
+        if (!activeGroup || !activeGroup.isOwner || isFormerActiveGroup) return;
+        try {
+            await rotateAdminPasscodeMutation.mutateAsync(activeGroup.groupId);
+            setShowAdminPasscode(true);
+            triggerHaptic('success');
+            showToast('New room admin passcode generated!', 'verified_user');
+        } catch (err) {
+            showToast(
+                err instanceof ApiError ? err.message : 'Failed to generate room admin passcode',
+                'error'
+            );
+        }
+    };
+
+    const handleToggleMemberRole = async (memberName: string, currentRole: 'OWNER' | 'ADMIN' | 'MEMBER') => {
+        if (!activeGroup || !activeGroup.isOwner || isFormerActiveGroup) return;
+        const nextRole = currentRole === 'ADMIN' ? 'MEMBER' : 'ADMIN';
+        try {
+            await updateMemberRoleMutation.mutateAsync({
+                groupId: activeGroup.groupId,
+                memberName,
+                role: nextRole,
+            });
+            triggerHaptic('success');
+            showToast(
+                nextRole === 'ADMIN'
+                    ? `${memberName} is now a Room Admin for "${activeGroup.name}"`
+                    : `Removed Room Admin role from ${memberName}`,
+                nextRole === 'ADMIN' ? 'shield_person' : 'person'
+            );
+        } catch (err) {
+            showToast(
+                err instanceof ApiError ? err.message : 'Failed to update member role',
+                'error'
+            );
         }
     };
 
@@ -1180,6 +1226,101 @@ export const GroupsPage: React.FC = () => {
                         )}
                     </div>
 
+                    {/* Room Admin Passcode & Scoped Console Access (Owner / Room Admin) */}
+                    {(activeGroup.isOwner || activeGroup.isRoomAdmin) && !isFormerActiveGroup && (
+                        <div className="rounded-2xl bg-surface-card border border-border-subtle p-4 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                        <AppIcon name="admin_panel_settings" className="text-[18px] text-primary" />
+                                        <h3 className="text-sm font-bold text-on-surface font-headline">
+                                            Room Admin Access
+                                        </h3>
+                                    </div>
+                                    <p className="text-[11px] text-on-surface-variant mt-0.5">
+                                        {activeGroup.isOwner
+                                            ? 'Share this passcode or appoint a joined member as Admin to manage only this room.'
+                                            : 'You have Room Admin privileges for this room.'}
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        triggerHaptic('light');
+                                        setActiveTab('admin');
+                                    }}
+                                    className="h-8 px-3 rounded-lg bg-primary text-on-primary text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 hover:bg-primary-dark transition-colors"
+                                >
+                                    <span>Console</span>
+                                    <AppIcon name="arrow_forward" className="text-[14px]" />
+                                </button>
+                            </div>
+
+                            {activeGroup.isOwner && (
+                                <div className="p-2.5 rounded-xl bg-surface-card-subtle border border-border-subtle flex items-center justify-between gap-2">
+                                    <div className="min-w-0">
+                                        <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant block">
+                                            Room Admin Passcode
+                                        </span>
+                                        <span className="font-mono text-sm font-bold text-on-surface tracking-wide select-all">
+                                            {activeGroup.adminPasscode
+                                                ? showAdminPasscode
+                                                    ? activeGroup.adminPasscode
+                                                    : '•••-••••••'
+                                                : 'Not generated yet'}
+                                        </span>
+                                    </div>
+
+                                    <div className="flex items-center gap-1 shrink-0">
+                                        {activeGroup.adminPasscode && (
+                                            <>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setShowAdminPasscode((v) => !v)}
+                                                    className="w-8 h-8 rounded-lg hover:bg-surface-card text-on-surface-variant hover:text-on-surface flex items-center justify-center cursor-pointer"
+                                                    title={showAdminPasscode ? 'Hide passcode' : 'Reveal passcode'}
+                                                    aria-label={showAdminPasscode ? 'Hide passcode' : 'Reveal passcode'}
+                                                >
+                                                    <AppIcon
+                                                        name={showAdminPasscode ? 'visibility_off' : 'visibility'}
+                                                        className="text-[16px]"
+                                                    />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        void handleCopy(activeGroup.adminPasscode!, 'admin_passcode')
+                                                    }
+                                                    className="w-8 h-8 rounded-lg hover:bg-surface-card text-primary flex items-center justify-center cursor-pointer"
+                                                    title="Copy room admin passcode"
+                                                    aria-label="Copy room admin passcode"
+                                                >
+                                                    <AppIcon
+                                                        name={copiedType === 'admin_passcode' ? 'check' : 'content_copy'}
+                                                        className="text-[16px]"
+                                                    />
+                                                </button>
+                                            </>
+                                        )}
+                                        <button
+                                            type="button"
+                                            disabled={rotateAdminPasscodeMutation.isPending}
+                                            onClick={() => void handleRotateAdminPasscode()}
+                                            className="h-8 px-2.5 rounded-lg bg-surface-card hover:bg-surface-container border border-border-subtle text-[11px] font-semibold text-on-surface cursor-pointer disabled:opacity-50"
+                                            title="Generate a new room admin passcode"
+                                        >
+                                            {rotateAdminPasscodeMutation.isPending
+                                                ? '...'
+                                                : activeGroup.adminPasscode
+                                                  ? 'Rotate'
+                                                  : 'Generate'}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
                     {/* Room Members Card */}
                     <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/30 p-4 space-y-3.5 shadow-xs overflow-hidden">
                         <div className="flex items-center justify-between">
@@ -1229,6 +1370,11 @@ export const GroupsPage: React.FC = () => {
                                                             Owner
                                                         </span>
                                                     )}
+                                                    {member.role === 'ADMIN' && (
+                                                        <span className="px-1.5 py-0.5 rounded-md bg-primary/15 text-primary text-[9px] font-bold">
+                                                            Admin
+                                                        </span>
+                                                    )}
                                                     {!member.isClaimed && (
                                                         <span className="px-1.5 py-0.5 rounded-md bg-tertiary-container/40 text-tertiary text-[9px] font-semibold">
                                                             Unclaimed Slot
@@ -1243,23 +1389,47 @@ export const GroupsPage: React.FC = () => {
                                             </div>
                                         </div>
 
-                                        {canRemove && (
-                                            <button
-                                                type="button"
-                                                disabled={removeMemberMutation.isPending}
-                                                onClick={() =>
-                                                    setConfirmRemoveMember({
-                                                        memberName: member.name,
-                                                        isClaimed: Boolean(member.isClaimed),
-                                                    })
-                                                }
-                                                className="w-8 h-8 rounded-lg hover:bg-error/10 text-on-surface-variant hover:text-error flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
-                                                title={`Remove ${member.name}`}
-                                                aria-label={`Remove ${member.name}`}
-                                            >
-                                                <AppIcon name="delete" className="text-[16px]" />
-                                            </button>
-                                        )}
+                                        <div className="flex items-center gap-1 shrink-0">
+                                            {canRemove && member.isClaimed && (
+                                                <button
+                                                    type="button"
+                                                    disabled={updateMemberRoleMutation.isPending}
+                                                    onClick={() =>
+                                                        void handleToggleMemberRole(member.name, member.role)
+                                                    }
+                                                    className={`h-7 px-2 rounded-lg text-[10px] font-bold border cursor-pointer transition-colors disabled:opacity-50 ${
+                                                        member.role === 'ADMIN'
+                                                            ? 'bg-primary/12 text-primary border-primary/25 hover:bg-primary/20'
+                                                            : 'bg-surface-card text-on-surface-variant border-border-subtle hover:text-primary'
+                                                    }`}
+                                                    title={
+                                                        member.role === 'ADMIN'
+                                                            ? `Remove Room Admin role from ${member.name}`
+                                                            : `Promote ${member.name} to Room Admin`
+                                                    }
+                                                >
+                                                    {member.role === 'ADMIN' ? 'Admin' : 'Make Admin'}
+                                                </button>
+                                            )}
+
+                                            {canRemove && (
+                                                <button
+                                                    type="button"
+                                                    disabled={removeMemberMutation.isPending}
+                                                    onClick={() =>
+                                                        setConfirmRemoveMember({
+                                                            memberName: member.name,
+                                                            isClaimed: Boolean(member.isClaimed),
+                                                        })
+                                                    }
+                                                    className="w-8 h-8 rounded-lg hover:bg-error/10 text-on-surface-variant hover:text-error flex items-center justify-center cursor-pointer shrink-0 disabled:opacity-50"
+                                                    title={`Remove ${member.name}`}
+                                                    aria-label={`Remove ${member.name}`}
+                                                >
+                                                    <AppIcon name="delete" className="text-[16px]" />
+                                                </button>
+                                            )}
+                                        </div>
                                     </div>
                                 );
                             })}

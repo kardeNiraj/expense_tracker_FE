@@ -373,7 +373,32 @@ export interface AdminLoginResponse {
     token: string;
     expiresAt: number;
     role: string;
+    scope?: 'global' | 'rooms';
+    isGlobalAdmin?: boolean;
+    adminUserId?: string | null;
+    allowedGroupIds?: string[] | null;
+    ownerGroupIds?: string[] | null;
+    roomName?: string;
     deviceId: string | null;
+}
+
+export interface AdminVerifyResponse {
+    valid: boolean;
+    role: string;
+    scope?: 'global' | 'rooms';
+    isGlobalAdmin?: boolean;
+    adminUserId?: string | null;
+    allowedGroupIds?: string[] | null;
+    ownerGroupIds?: string[] | null;
+    exp: number | null;
+    deviceId?: string | null;
+}
+
+export interface AdminDeleteRoomResponse {
+    deleted: boolean;
+    groupId: string;
+    name: string;
+    deletedCounts?: Record<string, number>;
 }
 
 export interface AdminPersonDeviceSummary {
@@ -425,6 +450,7 @@ export interface AdminRoomSummary {
     status: 'ACTIVE' | 'ARCHIVED' | 'CLOSED';
     createdByName: string;
     createdByUserId?: string | null;
+    canDelete?: boolean;
     memberCount: number;
     claimedMemberCount: number;
     unclaimedMemberCount: number;
@@ -453,8 +479,10 @@ export interface AdminDashboardSummary {
     totalUsers?: number;
     totalPlatformSpend?: number;
     totalInFlightDebt?: number;
+    isGlobalAdmin?: boolean;
     scope?: {
         isGlobal: boolean;
+        isGlobalAdmin?: boolean;
         groupId: string | null;
         groupName?: string;
         roomStatus?: string | null;
@@ -617,7 +645,7 @@ export interface GroupMember {
     memberId: string;
     name: string;
     userId: string | null;
-    role: 'OWNER' | 'MEMBER';
+    role: 'OWNER' | 'ADMIN' | 'MEMBER';
     upiId?: string | null;
     joinedAt?: string | null;
     isClaimed: boolean;
@@ -630,14 +658,16 @@ export interface GroupSummary {
     icon: string;
     inviteCode: string | null;
     roomCode?: string | null;
+    adminPasscode?: string | null;
     createdByUserId: string;
     createdByName: string;
     status: 'ACTIVE' | 'ARCHIVED' | 'CLOSED';
     targetBudget?: number | null;
     memberCount: number;
-    myRole: 'OWNER' | 'MEMBER' | null;
+    myRole: 'OWNER' | 'ADMIN' | 'MEMBER' | 'FORMER' | null;
     myMemberName: string | null;
     isOwner: boolean;
+    isRoomAdmin?: boolean;
     members: GroupMember[];
     membershipStatus?: 'ACTIVE' | 'FORMER';
     isReadOnly?: boolean;

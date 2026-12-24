@@ -86,32 +86,28 @@ export const DeviceRegistryCard: React.FC<DeviceRegistryCardProps> = ({
     ];
 
     return (
-        <section className="bg-surface-card border border-border-subtle rounded-3xl p-4 space-y-3">
-            <div>
-                <h2 className="headline-md text-on-surface text-base">
-                    Registered Devices ({filteredDevices.length})
+        <section className="space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2 px-0.5">
+                <h2 className="font-headline font-bold text-sm text-on-surface">
+                    Registered Devices
                 </h2>
-                <p className="text-[11px] text-on-surface-variant">
-                    Block entire devices or restrict a device from specific member IDs.
-                </p>
+                <span className="text-[11px] font-mono text-on-surface-variant">
+                    {filteredDevices.length} of {devices.length}
+                </span>
             </div>
 
             {/* Search Input */}
-            <div>
-                <label htmlFor={searchId} className="sr-only">
-                    Search devices by name, label, platform, or ID
-                </label>
-                <div className="relative">
-                    <AppIcon name="search" className="text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                        id={searchId}
-                        type="search"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Search member, label, OS, or device ID..."
-                        className="w-full h-10 pl-9 pr-3 rounded-xl bg-surface-card-subtle border border-border-subtle text-xs text-on-surface focus:border-primary focus:outline-none"
-                    />
-                </div>
+            <div className="relative">
+                <AppIcon name="search" className="text-[17px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                    id={searchId}
+                    type="search"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search member, label, OS, or ID..."
+                    aria-label="Search devices by name, label, platform, or ID"
+                    className="w-full h-9.5 pl-9 pr-3 rounded-xl bg-surface-card border border-border-subtle text-xs text-on-surface focus:border-primary focus:outline-none"
+                />
             </div>
 
             {/* Filter Pills */}
@@ -123,10 +119,10 @@ export const DeviceRegistryCard: React.FC<DeviceRegistryCardProps> = ({
                             key={chip.id}
                             type="button"
                             onClick={() => setFilter(chip.id)}
-                            className={`h-8 px-3 rounded-full text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                            className={`h-7 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap cursor-pointer transition-colors border ${
                                 active
-                                    ? 'bg-primary text-on-primary'
-                                    : 'bg-surface-card-subtle text-on-surface-variant hover:text-on-surface border border-border-subtle'
+                                    ? 'bg-primary text-on-primary border-primary font-bold'
+                                    : 'bg-surface-card text-on-surface-variant hover:text-on-surface border-border-subtle'
                             }`}
                         >
                             {chip.label}
@@ -137,11 +133,11 @@ export const DeviceRegistryCard: React.FC<DeviceRegistryCardProps> = ({
 
             {/* Device Cards */}
             {filteredDevices.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-surface-card-subtle text-center text-xs text-on-surface-variant">
+                <div className="p-6 rounded-2xl bg-surface-card border border-border-subtle text-center text-xs text-on-surface-variant">
                     No devices match the active filter.
                 </div>
             ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-2">
                     {filteredDevices.map((dev) => (
                         <DeviceRegistryItem
                             key={dev.deviceId}

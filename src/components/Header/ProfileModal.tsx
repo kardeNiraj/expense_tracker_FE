@@ -16,6 +16,8 @@ interface ProfileModalProps {
     claimedPerson: string | null;
     isDeviceClaimed: boolean;
     isSwitcherUnlocked: boolean;
+    isAdminConsoleUnlocked?: boolean;
+    canOpenAdminConsole?: boolean;
     claimProfile: (name: string) => Promise<ClaimActionResult>;
     setActivePerson: (name: string) => void;
     unlockProfileSwitch: (passcode: string) => Promise<boolean>;
@@ -45,6 +47,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     claimedPerson,
     isDeviceClaimed,
     isSwitcherUnlocked,
+    isAdminConsoleUnlocked = false,
+    canOpenAdminConsole = false,
     claimProfile,
     setActivePerson,
     unlockProfileSwitch,
@@ -662,18 +666,22 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     )}
                 </div>
 
-                {/* Footer Bar: Admin Console (Admin only), Sync Status, PWA Reload & Close */}
+                {/* Footer Bar: Admin Console (Admin / Room Owner), Sync Status, PWA Reload & Close */}
                 <div className="p-3 pb-safe border-t border-outline-variant/20 bg-surface-container-lowest shrink-0 space-y-2">
-                    {isSwitcherUnlocked && onOpenAdminConsole && (
+                    {(canOpenAdminConsole || isSwitcherUnlocked || isAdminConsoleUnlocked || activeGroup?.isOwner || activeGroup?.isRoomAdmin) && onOpenAdminConsole && (
                         <div className="flex items-center justify-between text-xs px-0.5 pb-1.5 border-b border-outline-variant/15">
                             <div className="flex items-center gap-1.5 text-on-surface-variant min-w-0">
                                 <AppIcon name="shield_person" className="text-primary text-[17px] shrink-0" />
                                 <div className="min-w-0">
                                     <span className="font-bold text-on-surface block text-[11px] leading-tight">
-                                        Admin Console &amp; Device Control
+                                        {isAdminConsoleUnlocked || isSwitcherUnlocked
+                                            ? 'Admin Console & Device Control'
+                                            : 'Room Admin Console'}
                                     </span>
                                     <span className="text-[10px] text-on-surface-variant block truncate">
-                                        Audit claimed devices, block IDs &amp; lock claims
+                                        {isAdminConsoleUnlocked || isSwitcherUnlocked
+                                            ? 'Audit claimed devices, lock IDs & manage rooms'
+                                            : 'Manage your rooms, members, passcodes & devices'}
                                     </span>
                                 </div>
                             </div>
@@ -685,7 +693,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                                 }}
                                 className="h-8 px-2.5 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors hover:bg-primary-dark"
                             >
-                                <span>Open</span>
+                                <span>{isAdminConsoleUnlocked || isSwitcherUnlocked ? 'Open' : 'Console'}</span>
                                 <AppIcon name="arrow_forward" className="text-[14px]" />
                             </button>
                         </div>

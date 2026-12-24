@@ -33,38 +33,38 @@ export const SecurityAuditCard: React.FC<SecurityAuditCardProps> = ({ events }) 
     }, [events]);
 
     return (
-        <section className="bg-surface-card border border-border-subtle rounded-3xl p-4 space-y-3">
-            <div>
-                <h2 className="headline-md text-on-surface text-base">
+        <section className="space-y-2.5">
+            <div className="flex items-baseline justify-between gap-2 px-0.5">
+                <h2 className="font-headline font-bold text-sm text-on-surface">
                     Security &amp; Claim Audit Log
                 </h2>
-                <p className="text-[11px] text-on-surface-variant">
-                    Recent identity claims, approvals, and block actions
-                </p>
+                <span className="text-[11px] font-mono text-on-surface-variant">
+                    {keyedEvents.length} events
+                </span>
             </div>
 
             {keyedEvents.length === 0 ? (
-                <p className="text-xs text-on-surface-variant py-4 text-center">
+                <div className="bg-surface-card border border-border-subtle rounded-2xl p-6 text-xs text-on-surface-variant text-center">
                     No security audit events recorded yet.
-                </p>
+                </div>
             ) : (
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-0.5">
+                <div className="bg-surface-card border border-border-subtle rounded-2xl divide-y divide-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] max-h-96 overflow-y-auto">
                     {keyedEvents.map(({ rowKey, ev }) => (
                         <div
                             key={rowKey}
-                            className="p-2.5 rounded-2xl bg-surface-card-subtle/70 border border-border-subtle flex items-center justify-between gap-2"
+                            className="px-3.5 py-2.5 flex items-center justify-between gap-2"
                         >
                             <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                     <span
-                                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold font-mono ${getActionBadgeClass(
+                                        className={`px-1.5 py-0.5 rounded-md text-[10px] font-semibold font-mono ${getActionBadgeClass(
                                             ev.action
                                         )}`}
                                     >
                                         {ev.action}
                                     </span>
                                     {ev.person && (
-                                        <span className="text-xs font-bold text-on-surface">
+                                        <span className="text-xs font-semibold text-on-surface">
                                             {ev.person}
                                         </span>
                                     )}
@@ -74,7 +74,7 @@ export const SecurityAuditCard: React.FC<SecurityAuditCardProps> = ({ events }) 
                                 </span>
                             </div>
 
-                            <span className="text-[10px] font-mono text-on-surface-variant shrink-0">
+                            <span className="text-[10px] font-mono tabular-nums text-on-surface-variant shrink-0">
                                 {ev.at}
                             </span>
                         </div>

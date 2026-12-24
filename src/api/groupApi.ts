@@ -142,6 +142,35 @@ export async function leaveGroupApi(groupId: string): Promise<{ left: boolean; a
     );
 }
 
+export async function updateGroupMemberRoleApi({
+    groupId,
+    memberName,
+    role,
+}: {
+    groupId: string;
+    memberName: string;
+    role: 'ADMIN' | 'MEMBER';
+}): Promise<GroupSummary> {
+    return apiFetch<GroupSummary>(
+        `/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(memberName)}/role`,
+        {
+            method: 'PATCH',
+            body: JSON.stringify({ role }),
+        }
+    );
+}
+
+export async function rotateRoomAdminPasscodeApi(
+    groupId: string
+): Promise<{ adminPasscode: string; group: GroupSummary }> {
+    return apiFetch<{ adminPasscode: string; group: GroupSummary }>(
+        `/groups/${encodeURIComponent(groupId)}/admin-passcode/rotate`,
+        {
+            method: 'POST',
+        }
+    );
+}
+
 export function useGroupInvitePreview(inviteCode?: string | null) {
     const cleanCode = (inviteCode || '').trim();
     return useQuery<GroupInvitePreview>({
@@ -321,6 +350,41 @@ export function useLeaveGroupMutation() {
             void queryClient.invalidateQueries({ queryKey: ['people'] });
             void queryClient.invalidateQueries({ queryKey: ['analytics'] });
             void queryClient.invalidateQueries({ queryKey: ['trip-info'] });
+        },
+    });
+}
+
+export function useUpdateGroupMemberRoleMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: updateGroupMemberRoleApi,
+        onSuccess: async (updated) => {
+            await queryClient.cancelQueries({ queryKey: ['groups'] });
+            queryClient.setQueryData<GroupSummary[]>(groupQueryKeys.all(), (prev = []) =>
+                prev.map((g) => (g.groupId === updated.groupId ? updated : g))
+            );
+            void queryClient.invalidateQueries({ queryKey: ['groups'] });
+            void queryClient.invalidateQueries({
+                queryKey: groupQueryKeys.details(updated.groupId),
+            });
+            void queryClient.invalidateQueries({ queryKey: ['admin'] });
+        },
+    });
+}
+
+export function useRotateRoomAdminPasscodeMutation() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: rotateRoomAdminPasscodeApi,
+        onSuccess: async ({ group: updated }) => {
+            await queryClient.cancelQueries({ queryKey: ['groups'] });
+            queryClient.setQueryData<GroupSummary[]>(groupQueryKeys.all(), (prev = []) =>
+                prev.map((g) => (g.groupId === updated.groupId ? updated : g))
+            );
+            void queryClient.invalidateQueries({ queryKey: ['groups'] });
+            void queryClient.invalidateQueries({
+                queryKey: groupQueryKeys.details(updated.groupId),
+            });
         },
     });
 }

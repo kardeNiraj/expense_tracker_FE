@@ -11,7 +11,11 @@ import {
     useAuthMe,
 } from '../api/authApi';
 import { groupQueryKeys, useFormerGroups, useGroups } from '../api/groupApi';
-import { loginAdminApi } from '../api/deviceApi';
+import {
+    loginAdminApi,
+    unlockRoomAdminApi,
+    verifyAdminTokenApi,
+} from '../api/deviceApi';
 import type { AuthResponse, AuthUser, GroupSummary } from '../api/types';
 import {
     clearAllUserAuthStorage,
@@ -64,9 +68,13 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
     );
 
     const [claimedPerson, setClaimedPersonState] = useState<string | null>(readInitialClaimedPerson);
-    const [isSwitcherUnlocked, setIsSwitcherUnlockedState] = useState<boolean>(() =>
+    const [isAdminSessionActive, setIsAdminSessionActive] = useState<boolean>(() =>
         Boolean(getActiveAdminToken())
     );
+    const [adminScope, setAdminScope] = useState<'global' | 'rooms' | null>(() =>
+        getActiveAdminToken() ? 'global' : null
+    );
+    const [adminAllowedGroupIds, setAdminAllowedGroupIds] = useState<string[] | null>(null);
     const [activePerson, setActivePersonState] = useState<string>(readInitialActivePerson);
     const [activeTab, setActiveTabState] = useState<AppTab>(() => {
         if (typeof window !== 'undefined') {
@@ -210,6 +218,16 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const isAuthenticated = Boolean(hasUserSession && user);
     const isAuthLoading =
         hasUserSession && !user && (authMeQuery.isLoading || groupsQuery.isLoading);
+
+    const isGlobalAdmin = isAdminSessionActive && adminScope === 'global';
+    const isAdminConsoleUnlocked = isAdminSessionActive;
+    // Profile switcher & in-room admin overrides ONLY apply inside rooms the admin actually manages
+    const isSwitcherUnlocked = useMemo(() => {
+        if (!isAdminSessionActive) return false;
+        if (isGlobalAdmin) return true;
+        if (!activeGroupId || !Array.isArray(adminAllowedGroupIds)) return false;
+        return adminAllowedGroupIds.includes(activeGroupId);
+    }, [isAdminSessionActive, isGlobalAdmin, activeGroupId, adminAllowedGroupIds]);
 
     const roomMemberName = activeGroup?.myMemberName || user?.name || null;
 
@@ -358,7 +376,9 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
     const clearAdminSession = useCallback(() => {
         clearActiveAdminToken();
-        setIsSwitcherUnlockedState(false);
+        setIsAdminSessionActive(false);
+        setAdminScope(null);
+        setAdminAllowedGroupIds(null);
         const owned = claimedPersonRef.current;
         if (owned) {
             activePersonRef.current = owned;
@@ -366,6 +386,30 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             persistActivePerson(owned);
         }
     }, []);
+
+    // Hydrate stored admin token scope/allowedGroupIds on mount or restore
+    useEffect(() => {
+        if (!isAdminSessionActive || !getActiveAdminToken()) return;
+        let cancelled = false;
+        void verifyAdminTokenApi()
+            .then((info) => {
+                if (cancelled) return;
+                setAdminScope(
+                    info.scope === 'rooms' || info.isGlobalAdmin === false ? 'rooms' : 'global'
+                );
+                setAdminAllowedGroupIds(
+                    Array.isArray(info.allowedGroupIds) ? info.allowedGroupIds : null
+                );
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    clearAdminSession();
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isAdminSessionActive, clearAdminSession]);
 
     const lockSwitcher = useCallback(() => {
         clearAdminSession();
@@ -584,7 +628,13 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 const res = await loginAdminApi(passcode);
                 if (res?.token) {
                     setActiveAdminToken(res.token, res.expiresAt);
-                    setIsSwitcherUnlockedState(true);
+                    setIsAdminSessionActive(true);
+                    setAdminScope(
+                        res.scope === 'rooms' || res.isGlobalAdmin === false ? 'rooms' : 'global'
+                    );
+                    setAdminAllowedGroupIds(
+                        Array.isArray(res.allowedGroupIds) ? res.allowedGroupIds : null
+                    );
                     void refreshDeviceStatus();
                     void syncExistingPushSubscription({
                         person: claimedPersonRef.current,
@@ -605,6 +655,41 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
         [queryClient, refreshDeviceStatus]
     );
+
+    const unlockRoomAdmin = useCallback(async (): Promise<{
+        ok: boolean;
+        message?: string;
+        roomCount?: number;
+    }> => {
+        try {
+            const res = await unlockRoomAdminApi();
+            if (res?.token) {
+                setActiveAdminToken(res.token, res.expiresAt);
+                setIsAdminSessionActive(true);
+                setAdminScope('rooms');
+                const allowed = Array.isArray(res.allowedGroupIds) ? res.allowedGroupIds : [];
+                setAdminAllowedGroupIds(allowed);
+                void refreshDeviceStatus();
+                void syncExistingPushSubscription({
+                    person: claimedPersonRef.current,
+                    force: true,
+                }).then((synced) => {
+                    if (synced) {
+                        void queryClient.invalidateQueries({
+                            queryKey: queryKeys.pushStatus(),
+                        });
+                    }
+                });
+                return { ok: true, roomCount: allowed.length };
+            }
+            return { ok: false, message: 'Could not unlock room admin access.' };
+        } catch (err) {
+            return {
+                ok: false,
+                message: err instanceof Error ? err.message : 'No managed rooms found.',
+            };
+        }
+    }, [queryClient, refreshDeviceStatus]);
 
     const setActivePerson = useCallback((name: string) => {
         activePersonRef.current = name;
@@ -652,9 +737,13 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             claimProfile,
             requestClaimApproval,
             unlockProfileSwitch,
+            unlockRoomAdmin,
             unclaimDevice,
             refreshDeviceStatus,
             isSwitcherUnlocked,
+            isAdminConsoleUnlocked,
+            isGlobalAdmin,
+            adminAllowedGroupIds,
             lockSwitcher,
             activeTab,
             setActiveTab,
@@ -701,9 +790,13 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             claimProfile,
             requestClaimApproval,
             unlockProfileSwitch,
+            unlockRoomAdmin,
             unclaimDevice,
             refreshDeviceStatus,
             isSwitcherUnlocked,
+            isAdminConsoleUnlocked,
+            isGlobalAdmin,
+            adminAllowedGroupIds,
             lockSwitcher,
             activeTab,
             setActiveTab,

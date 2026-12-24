@@ -41,6 +41,7 @@ export const Header: React.FC = () => {
         unlockProfileSwitch,
         unclaimDevice,
         isSwitcherUnlocked,
+        isAdminConsoleUnlocked,
         lockSwitcher,
         logoutUser,
         activeTab,
@@ -610,6 +611,16 @@ export const Header: React.FC = () => {
                 claimedPerson={claimedPerson}
                 isDeviceClaimed={isDeviceClaimed}
                 isSwitcherUnlocked={isSwitcherUnlocked}
+                canOpenAdminConsole={
+                    isAdminConsoleUnlocked ||
+                    groups.some(
+                        (g) =>
+                            g.isOwner ||
+                            g.isRoomAdmin ||
+                            Boolean(user?.userId && g.createdByUserId === user.userId)
+                    )
+                }
+                isAdminConsoleUnlocked={isAdminConsoleUnlocked}
                 claimProfile={claimProfile}
                 setActivePerson={setActivePerson}
                 unlockProfileSwitch={unlockProfileSwitch}

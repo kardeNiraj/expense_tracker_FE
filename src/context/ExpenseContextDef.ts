@@ -66,9 +66,13 @@ export interface ExpenseContextType {
     claimProfile: (name: string) => Promise<ClaimActionResult>;
     requestClaimApproval: (name: string) => Promise<ClaimActionResult>;
     unlockProfileSwitch: (passcode: string) => Promise<boolean>;
+    unlockRoomAdmin: () => Promise<{ ok: boolean; message?: string; roomCount?: number }>;
     unclaimDevice: () => Promise<boolean>;
     refreshDeviceStatus: () => Promise<void>;
     isSwitcherUnlocked: boolean;
+    isAdminConsoleUnlocked: boolean;
+    isGlobalAdmin: boolean;
+    adminAllowedGroupIds: string[] | null;
     lockSwitcher: () => void;
 
     // Navigation & UI

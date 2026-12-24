@@ -73,6 +73,7 @@ function MainApp() {
         claimedPerson,
         isDeviceBlocked,
         isSwitcherUnlocked,
+        isAdminConsoleUnlocked,
         isAuthenticated,
         isAuthLoading,
         groups,
@@ -317,7 +318,7 @@ function MainApp() {
     }
 
     // Direct /admin visit before auth still renders strict Admin Sign-In Gate
-    if (!isAuthenticated && !isSwitcherUnlocked && activeTab === 'admin') {
+    if (!isAuthenticated && !isAdminConsoleUnlocked && activeTab === 'admin') {
         return (
             <div className="min-h-screen w-full bg-surface-canvas text-on-surface flex flex-col relative font-sans">
                 <PwaUpdatePrompt />
