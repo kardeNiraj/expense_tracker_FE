@@ -12,6 +12,7 @@ export const TAB_TO_PATH: Record<AppTab, string> = {
     loans: '/loans',
     groups: '/groups',
     admin: '/admin',
+    about: '/about',
     privacy: '/privacy',
     terms: '/terms',
 };
@@ -19,6 +20,7 @@ export const TAB_TO_PATH: Record<AppTab, string> = {
 export function getTabFromPathname(pathname: string): AppTab {
     const clean = pathname.replace(/\/+$/, '').toLowerCase() || '/';
     if (clean === '/admin') return 'admin';
+    if (clean === '/about') return 'about';
     if (clean === '/analytics') return 'analytics';
     if (clean === '/personal') return 'personal';
     if (clean === '/splits') return 'splits';

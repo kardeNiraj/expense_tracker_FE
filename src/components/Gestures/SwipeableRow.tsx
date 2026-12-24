@@ -527,6 +527,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
             {/* Foreground Card Content */}
             <div
+                data-micro-action={onLongPress ? 'true' : undefined}
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}

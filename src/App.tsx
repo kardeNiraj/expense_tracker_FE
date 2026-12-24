@@ -7,6 +7,7 @@ import {
     Header,
     BottomNav,
     Toast,
+    TouchTooltipOverlay,
     InstallPrompt,
     PullToRefresh,
     PwaUpdatePrompt,
@@ -43,6 +44,7 @@ const DeviceBlockedScreen = lazy(() => import('./pages/claim/DeviceBlockedScreen
 const AnalyticsPage = lazy(() => import('./pages/analytics/index.tsx'));
 const PersonalPage = lazy(() => import('./pages/personal/index.tsx'));
 const AdminPage = lazy(() => import('./pages/admin/index.tsx'));
+const AboutPage = lazy(() => import('./pages/about/AboutPage.tsx'));
 const LegalPage = lazy(() => import('./pages/legal/LegalPage.tsx'));
 
 const IDB_STARTUP_TIMEOUT_MS = 1200;
@@ -280,7 +282,7 @@ function MainApp() {
         }
     };
 
-    if (!bootSyncDone && activeTab !== 'privacy' && activeTab !== 'terms') {
+    if (!bootSyncDone && activeTab !== 'privacy' && activeTab !== 'terms' && activeTab !== 'about') {
         return (
             <div className="min-h-screen w-full bg-surface-canvas text-on-surface flex flex-col relative font-sans">
                 <PwaUpdatePrompt />
@@ -302,7 +304,21 @@ function MainApp() {
         );
     }
 
-    // Privacy Policy and Terms of Service (accessible publicly or authenticated)
+    // About, Privacy Policy, and Terms of Service (accessible publicly or authenticated)
+    if (activeTab === 'about') {
+        return (
+            <div className="min-h-screen w-full bg-surface text-on-surface flex flex-col relative font-sans">
+                <PwaUpdatePrompt />
+                <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 pb-12 relative">
+                    <Suspense fallback={<ClaimIdentitySkeleton />}>
+                        <AboutPage />
+                    </Suspense>
+                </main>
+                <Toast />
+            </div>
+        );
+    }
+
     if (activeTab === 'privacy' || activeTab === 'terms') {
         return (
             <div className="min-h-screen w-full bg-surface text-on-surface flex flex-col relative font-sans">
@@ -566,6 +582,7 @@ export function App() {
     return (
         <QueryClientProvider client={queryClient}>
             <ExpenseProvider>
+                <TouchTooltipOverlay />
                 <MobileGate>
                     <MainApp />
                 </MobileGate>

@@ -1306,7 +1306,14 @@ export const OnboardingScreen: React.FC = () => {
                     >
                         Privacy Policy
                     </button>
-                    .
+                    .{' '}
+                    <button
+                        type="button"
+                        onClick={() => setActiveTab('about')}
+                        className="text-primary hover:underline font-medium cursor-pointer"
+                    >
+                        About SplitNest
+                    </button>
                 </p>
                 <div>
                     <button

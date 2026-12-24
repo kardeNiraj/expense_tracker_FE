@@ -1,7 +1,14 @@
 import { defineConfig, loadEnv, type ProxyOptions } from 'vite'
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+const pkgJson = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
+  version?: string;
+};
+const APP_VERSION = pkgJson.version || '2.0.0';
+const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
 const DEV_API_PROXY_PREFIX = '/__splitnest_api';
 
@@ -44,6 +51,10 @@ export default defineConfig(({ command, mode }) => {
     : undefined;
 
   return {
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+    __BUILD_DATE__: JSON.stringify(BUILD_DATE),
+  },
   ...(proxyConfig ? { server: { proxy: proxyConfig } } : {}),
   build: {
     rollupOptions: {

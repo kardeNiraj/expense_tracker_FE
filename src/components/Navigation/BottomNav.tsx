@@ -120,14 +120,14 @@ export const BottomNav: React.FC = () => {
         openAddWithIntent(intent);
     };
 
-    const tabs: { id: AppTab; label: string; icon: string; isAdd?: boolean }[] = [
-        { id: 'dashboard', label: 'Overview', icon: 'dashboard' },
-        { id: 'splits', label: 'Splits', icon: 'pie_chart' },
+    const tabs: { id: AppTab; label: string; icon: string; title?: string; isAdd?: boolean }[] = [
+        { id: 'dashboard', label: 'Overview', icon: 'dashboard', title: 'Overview · Net balances, action items & recent spends' },
+        { id: 'splits', label: 'Splits', icon: 'pie_chart', title: 'Splits · Pairwise bills, exports & settlement status' },
         ...(!isFormerActiveGroup && !isRoomArchived && !isRoomClosed
             ? [{ id: 'add' as AppTab, label: 'Add', icon: 'add', isAdd: true }]
             : []),
-        { id: 'analytics', label: 'Stats', icon: 'analytics' },
-        { id: 'people', label: 'People', icon: 'group' },
+        { id: 'analytics', label: 'Stats', icon: 'analytics', title: 'Stats · Category breakdown & monthly spending trends' },
+        { id: 'people', label: 'People', icon: 'group', title: 'People · Room members & UPI payout IDs' },
     ];
 
     const hasAddTab = !isFormerActiveGroup && !isRoomArchived && !isRoomClosed;
@@ -436,6 +436,7 @@ export const BottomNav: React.FC = () => {
 
                                     <button
                                         type="button"
+                                        data-micro-action="true"
                                         onClick={handleAddClick}
                                         onTouchStart={(e) => startLongPress(e.touches[0].clientX, e.touches[0].clientY)}
                                         onTouchMove={handleTouchMove}
@@ -490,6 +491,7 @@ export const BottomNav: React.FC = () => {
                                 role="tab"
                                 aria-selected={isActive}
                                 tabIndex={isActive || activeTab === 'add' ? 0 : -1}
+                                title={tab.title}
                                 onClick={() => handleTabClick(tab.id)}
                                 onKeyDown={(e) => handleNavKeyDown(e, index)}
                                 className={`relative z-10 flex-1 min-w-0 self-stretch flex items-center justify-center min-h-[48px] rounded-2xl transition-colors duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-1 ${

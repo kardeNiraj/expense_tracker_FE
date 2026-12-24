@@ -637,6 +637,11 @@ export const Header: React.FC = () => {
                 onOpenGroups={() => setActiveTab('groups')}
                 onOpenPersonal={() => setActiveTab('personal')}
                 onLogoutUser={logoutUser}
+                onOpenAbout={() => {
+                    setShowSwitcher(false);
+                    setActiveTab('about');
+                    pushTabPath('about');
+                }}
                 onOpenPrivacy={() => {
                     setShowSwitcher(false);
                     setActiveTab('privacy');

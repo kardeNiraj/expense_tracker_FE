@@ -7,6 +7,7 @@ import type { ClaimActionResult } from '../../context/ExpenseContextDef';
 import type { AuthUser, GroupSummary } from '../../api/types';
 import { useUpdateProfileMutation } from '../../api';
 import { AppIcon } from '../Icon/AppIcon';
+import { APP_VERSION } from '../../config/appInfo';
 
 interface ProfileModalProps {
     isOpen: boolean;
@@ -36,6 +37,7 @@ interface ProfileModalProps {
     onLogoutUser?: () => void;
     onOpenPrivacy?: () => void;
     onOpenTerms?: () => void;
+    onOpenAbout?: () => void;
     onOpenUpiAutomation?: () => void;
 }
 
@@ -67,12 +69,12 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     onLogoutUser,
     onOpenPrivacy,
     onOpenTerms,
+    onOpenAbout,
     onOpenUpiAutomation,
 }) => {
     const [passcodeInput, setPasscodeInput] = useState('');
     const [unlockError, setUnlockError] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [showAdminUnlockForm, setShowAdminUnlockForm] = useState(false);
 
     const updateProfileMutation = useUpdateProfileMutation();
     const [isEditingProfile, setIsEditingProfile] = useState(false);
@@ -171,7 +173,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
     const handleClose = () => {
         setUnlockError(false);
         setPasscodeInput('');
-        setShowAdminUnlockForm(false);
         setIsEditingProfile(false);
         setProfileEditError(null);
         onClose();
@@ -403,58 +404,6 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                                         </span>
                                         <AppIcon name="arrow_forward" className="text-[15px]" />
                                     </button>
-                                )}
-                            </div>
-
-                            {/* Optional Collapsible Admin Unlock */}
-                            <div className="rounded-2xl border border-outline-variant/25 bg-surface-container-low/50 overflow-hidden">
-                                <button
-                                    type="button"
-                                    onClick={() => setShowAdminUnlockForm((v) => !v)}
-                                    className="w-full px-3.5 py-2.5 flex items-center justify-between text-xs font-semibold text-on-surface-variant hover:text-on-surface cursor-pointer"
-                                >
-                                    <span className="flex items-center gap-1.5">
-                                        <AppIcon name="admin_panel_settings" className="text-[16px] text-primary" />
-                                        <span>Trip Admin Passcode Unlock</span>
-                                    </span>
-                                    <AppIcon
-                                        name={showAdminUnlockForm ? 'expand_less' : 'expand_more'}
-                                        className="text-[18px]"
-                                    />
-                                </button>
-                                {showAdminUnlockForm && (
-                                    <form onSubmit={handleUnlock} className="px-3.5 pb-3.5 pt-1 space-y-2 border-t border-outline-variant/15">
-                                        <div className="flex items-center gap-2">
-                                            <input
-                                                id="admin-passcode-input"
-                                                type="password"
-                                                inputMode="numeric"
-                                                value={passcodeInput}
-                                                onChange={(e) => {
-                                                    setPasscodeInput(e.target.value);
-                                                    setUnlockError(false);
-                                                }}
-                                                placeholder="Admin passcode"
-                                                className={`flex-1 h-10 px-3 rounded-xl bg-surface-container-lowest text-xs font-mono text-on-surface border focus:outline-hidden ${unlockError
-                                                        ? 'border-error focus:border-error'
-                                                        : 'border-outline-variant focus:border-primary'
-                                                    }`}
-                                                required
-                                            />
-                                            <button
-                                                type="submit"
-                                                disabled={isSubmitting}
-                                                className="h-10 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 cursor-pointer disabled:opacity-60"
-                                            >
-                                                {isSubmitting ? '...' : 'Unlock'}
-                                            </button>
-                                        </div>
-                                        {unlockError && (
-                                            <span className="text-[11px] text-error font-medium block">
-                                                Incorrect passcode.
-                                            </span>
-                                        )}
-                                    </form>
                                 )}
                             </div>
                         </div>
@@ -796,10 +745,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                             <AppIcon name="cached" className="text-primary text-[17px] shrink-0" />
                             <div className="min-w-0">
                                 <span className="font-bold text-on-surface block text-[11px] leading-tight">
-                                    App Version & PWA
+                                    SplitNest v{APP_VERSION} · PWA
                                 </span>
                                 <span className="text-[10px] text-on-surface-variant block truncate">
-                                    Safe: Claims & offline queue are preserved
+                                    Safe: Claims &amp; offline queue are preserved
                                 </span>
                             </div>
                         </div>
@@ -842,6 +791,17 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({
                     </div>
 
                     <div className="flex items-center justify-center gap-3 pt-1 text-[11px] text-on-surface-variant">
+                        <button
+                            type="button"
+                            onClick={() => {
+                                handleClose();
+                                onOpenAbout?.();
+                            }}
+                            className="hover:text-primary hover:underline cursor-pointer"
+                        >
+                            About
+                        </button>
+                        <span>•</span>
                         <button
                             type="button"
                             onClick={() => {

@@ -80,7 +80,7 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (typeof window !== 'undefined') {
             const params = new URLSearchParams(window.location.search);
             const tabParam = params.get('tab');
-            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'groups', 'admin', 'privacy', 'terms'].includes(tabParam)) {
+            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'groups', 'admin', 'about', 'privacy', 'terms'].includes(tabParam)) {
                 return tabParam as AppTab;
             }
             const actionParam = params.get('action');
@@ -338,7 +338,7 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             const tabParam = params.get('tab');
             const actionParam = params.get('action');
             let nextTab: AppTab | null;
-            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'loans', 'groups', 'admin', 'privacy', 'terms'].includes(tabParam)) {
+            if (tabParam && ['dashboard', 'splits', 'add', 'analytics', 'people', 'loans', 'groups', 'admin', 'about', 'privacy', 'terms'].includes(tabParam)) {
                 nextTab = tabParam as AppTab;
             } else if (actionParam === 'add') {
                 nextTab = 'add';

@@ -4,6 +4,7 @@ import {
     getUserToken,
     notifyUserAuthExpired,
     setActiveGroupIdStorage,
+    setUserToken,
 } from '../utils/authStorage';
 import {
     getActiveAdminToken,
@@ -172,6 +173,17 @@ function buildRequestHeaders(customHeaders?: HeadersInit): Record<string, string
     return headers;
 }
 
+function syncRefreshedUserToken(response: Response): void {
+    const refreshedToken = response.headers.get('X-Refreshed-User-Token')?.trim();
+    if (!refreshedToken) return;
+    const expiresRaw = response.headers.get('X-Refreshed-User-Token-Expires-At');
+    const expiresAt = expiresRaw ? Number(expiresRaw) : undefined;
+    setUserToken(
+        refreshedToken,
+        expiresAt && Number.isFinite(expiresAt) ? expiresAt : undefined
+    );
+}
+
 export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
     const url = `${activeBaseUrl}${cleanEndpoint}`;
@@ -239,6 +251,8 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
             throw await parseErrorResponse(response);
         }
 
+        syncRefreshedUserToken(response);
+
         const json: ApiResponse<T> | T = await response.json();
         if (json && typeof json === 'object' && 'data' in json) {
             return (json as ApiResponse<T>).data;
@@ -269,6 +283,7 @@ export async function apiFetch<T>(endpoint: string, options: RequestInit = {}): 
                 if (!retryResponse.ok) {
                     throw await parseErrorResponse(retryResponse);
                 }
+                syncRefreshedUserToken(retryResponse);
                 const json: ApiResponse<T> | T = await retryResponse.json();
                 if (json && typeof json === 'object' && 'data' in json) {
                     return (json as ApiResponse<T>).data;
