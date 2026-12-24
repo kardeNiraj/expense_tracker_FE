@@ -575,6 +575,21 @@ export interface NotifyPaymentSentResponse {
     updatedSplitIds?: string[];
 }
 
+export interface PingCreditorPayload extends NotifyPaymentSentPayload {
+    needsUpi?: boolean;
+}
+
+export interface PingCreditorResponse {
+    configured: boolean;
+    targetPerson?: string;
+    subscribedDevices?: number;
+    delivered: number;
+    failed?: number;
+    pruned?: number;
+    amount: number;
+    message: string;
+}
+
 export interface TestPushResponse {
     configured: boolean;
     targeted: number;

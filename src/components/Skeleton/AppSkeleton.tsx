@@ -209,31 +209,22 @@ export const DashboardPendingSkeleton: React.FC = () => (
 );
 
 export const RecentExpensesSkeleton: React.FC = () => (
-    <div className="space-y-2.5" aria-busy="true" aria-label="Loading recent spendings">
+    <div className="space-y-2" aria-busy="true" aria-label="Loading recent spendings">
         {RECENT_ITEM_KEYS.map((key) => (
             <div
                 key={key}
-                className="bg-surface-card p-3.5 rounded-2xl border border-border-subtle space-y-3"
+                className="bg-surface-card p-3.5 rounded-2xl border border-border-subtle flex items-center justify-between gap-3"
             >
-                <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 flex-1 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-slate-200/80 animate-pulse shrink-0" />
-                        <div className="flex-1 space-y-2 pt-0.5">
-                            <div className="h-4 w-3/4 rounded bg-slate-200/85 animate-pulse" />
-                            <div className="flex items-center gap-2">
-                                <div className="h-3 w-16 rounded bg-slate-200/70 animate-pulse" />
-                                <div className="h-4 w-14 rounded-md bg-slate-200/60 animate-pulse" />
-                            </div>
-                        </div>
-                    </div>
-                    <div className="space-y-1.5 text-right shrink-0">
-                        <div className="h-5 w-14 rounded bg-slate-200/85 animate-pulse ml-auto" />
-                        <div className="h-3 w-16 rounded bg-slate-200/60 animate-pulse ml-auto" />
+                <div className="flex items-center gap-3 flex-1 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-slate-200/80 animate-pulse shrink-0" />
+                    <div className="flex-1 space-y-2 min-w-0">
+                        <div className="h-3.5 w-3/5 rounded bg-slate-200/85 animate-pulse" />
+                        <div className="h-3 w-4/5 rounded bg-slate-200/65 animate-pulse" />
                     </div>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-border-subtle/50">
-                    <div className="h-3 w-28 rounded bg-slate-200/65 animate-pulse" />
-                    <div className="h-4 w-24 rounded-md bg-slate-200/70 animate-pulse" />
+                <div className="space-y-1.5 text-right shrink-0">
+                    <div className="h-4 w-14 rounded bg-slate-200/85 animate-pulse ml-auto" />
+                    <div className="h-2.5 w-11 rounded bg-slate-200/60 animate-pulse ml-auto" />
                 </div>
             </div>
         ))}

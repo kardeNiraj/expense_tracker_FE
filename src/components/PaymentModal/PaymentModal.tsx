@@ -13,7 +13,7 @@ import {
 import { AppIcon } from '../Icon/AppIcon';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
 import { useMarkPaymentSentMutation, usePeopleDetails } from '../../api';
-import { ApiError } from '../../api/client';
+import { triggerMarkPaymentSent } from '../../utils/paymentSentAction';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
 
@@ -171,41 +171,22 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
         const payer = settlement.from || activePerson;
         if (!payer || !settlement.to) return;
 
-        const payerDetail = peopleDetails.find(
-            (p) => p.name.toLowerCase() === payer.toLowerCase()
-        );
-        const payeeDetail = peopleDetails.find(
-            (p) => p.name.toLowerCase() === settlement.to.toLowerCase()
-        );
-        const fromUserId = settlement.fromUserId || payerDetail?.userId || null;
-        const toUserId = settlement.toUserId || payeeDetail?.userId || null;
-
-        try {
-            triggerHaptic('medium');
-            const res = await markPaymentSentMutation.mutateAsync({
-                splitId: settlement.splitId,
-                splitIds: settlement.splitIds,
-                from: payer,
-                fromUserId,
-                to: settlement.to,
-                toUserId,
-                amount: settlement.amount,
-                description: settlement.description,
-                requestedBy: claimedPerson || payer,
-            });
-
-            triggerHaptic('success');
+        const succeeded = await triggerMarkPaymentSent({
+            mutateAsync: markPaymentSentMutation.mutateAsync,
+            showToast,
+            from: payer,
+            to: settlement.to,
+            amount: settlement.amount,
+            description: settlement.description,
+            splitId: settlement.splitId,
+            splitIds: settlement.splitIds,
+            fromUserId: settlement.fromUserId,
+            toUserId: settlement.toUserId,
+            requestedBy: claimedPerson || payer,
+            peopleDetails,
+        });
+        if (succeeded) {
             setHasMarkedPaid(true);
-            showToast(
-                res.delivered > 0
-                    ? `Marked paid & notified ${settlement.to}! Waiting for confirmation.`
-                    : res.message || `Payment marked as sent. Waiting for ${settlement.to} to confirm.`,
-                'check_circle'
-            );
-        } catch (err: unknown) {
-            triggerHaptic('warning');
-            const msg = err instanceof ApiError ? err.message : String(err);
-            showToast(msg || 'Failed to mark payment as sent', 'error');
         }
     };
 
@@ -238,7 +219,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                             <Avatar name={settlement.to} size="md" />
                             <div className="min-w-0">
                                 <h3 className="font-bold text-sm text-on-surface truncate">
-                                    Pay {settlement.to}
+                                    Settlement Details · {settlement.to}
                                 </h3>
                                 <p className="text-[11px] text-on-surface-variant truncate">
                                     {settlement.description ? `For "${settlement.description}"` : 'Settlement Share'}
@@ -339,26 +320,46 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                             </div>
                         </div>
                     ) : (
-                        <div className="bg-tertiary-container/30 border border-tertiary/30 rounded-2xl p-4 space-y-3">
-                            <div className="flex items-start gap-2 text-xs text-on-tertiary-container">
-                                <AppIcon name="warning" className="text-[18px] text-tertiary shrink-0 mt-0.5" />
+                        <div className="bg-surface-container/60 border border-outline-variant/25 rounded-2xl p-4 space-y-3">
+                            <div className="flex items-start gap-2.5 text-xs text-on-surface-variant">
+                                <AppIcon name="info" className="text-[18px] text-primary shrink-0 mt-0.5" />
                                 <div>
-                                    <span className="font-semibold block">No UPI ID saved for {settlement.to}</span>
-                                    <span>Point your camera at {settlement.to}&apos;s PhonePe/GPay QR to read &amp; copy their UPI ID instantly.</span>
+                                    <span className="font-semibold text-on-surface block">No UPI ID saved for {settlement.to}</span>
+                                    <span>Ask {settlement.to} for their UPI ID via WhatsApp, or scan their QR if you are nearby.</span>
                                 </div>
                             </div>
 
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    triggerHaptic('medium');
-                                    setShowScanner(true);
-                                }}
-                                className="w-full h-11 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-2 shadow-xs hover:bg-primary/90 active:scale-[0.98] transition-colors cursor-pointer"
-                            >
-                                <AppIcon name="qr_code_scanner" className="text-[18px]" />
-                                <span>Open Camera &amp; Scan {settlement.to}&apos;s QR</span>
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        triggerHaptic('light');
+                                        const payer = settlement.from || activePerson;
+                                        const text = `Hey ${settlement.to}, I (${payer}) owe ₹${settlement.amount.toLocaleString('en-IN')} for "${settlement.description || 'our split'}" on SplitNest. Could you share your UPI ID or QR?`;
+                                        window.open(
+                                            `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`,
+                                            '_blank',
+                                            'noopener,noreferrer'
+                                        );
+                                    }}
+                                    className="flex-1 h-10 px-3 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#1b8e45] dark:text-[#25D366] border border-[#25D366]/30 text-xs font-bold flex items-center justify-center gap-1.5 active:scale-[0.98] transition-colors cursor-pointer"
+                                >
+                                    <AppIcon name="chat" className="text-[16px]" />
+                                    <span>Ask UPI on WhatsApp</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        triggerHaptic('light');
+                                        setShowScanner(true);
+                                    }}
+                                    className="h-10 px-3 rounded-xl bg-surface-container-high hover:bg-surface-container text-on-surface text-xs font-semibold flex items-center justify-center gap-1.5 border border-outline-variant/30 active:scale-[0.98] transition-colors cursor-pointer shrink-0"
+                                    title={`Scan ${settlement.to}'s QR using camera`}
+                                >
+                                    <AppIcon name="qr_code_scanner" className="text-[16px] text-primary" />
+                                    <span>Scan QR</span>
+                                </button>
+                            </div>
                         </div>
                     )}
 

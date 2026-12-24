@@ -7,6 +7,7 @@ import {
     useSplitDetails,
     useTripInfo,
     useSettleParticipantMutation,
+    useMarkPaymentSentMutation,
     useAddContributionMutation,
     useDeleteSplitMutation,
     usePeopleDetails,
@@ -14,7 +15,7 @@ import {
 import {
     AmountInputCard,
     AppIcon,
-    Avatar,
+    AvatarStack,
     SplitsSkeleton,
     PaymentModal,
     type PaymentSettlementData,
@@ -34,12 +35,18 @@ import {
 } from '../../utils/pairwiseNetting';
 import { shouldAnimateCard, resetAnimationSanityRegistry } from '../../utils/animationSanity';
 import { shareOrCopySettlementReport } from '../../utils/settlementReport';
+import {
+    openDebtorWhatsAppMessage,
+    triggerMarkPaymentSent,
+    triggerPingCreditor,
+} from '../../utils/paymentSentAction';
 import { exportToCsv, exportToPdf, getPersonShareInSplit } from '../../utils/ledgerExport';
 
 export function SplitsPage() {
     const {
         user,
         activePerson,
+        claimedPerson,
         setActivePerson,
         activeGroup,
         isFormerActiveGroup,
@@ -70,6 +77,8 @@ export function SplitsPage() {
     const [expandedSplits, setExpandedSplits] = useState<Record<string, boolean>>({});
     const [settlingKey, setSettlingKey] = useState<string | null>(null);
     const [remindingKey, setRemindingKey] = useState<string | null>(null);
+    const [markingPaidKey, setMarkingPaidKey] = useState<string | null>(null);
+    const [pingingKey, setPingingKey] = useState<string | null>(null);
     const lastScrolledSplitRef = useRef<string | null>(null);
     const { data: peopleDetails = [] } = usePeopleDetails();
 
@@ -177,6 +186,7 @@ export function SplitsPage() {
     }, [effectiveStatusFilter, activeSplits, settledSplits, visibleSplits]);
     const { data: tripInfo } = useTripInfo();
     const settleMutation = useSettleParticipantMutation();
+    const markPaymentSentMutation = useMarkPaymentSentMutation();
     const contributeMutation = useAddContributionMutation();
     const deleteMutation = useDeleteSplitMutation();
 
@@ -329,6 +339,90 @@ export function SplitsPage() {
             showToast(`Failed to settle: ${String(err)}`, 'error');
         } finally {
             setSettlingKey(null);
+        }
+    };
+
+    const handleMarkPaid = async ({
+        splitId,
+        fromPerson,
+        toPerson,
+        fromUserId,
+        toUserId,
+        amount,
+        description,
+    }: {
+        splitId: string;
+        fromPerson: string;
+        toPerson: string;
+        fromUserId?: string | null;
+        toUserId?: string | null;
+        amount: number;
+        description?: string;
+    }) => {
+        if (markingPaidKey) return;
+        const key = `${splitId}_${fromPerson}`;
+        setMarkingPaidKey(key);
+        try {
+            await triggerMarkPaymentSent({
+                mutateAsync: markPaymentSentMutation.mutateAsync,
+                showToast,
+                from: fromPerson,
+                to: toPerson,
+                amount,
+                description,
+                splitId,
+                fromUserId,
+                toUserId,
+                requestedBy: claimedPerson || fromPerson,
+                peopleDetails,
+                resolveSplitId,
+                resolveUserId,
+            });
+        } finally {
+            setMarkingPaidKey(null);
+        }
+    };
+
+    const handlePingCreditor = async ({
+        splitId,
+        fromPerson,
+        toPerson,
+        fromUserId,
+        toUserId,
+        amount,
+        description,
+        needsUpi,
+    }: {
+        splitId: string;
+        fromPerson: string;
+        toPerson: string;
+        fromUserId?: string | null;
+        toUserId?: string | null;
+        amount: number;
+        description?: string;
+        needsUpi?: boolean;
+    }) => {
+        if (pingingKey) return;
+        const key = `${splitId}_${fromPerson}`;
+        setPingingKey(key);
+        try {
+            await triggerPingCreditor({
+                showToast,
+                from: fromPerson,
+                to: toPerson,
+                amount,
+                description,
+                splitIds: [splitId],
+                fromUserId,
+                toUserId,
+                requestedBy: claimedPerson || fromPerson,
+                needsUpi,
+                peopleDetails,
+                resolveSplitId,
+                resolveUserId,
+            });
+        } finally {
+            setPingingKey(null);
         }
     };
 
@@ -1074,22 +1168,17 @@ export function SplitsPage() {
                                             </button>
                                         </div>
 
-                                        {/* Participants List */}
-                                        <div className="flex items-center gap-1.5 flex-wrap">
-                                            <span className="text-xs text-on-surface-variant font-medium mr-1">
+                                        {/* Participants Avatar Stack */}
+                                        <div className="flex items-center justify-between gap-2.5 flex-wrap">
+                                            <span className="text-xs text-on-surface-variant font-medium shrink-0">
                                                 Participants:
                                             </span>
-                                            {split.participants.map((person) => (
-                                                <div
-                                                    key={person}
-                                                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-container-low text-xs border border-outline-variant/20"
-                                                >
-                                                    <Avatar name={person} size="sm" />
-                                                    <span className="font-medium text-on-surface">
-                                                        {person}
-                                                    </span>
-                                                </div>
-                                            ))}
+                                            <AvatarStack
+                                                participants={split.participants}
+                                                maxVisible={5}
+                                                autoCollapseMs={5000}
+                                                size="sm"
+                                            />
                                         </div>
 
                                         {/* Contributions (if any) */}
@@ -1173,12 +1262,46 @@ export function SplitsPage() {
                                                                 </span>
                                                             </div>
 
-                                                            {/* Row 2: UPI details (if available) */}
-                                                            {(s.toUpiId || peopleDetails.find((p) => p.name.toLowerCase() === s.to.toLowerCase())?.upiId) && (
-                                                                <div className="text-[11px] text-on-surface-variant font-mono">
-                                                                    UPI: {s.toUpiId || peopleDetails.find((p) => p.name.toLowerCase() === s.to.toLowerCase())?.upiId}
-                                                                </div>
-                                                            )}
+                                                            {/* Row 2: UPI & Payment Details Trigger */}
+                                                            {(() => {
+                                                                const resolvedUpiId =
+                                                                    s.toUpiId ||
+                                                                    peopleDetails.find(
+                                                                        (p) => p.name.toLowerCase() === s.to.toLowerCase()
+                                                                    )?.upiId;
+                                                                if (isDebtor) {
+                                                                    return (
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() =>
+                                                                                setPaymentSettlement({
+                                                                                    to: s.to,
+                                                                                    from: s.from,
+                                                                                    amount: s.amount,
+                                                                                    toUpiId: resolvedUpiId,
+                                                                                    upiIntent: s.upiIntent,
+                                                                                    description: split.description,
+                                                                                    splitId: split.splitId,
+                                                                                    isPaymentSent,
+                                                                                })
+                                                                            }
+                                                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline cursor-pointer"
+                                                                        >
+                                                                            <span className="font-mono">
+                                                                                {resolvedUpiId
+                                                                                    ? `UPI: ${resolvedUpiId} · Details`
+                                                                                    : 'View payment details'}
+                                                                            </span>
+                                                                            <AppIcon name="chevron_right" className="text-[14px]" />
+                                                                        </button>
+                                                                    );
+                                                                }
+                                                                return resolvedUpiId ? (
+                                                                    <div className="text-[11px] text-on-surface-variant font-mono">
+                                                                        UPI: {resolvedUpiId}
+                                                                    </div>
+                                                                ) : null;
+                                                            })()}
 
                                                             {/* Pairwise Net Context Hint (when mutual offset applies) */}
                                                             {isOpen &&
@@ -1308,50 +1431,110 @@ export function SplitsPage() {
                                                                         </div>
                                                                     )}
 
-                                                                    {/* Debtor: Pay via QR / View Sent Status */}
+                                                                    {/* Debtor: WhatsApp / Notify Creditor / Mark Paid / View Status */}
                                                                     {isDebtor && (() => {
-                                                                        const resolvedUpiId = s.toUpiId || peopleDetails.find((p) => p.name.toLowerCase() === s.to.toLowerCase())?.upiId;
-                                                                        const hasUpi = Boolean(s.upiIntent || resolvedUpiId);
+                                                                        const resolvedUpiId =
+                                                                            s.toUpiId ||
+                                                                            peopleDetails.find(
+                                                                                (p) => p.name.toLowerCase() === s.to.toLowerCase()
+                                                                            )?.upiId;
+                                                                        const rowKey = `${split.splitId}_${s.from}`;
+                                                                        const isMarkingThis = markingPaidKey === rowKey;
+                                                                        const isPingingThis = pingingKey === rowKey;
+
                                                                         return (
                                                                             <div className="pt-2 border-t border-outline-variant/15 flex items-center gap-2">
                                                                                 <button
                                                                                     type="button"
                                                                                     onClick={() =>
-                                                                                        setPaymentSettlement({
-                                                                                            to: s.to,
+                                                                                        openDebtorWhatsAppMessage({
                                                                                             from: s.from,
+                                                                                            to: s.to,
                                                                                             amount: s.amount,
-                                                                                            toUpiId: resolvedUpiId,
-                                                                                            upiIntent: s.upiIntent,
                                                                                             description: split.description,
-                                                                                            splitId: split.splitId,
+                                                                                            toUpiId: resolvedUpiId,
                                                                                             isPaymentSent,
                                                                                         })
                                                                                     }
-                                                                                    className={`w-full h-8.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.99] ${
-                                                                                        isPaymentSent
-                                                                                            ? 'bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 hover:opacity-90'
-                                                                                            : 'bg-primary text-on-primary shadow-xs hover:bg-primary/90'
-                                                                                    }`}
+                                                                                    className="w-9 h-8.5 rounded-xl bg-surface-container-high hover:bg-[#25D366]/10 border border-outline-variant/30 flex items-center justify-center transition-colors cursor-pointer active:scale-95 shrink-0"
+                                                                                    title={`Message ${s.to} on WhatsApp`}
+                                                                                    aria-label={`Message ${s.to} on WhatsApp`}
                                                                                 >
-                                                                                    <AppIcon
-                                                                                        name={
-                                                                                            isPaymentSent
-                                                                                                ? 'hourglass_top'
-                                                                                                : hasUpi
-                                                                                                  ? 'qr_code_2'
-                                                                                                  : 'qr_code_scanner'
-                                                                                        }
-                                                                                        className="text-[16px]"
-                                                                                    />
-                                                                                    <span>
-                                                                                        {isPaymentSent
-                                                                                            ? `Awaiting ${s.to}'s Confirm · View QR`
-                                                                                            : hasUpi
-                                                                                              ? `Pay ₹${s.amount.toLocaleString('en-IN')} via QR`
-                                                                                              : `Scan ${s.to}'s QR (₹${s.amount.toLocaleString('en-IN')})`}
-                                                                                    </span>
+                                                                                    <AppIcon name="chat" className="text-[16px] text-[#25D366]" />
                                                                                 </button>
+
+                                                                                {isPaymentSent ? (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        onClick={() =>
+                                                                                            setPaymentSettlement({
+                                                                                                to: s.to,
+                                                                                                from: s.from,
+                                                                                                amount: s.amount,
+                                                                                                toUpiId: resolvedUpiId,
+                                                                                                upiIntent: s.upiIntent,
+                                                                                                description: split.description,
+                                                                                                splitId: split.splitId,
+                                                                                                isPaymentSent: true,
+                                                                                            })
+                                                                                        }
+                                                                                        className="flex-1 h-8.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.99] bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 hover:opacity-90"
+                                                                                    >
+                                                                                        <AppIcon name="hourglass_top" className="text-[16px]" />
+                                                                                        <span>Awaiting {s.to}&apos;s Confirm · Details</span>
+                                                                                    </button>
+                                                                                ) : (
+                                                                                    <>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            disabled={pingingKey !== null}
+                                                                                            onClick={() =>
+                                                                                                void handlePingCreditor({
+                                                                                                    splitId: split.splitId,
+                                                                                                    fromPerson: s.from,
+                                                                                                    toPerson: s.to,
+                                                                                                    fromUserId: s.fromUserId,
+                                                                                                    toUserId: s.toUserId,
+                                                                                                    amount: s.amount,
+                                                                                                    description: split.description,
+                                                                                                    needsUpi: !resolvedUpiId,
+                                                                                                })
+                                                                                            }
+                                                                                            className="w-9 h-8.5 rounded-xl bg-surface-container-high hover:bg-status-pending-bg text-tertiary border border-outline-variant/30 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer active:scale-95 shrink-0"
+                                                                                            title={`Send push notification to ${s.to} about this payment`}
+                                                                                            aria-label={`Notify ${s.to} in SplitNest`}
+                                                                                        >
+                                                                                            <AppIcon
+                                                                                                name={isPingingThis ? 'hourglass_top' : 'notifications_active'}
+                                                                                                className="text-[16px]"
+                                                                                            />
+                                                                                        </button>
+
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            disabled={markingPaidKey !== null}
+                                                                                            onClick={() =>
+                                                                                                void handleMarkPaid({
+                                                                                                    splitId: split.splitId,
+                                                                                                    fromPerson: s.from,
+                                                                                                    toPerson: s.to,
+                                                                                                    fromUserId: s.fromUserId,
+                                                                                                    toUserId: s.toUserId,
+                                                                                                    amount: s.amount,
+                                                                                                    description: split.description,
+                                                                                                })
+                                                                                            }
+                                                                                            className="flex-1 h-8.5 px-3 rounded-xl bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary border border-primary/20 text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-[0.99] whitespace-nowrap disabled:opacity-50"
+                                                                                            title={`Already paid ₹${s.amount.toLocaleString('en-IN')}? Notify ${s.to} to confirm`}
+                                                                                        >
+                                                                                            <AppIcon
+                                                                                                name={isMarkingThis ? 'hourglass_top' : 'check_circle'}
+                                                                                                className="text-[15px]"
+                                                                                            />
+                                                                                            <span>{isMarkingThis ? 'Marking...' : 'Mark Paid'}</span>
+                                                                                        </button>
+                                                                                    </>
+                                                                                )}
                                                                             </div>
                                                                         );
                                                                     })()}

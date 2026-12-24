@@ -1,6 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { useExpense } from '../../context';
-import { useCategoryMeta, usePeople, useTripInfo } from '../../api';
+import {
+    useCategoryMeta,
+    usePeople,
+    usePeopleDetails,
+    useSplits,
+    useTripInfo,
+} from '../../api';
 import { Avatar } from '../Avatar';
 import { ENV } from '../../config';
 import { ProfileModal } from './ProfileModal';
@@ -8,10 +14,15 @@ import { JoinTripModal } from './JoinTripModal';
 import { SyncStatusModal } from '../SyncModal/SyncStatusModal';
 import { SpendHistoryModal } from '../SpendHistory/SpendHistoryModal';
 import { UPIAutomationModal } from '../UPIAutomation';
+import { PaymentModal, type PaymentSettlementData } from '../PaymentModal/PaymentModal';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 import { triggerHaptic } from '../../utils/haptics';
 import { AppIcon } from '../Icon/AppIcon';
 import { pushTabPath } from '../../context/expenseStorage';
+import { computePersonalPairwiseBalances } from '../../utils/pairwiseNetting';
+import type { ParsedUpiQr } from '../../utils/qr';
+
+const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
 
 export const Header: React.FC = () => {
     const {
@@ -34,11 +45,14 @@ export const Header: React.FC = () => {
         logoutUser,
         activeTab,
         setActiveTab,
+        setPendingInviteCode,
         showToast,
     } = useExpense();
 
     useCategoryMeta(isAuthenticated);
     const { data: people = [] } = usePeople();
+    const { data: peopleDetails = [] } = usePeopleDetails();
+    const { data: allSplits = [] } = useSplits();
     const {
         data: tripInfo,
         refetch: refetchTripInfo,
@@ -52,6 +66,88 @@ export const Header: React.FC = () => {
     const [showSyncModal, setShowSyncModal] = useState(false);
     const [showSpendHistory, setShowSpendHistory] = useState(false);
     const [showUpiAutomationModal, setShowUpiAutomationModal] = useState(false);
+    const [showQrScanner, setShowQrScanner] = useState(false);
+    const [paymentSettlement, setPaymentSettlement] = useState<PaymentSettlementData | null>(null);
+
+    const handleScannedQrUpi = (parsed: ParsedUpiQr) => {
+        setShowQrScanner(false);
+        const normalizedScannedUpi = parsed.upiId.trim().toLowerCase();
+
+        if (typeof navigator !== 'undefined' && navigator.clipboard) {
+            navigator.clipboard.writeText(parsed.upiId).catch(() => {});
+        }
+
+        const directoryMatch = peopleDetails.find(
+            (p) => p.upiId?.trim().toLowerCase() === normalizedScannedUpi
+        );
+        const activeSplits = allSplits.filter(
+            (s) => (s.status || 'ACTIVE').toUpperCase() !== 'SETTLED'
+        );
+        const { payables: groupedOwedList } = computePersonalPairwiseBalances(
+            activeSplits,
+            activePerson,
+            peopleDetails
+        );
+
+        const matchedGroup =
+            groupedOwedList.find((g) => g.toUpiId?.trim().toLowerCase() === normalizedScannedUpi) ||
+            (directoryMatch
+                ? groupedOwedList.find(
+                      (g) => g.to.toLowerCase() === directoryMatch.name.toLowerCase()
+                  )
+                : undefined) ||
+            (parsed.payeeName
+                ? groupedOwedList.find((g) =>
+                      parsed.payeeName!.toLowerCase().includes(g.to.toLowerCase())
+                  )
+                : undefined);
+
+        if (matchedGroup) {
+            const isMulti = matchedGroup.allSplits.length > 1;
+            setPaymentSettlement({
+                to: matchedGroup.to,
+                from: activePerson,
+                splitId: isMulti ? undefined : matchedGroup.youOweSplits[0]?.splitId,
+                splitIds: isMulti ? matchedGroup.allSplits.map((s) => s.splitId) : undefined,
+                amount: parsed.amount || matchedGroup.netAmount,
+                toUpiId: parsed.upiId,
+                isPaymentSent: matchedGroup.allPaymentSent,
+                description: matchedGroup.hasMutualOffset
+                    ? `Net after ₹${matchedGroup.offsetAmount.toLocaleString('en-IN')} offset (${matchedGroup.allSplits.length} splits)`
+                    : isMulti
+                      ? `Consolidated payoff (${matchedGroup.allSplits.length} splits)`
+                      : matchedGroup.youOweSplits[0]?.description || 'Split due',
+            });
+            showToast(`Matched pending due to ${matchedGroup.to} • Copied UPI ID`, 'qr_code_scanner');
+            return;
+        }
+
+        setPaymentSettlement({
+            to: directoryMatch?.name || parsed.payeeName || parsed.upiId,
+            from: activePerson,
+            amount: parsed.amount || 0,
+            toUpiId: parsed.upiId,
+            description: parsed.note || 'Scanned UPI QR',
+        });
+        showToast(`Scanned & copied UPI ID: ${parsed.upiId}`, 'qr_code_scanner');
+    };
+
+    useEffect(() => {
+        if (typeof window === 'undefined') return;
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('action') === 'scan') {
+            const timer = window.setTimeout(() => setShowQrScanner(true), 0);
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('action');
+            window.history.replaceState(
+                {},
+                '',
+                cleanUrl.pathname +
+                    (cleanUrl.searchParams.toString() ? `?${cleanUrl.searchParams.toString()}` : '')
+            );
+            return () => window.clearTimeout(timer);
+        }
+    }, []);
 
     useEffect(() => {
         if (!showRoomMenu) return;
@@ -366,33 +462,18 @@ export const Header: React.FC = () => {
                                 </button>
 
                                 <div className="grid grid-cols-2 gap-1.5">
-                                    {!isFormerActiveGroup && activeGroup ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                triggerHaptic('light');
-                                                setShowRoomMenu(false);
-                                                setShowJoinModal(true);
-                                            }}
-                                            className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                                        >
-                                            <AppIcon name="qr_code_2" className="text-[15px] text-primary" />
-                                            <span>Invite QR</span>
-                                        </button>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                triggerHaptic('light');
-                                                setShowRoomMenu(false);
-                                                setActiveTab('splits');
-                                            }}
-                                            className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                                        >
-                                            <AppIcon name="pie_chart" className="text-[15px] text-primary" />
-                                            <span>Past Splits</span>
-                                        </button>
-                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            triggerHaptic('light');
+                                            setShowRoomMenu(false);
+                                            setShowQrScanner(true);
+                                        }}
+                                        className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface text-[11px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                                    >
+                                        <AppIcon name="qr_code_scanner" className="text-[15px] text-primary" />
+                                        <span>Scan QR</span>
+                                    </button>
                                     <button
                                         type="button"
                                         onClick={() => {
@@ -589,6 +670,31 @@ export const Header: React.FC = () => {
             <UPIAutomationModal
                 isOpen={showUpiAutomationModal}
                 onClose={() => setShowUpiAutomationModal(false)}
+            />
+
+            {/* Lazy Camera / Screenshot QR Scanner (UPI Pay & Room Invite) */}
+            {showQrScanner && (
+                <Suspense fallback={null}>
+                    <QrScannerModal
+                        isOpen={showQrScanner}
+                        onClose={() => setShowQrScanner(false)}
+                        mode="auto"
+                        onScanUpi={handleScannedQrUpi}
+                        onScanInvite={(code) => {
+                            setShowQrScanner(false);
+                            setPendingInviteCode(code);
+                        }}
+                        title="Scan QR Code"
+                        subtitle="Scan creditor's UPI QR to settle or room QR to join"
+                    />
+                </Suspense>
+            )}
+
+            {/* Payment Modal triggered from Header UPI QR Scan */}
+            <PaymentModal
+                isOpen={Boolean(paymentSettlement)}
+                onClose={() => setPaymentSettlement(null)}
+                settlement={paymentSettlement}
             />
         </>
     );

@@ -7,6 +7,8 @@ import {
 import type {
     NotifyPaymentSentPayload,
     NotifyPaymentSentResponse,
+    PingCreditorPayload,
+    PingCreditorResponse,
     PushDeviceStatusResponse,
     PushPublicConfig,
     PushSubscribeResponse,
@@ -101,6 +103,30 @@ export async function notifyPaymentSentApi(
             amount: payload.amount,
             description: payload.description,
             requestedBy: payload.requestedBy,
+        }),
+    });
+}
+
+export async function pingCreditorApi(
+    payload: PingCreditorPayload
+): Promise<PingCreditorResponse> {
+    const splitIdPath = payload.splitId
+        ? `/splits/${encodeURIComponent(payload.splitId)}/ping-creditor`
+        : '/splits/ping-creditor';
+    return apiFetch<PingCreditorResponse>(splitIdPath, {
+        method: 'POST',
+        body: JSON.stringify({
+            splitId: payload.splitId,
+            splitIds: payload.splitIds,
+            groupId: payload.groupId,
+            from: payload.from,
+            fromUserId: payload.fromUserId || null,
+            to: payload.to,
+            toUserId: payload.toUserId || null,
+            amount: payload.amount,
+            description: payload.description,
+            requestedBy: payload.requestedBy,
+            needsUpi: Boolean(payload.needsUpi),
         }),
     });
 }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useExpense } from '../../context';
 import {
@@ -8,6 +8,7 @@ import {
     useSpendings,
     useSplits,
     useSettleParticipantMutation,
+    useMarkPaymentSentMutation,
     useDeleteExpenseMutation,
     useTripInfo,
     usePeopleDetails,
@@ -36,15 +37,17 @@ import {
 } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { parseCustomDate, formatPurchaseTime, getCategoryMeta } from '../../utils/formatters';
-import type { ParsedUpiQr } from '../../utils/qr';
 import {
     computePersonalPairwiseBalances,
     type PairwiseSettlementRef,
 } from '../../utils/pairwiseNetting';
 import { shouldAnimateCard, resetAnimationSanityRegistry } from '../../utils/animationSanity';
 import { shareOrCopySettlementReport } from '../../utils/settlementReport';
-
-const QrScannerModal = lazy(() => import('../../components/QRScanner/QrScannerModal'));
+import {
+    openDebtorWhatsAppMessage,
+    triggerMarkPaymentSent,
+    triggerPingCreditor,
+} from '../../utils/paymentSentAction';
 import {
     dismissPushPrompt,
     enablePushNotifications,
@@ -69,7 +72,6 @@ export function Dashboard() {
         isDeviceClaimed,
         setActiveTab,
         openAddWithIntent,
-        setPendingInviteCode,
         showToast,
     } = useExpense();
     const queryClient = useQueryClient();
@@ -86,6 +88,7 @@ export function Dashboard() {
     const canSettle = !isFormerActiveGroup && !isRoomClosed;
 
     const settleMutation = useSettleParticipantMutation();
+    const markPaymentSentMutation = useMarkPaymentSentMutation();
     const deleteExpenseMutation = useDeleteExpenseMutation();
     const [expenseToDelete, setExpenseToDelete] = useState<{
         id: string;
@@ -99,9 +102,10 @@ export function Dashboard() {
     const [paymentSettlement, setPaymentSettlement] = useState<PaymentSettlementData | null>(null);
     const [collectSettlement, setCollectSettlement] = useState<CollectQrModalData | null>(null);
     const [groupCollectData, setGroupCollectData] = useState<GroupCollectQrModalData | null>(null);
-    const [showQrScanner, setShowQrScanner] = useState(false);
     const [settlingKey, setSettlingKey] = useState<string | null>(null);
     const [remindingKey, setRemindingKey] = useState<string | null>(null);
+    const [markingPaidKey, setMarkingPaidKey] = useState<string | null>(null);
+    const [pingingKey, setPingingKey] = useState<string | null>(null);
     const [expandedOwed, setExpandedOwed] = useState<Record<string, boolean>>({});
     const [expandedOwedToMe, setExpandedOwedToMe] = useState<Record<string, boolean>>({});
     const [expandedOffsets, setExpandedOffsets] = useState<Record<string, boolean>>({});
@@ -128,18 +132,6 @@ export function Dashboard() {
             if (typeof window === 'undefined') return;
             const params = new URLSearchParams(window.location.search);
             const action = params.get('action');
-
-            if (action === 'scan') {
-                setShowQrScanner(true);
-                const cleanUrl = new URL(window.location.href);
-                cleanUrl.searchParams.delete('action');
-                window.history.replaceState(
-                    {},
-                    '',
-                    cleanUrl.pathname + (cleanUrl.searchParams.toString() ? `?${cleanUrl.searchParams.toString()}` : '')
-                );
-                return;
-            }
 
             if (action === 'confirm-received') {
                 const from = params.get('from')?.trim() || '';
@@ -356,7 +348,6 @@ export function Dashboard() {
                     amount: e.amount,
                     timestamp: e.timestamp,
                     isSplitShare: false,
-                    badge: 'Personal',
                     paidBy: e.payee || activePerson,
                     totalBill: e.amount,
                 };
@@ -365,12 +356,11 @@ export function Dashboard() {
                 id: s.id,
                 expenseId: undefined as string | undefined,
                 userId: undefined as string | null | undefined,
-                description: `${s.description} (Your Share)`,
+                description: s.description,
                 category: s.category,
                 amount: s.myShare,
                 timestamp: s.timestamp,
                 isSplitShare: true,
-                badge: 'Split Share',
                 paidBy: s.paidBy,
                 totalBill: s.totalAmount,
             })),
@@ -429,59 +419,14 @@ export function Dashboard() {
         totalOffsetAmount,
     } = pairwiseBalances;
 
-    const handleScannedCreditorQr = (parsed: ParsedUpiQr) => {
-        setShowQrScanner(false);
-        const normalizedScannedUpi = parsed.upiId.trim().toLowerCase();
-
-        if (typeof navigator !== 'undefined' && navigator.clipboard) {
-            navigator.clipboard.writeText(parsed.upiId).catch(() => {});
-        }
-
-        const directoryMatch = peopleDetails.find(
-            (p) => p.upiId?.trim().toLowerCase() === normalizedScannedUpi
-        );
-
-        const matchedGroup =
-            groupedOwedList.find((g) => g.toUpiId?.trim().toLowerCase() === normalizedScannedUpi) ||
-            (directoryMatch
-                ? groupedOwedList.find(
-                      (g) => g.to.toLowerCase() === directoryMatch.name.toLowerCase()
-                  )
-                : undefined) ||
-            (parsed.payeeName
-                ? groupedOwedList.find((g) =>
-                      parsed.payeeName!.toLowerCase().includes(g.to.toLowerCase())
-                  )
-                : undefined);
-
-        if (matchedGroup) {
-            const isMulti = matchedGroup.allSplits.length > 1;
-            setPaymentSettlement({
-                to: matchedGroup.to,
-                from: activePerson,
-                splitId: isMulti ? undefined : matchedGroup.youOweSplits[0]?.splitId,
-                splitIds: isMulti ? matchedGroup.allSplits.map((s) => s.splitId) : undefined,
-                amount: parsed.amount || matchedGroup.netAmount,
-                toUpiId: parsed.upiId,
-                description: matchedGroup.hasMutualOffset
-                    ? `Net after ₹${matchedGroup.offsetAmount.toLocaleString('en-IN')} offset (${matchedGroup.allSplits.length} splits)`
-                    : isMulti
-                      ? `Consolidated payoff (${matchedGroup.allSplits.length} splits)`
-                      : matchedGroup.youOweSplits[0]?.description || 'Split due',
-            });
-            showToast(`Matched pending due to ${matchedGroup.to} • Copied UPI ID`, 'qr_code_scanner');
-            return;
-        }
-
-        setPaymentSettlement({
-            to: directoryMatch?.name || parsed.payeeName || parsed.upiId,
-            from: activePerson,
-            amount: parsed.amount || 0,
-            toUpiId: parsed.upiId,
-            description: parsed.note || 'Scanned UPI QR',
-        });
-        showToast(`Scanned & copied UPI ID: ${parsed.upiId}`, 'qr_code_scanner');
-    };
+    const receivablesAwaitingVerifyCount = useMemo(
+        () => groupedOwedToMeList.filter((g) => g.paymentSentCount > 0).length,
+        [groupedOwedToMeList]
+    );
+    const payablesAwaitingConfirmCount = useMemo(
+        () => groupedOwedList.filter((g) => g.paymentSentCount > 0).length,
+        [groupedOwedList]
+    );
 
     const resolveSplitId = (splitId: string): string => {
         if (!splitId.startsWith('offline_')) return splitId;
@@ -557,6 +502,82 @@ export function Dashboard() {
             showToast(`Failed to settle: ${String(err)}`, 'error');
         } finally {
             setSettlingKey(null);
+        }
+    };
+
+    const handleMarkPaid = async ({
+        key,
+        splitIds,
+        toPerson,
+        toUserId,
+        amount,
+        description,
+    }: {
+        key: string;
+        splitIds: string[];
+        toPerson: string;
+        toUserId?: string | null;
+        amount: number;
+        description?: string;
+    }) => {
+        if (markingPaidKey) return;
+        setMarkingPaidKey(key);
+        try {
+            await triggerMarkPaymentSent({
+                mutateAsync: markPaymentSentMutation.mutateAsync,
+                showToast,
+                from: activePerson,
+                to: toPerson,
+                amount,
+                description,
+                splitIds,
+                toUserId,
+                requestedBy: claimedPerson || activePerson,
+                peopleDetails,
+                resolveSplitId,
+                resolveUserId,
+            });
+        } finally {
+            setMarkingPaidKey(null);
+        }
+    };
+
+    const handlePingCreditor = async ({
+        key,
+        splitIds,
+        toPerson,
+        toUserId,
+        amount,
+        description,
+        needsUpi,
+    }: {
+        key: string;
+        splitIds: string[];
+        toPerson: string;
+        toUserId?: string | null;
+        amount: number;
+        description?: string;
+        needsUpi?: boolean;
+    }) => {
+        if (pingingKey) return;
+        setPingingKey(key);
+        try {
+            await triggerPingCreditor({
+                showToast,
+                from: activePerson,
+                to: toPerson,
+                amount,
+                description,
+                splitIds,
+                toUserId,
+                requestedBy: claimedPerson || activePerson,
+                needsUpi,
+                peopleDetails,
+                resolveSplitId,
+                resolveUserId,
+            });
+        } finally {
+            setPingingKey(null);
         }
     };
 
@@ -820,11 +841,22 @@ export function Dashboard() {
                                 ₹{totalOwedToYou.toLocaleString('en-IN')}
                             </p>
                             <p className="text-[11px] text-on-surface-variant truncate mt-0.5">
-                                {groupedOwedToMeList.length > 0
-                                    ? `From ${groupedOwedToMeList.length} ${groupedOwedToMeList.length === 1 ? 'person' : 'people'}`
-                                    : totalOffsetAmount > 0
-                                      ? `Nothing due (₹${totalOffsetAmount.toLocaleString('en-IN')} offset)`
-                                      : 'Nothing pending'}
+                                {groupedOwedToMeList.length > 0 ? (
+                                    <>
+                                        From {groupedOwedToMeList.length}{' '}
+                                        {groupedOwedToMeList.length === 1 ? 'person' : 'people'}
+                                        {receivablesAwaitingVerifyCount > 0 && (
+                                            <span className="text-status-awaiting-text font-semibold">
+                                                {' '}
+                                                • {receivablesAwaitingVerifyCount} to verify
+                                            </span>
+                                        )}
+                                    </>
+                                ) : totalOffsetAmount > 0 ? (
+                                    `Nothing due (₹${totalOffsetAmount.toLocaleString('en-IN')} offset)`
+                                ) : (
+                                    'Nothing pending'
+                                )}
                             </p>
                         </div>
                     )}
@@ -860,11 +892,22 @@ export function Dashboard() {
                                 ₹{totalYouOwe.toLocaleString('en-IN')}
                             </p>
                             <p className="text-[11px] text-on-surface-variant truncate mt-0.5">
-                                {groupedOwedList.length > 0
-                                    ? `To ${groupedOwedList.length} ${groupedOwedList.length === 1 ? 'person' : 'people'}`
-                                    : totalOffsetAmount > 0
-                                      ? `All cleared (₹${totalOffsetAmount.toLocaleString('en-IN')} offset)`
-                                      : 'All cleared'}
+                                {groupedOwedList.length > 0 ? (
+                                    <>
+                                        To {groupedOwedList.length}{' '}
+                                        {groupedOwedList.length === 1 ? 'person' : 'people'}
+                                        {payablesAwaitingConfirmCount > 0 && (
+                                            <span className="text-status-awaiting-text font-semibold">
+                                                {' '}
+                                                • {payablesAwaitingConfirmCount} sent
+                                            </span>
+                                        )}
+                                    </>
+                                ) : totalOffsetAmount > 0 ? (
+                                    `All cleared (₹${totalOffsetAmount.toLocaleString('en-IN')} offset)`
+                                ) : (
+                                    'All cleared'
+                                )}
                             </p>
                         </div>
                     )}
@@ -1059,83 +1102,6 @@ export function Dashboard() {
                 </button>
             </div>
 
-            {/* Camera QR Scanner Quick Action */}
-            {canAddExpense && (
-                <button
-                    type="button"
-                    onClick={() => {
-                        triggerHaptic('light');
-                        setShowQrScanner(true);
-                    }}
-                    className="w-full px-3.5 py-2.5 rounded-2xl bg-primary/5 border border-primary/25 hover:border-primary/45 shadow-[0_1px_3px_rgba(15,23,42,0.04)] flex items-center justify-between gap-2.5 active:scale-[0.99] transition-[border-color,transform] cursor-pointer group"
-                >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                            <AppIcon name="qr_code_scanner" className="text-[18px]" />
-                        </div>
-                        <div className="text-left min-w-0">
-                            <span className="text-xs font-bold text-on-surface block truncate">
-                                Scan QR Code
-                            </span>
-                            <span className="text-[11px] text-on-surface-variant block truncate">
-                                Scan friend&apos;s UPI QR to settle or room QR to join
-                            </span>
-                        </div>
-                    </div>
-                    <AppIcon name="photo_camera" className="text-[18px] text-primary group-hover:translate-x-0.5 transition-transform shrink-0" />
-                </button>
-            )}
-
-            {/* Quick Link to Dedicated /analytics Route */}
-            <button
-                type="button"
-                onClick={() => {
-                    triggerHaptic('light');
-                    setActiveTab('analytics');
-                }}
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-surface-card border border-border-subtle hover:border-primary/40 shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex items-center justify-between gap-2.5 active:scale-[0.99] transition-[border-color,transform] cursor-pointer group"
-            >
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-status-settled-bg text-primary flex items-center justify-center shrink-0">
-                        <AppIcon name="analytics" className="text-[18px]" />
-                    </div>
-                    <div className="text-left min-w-0">
-                        <span className="text-xs font-bold text-on-surface block truncate">
-                            See Where Your Money Goes
-                        </span>
-                        <span className="text-[11px] text-on-surface-variant block truncate">
-                            Category donut, daily burn &amp; monthly spend insights
-                        </span>
-                    </div>
-                </div>
-                <AppIcon name="arrow_forward" className="text-[18px] text-primary group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
-
-            {/* Quick Link to Cross-Room Personal Ledger */}
-            <button
-                type="button"
-                onClick={() => {
-                    triggerHaptic('light');
-                    setActiveTab('personal');
-                }}
-                className="w-full px-3.5 py-2.5 rounded-2xl bg-surface-card border border-border-subtle hover:border-secondary/40 shadow-[0_1px_3px_rgba(15,23,42,0.05)] flex items-center justify-between gap-2.5 active:scale-[0.99] transition-[border-color,transform] cursor-pointer group"
-            >
-                <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-xl bg-secondary/12 text-secondary flex items-center justify-center shrink-0">
-                        <AppIcon name="account_balance_wallet" className="text-[18px]" />
-                    </div>
-                    <div className="text-left min-w-0">
-                        <span className="text-xs font-bold text-on-surface block truncate">
-                            Personal Ledger Across All Rooms
-                        </span>
-                        <span className="text-[11px] text-on-surface-variant block truncate">
-                            View combined expenses, edit &amp; categorize across rooms
-                        </span>
-                    </div>
-                </div>
-                <AppIcon name="arrow_forward" className="text-[18px] text-secondary group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
-
             {/* Compact Web Push Opt-In Banner */}
             {showPushOptInCard && (
                 <div className="bg-surface-card border border-border-subtle rounded-2xl p-3.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2">
@@ -1228,128 +1194,197 @@ export function Dashboard() {
                         </div>
                     </div>
 
-                    {/* What you owe (Pairwise Netted) */}
+                    {/* What you owe (Pairwise Netted - DESIGN.md Clean FinTech Card) */}
                     {groupedOwedList.map((group, idx) => {
                         const isMulti = group.allSplits.length > 1;
                         const isExpanded = !!expandedOwed[group.to];
                         const shouldAnimate = shouldAnimateCard(`owe-${group.to}`);
-                        const netSubtitle = group.hasMutualOffset
-                            ? `Net after ₹${group.offsetAmount.toLocaleString('en-IN')} offset (₹${group.grossIOwe.toLocaleString('en-IN')} - ₹${group.grossOwedToMe.toLocaleString('en-IN')})`
-                            : group.youOweSplits.length > 1
-                              ? group.youOweSplits.map((s) => s.description).join(', ')
-                              : `For ${group.youOweSplits[0]?.description || 'Split due'}`;
+                        const primaryDesc =
+                            group.youOweSplits.length > 1
+                                ? `${group.youOweSplits[0]?.description || 'Split'} +${group.youOweSplits.length - 1} more`
+                                : group.youOweSplits[0]?.description || 'Split due';
+                        const metaChips = [
+                            isMulti ? `${group.allSplits.length} splits` : null,
+                            group.hasMutualOffset
+                                ? `₹${group.offsetAmount.toLocaleString('en-IN')} offset`
+                                : null,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ');
 
                         return (
                             <div
                                 key={`owe-group-${group.to}-${idx}`}
                                 style={{ animationDelay: shouldAnimate ? `${Math.min(idx * 38, 240)}ms` : undefined }}
-                                className={`bg-surface-container-lowest p-3.5 rounded-2xl shadow-xs border border-outline-variant/30 space-y-3 ${shouldAnimate ? 'animate-card-enter' : ''}`}
+                                className={`bg-surface-card p-3.5 rounded-2xl border shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5 ${
+                                    group.paymentSentCount > 0
+                                        ? 'border-status-awaiting-text/40'
+                                        : 'border-border-subtle'
+                                } ${shouldAnimate ? 'animate-card-enter' : ''}`}
                             >
-                                {/* Top Details Row: Avatar + Name + Subtitle (Left), Amount + Chevron (Right) */}
-                                <div className="flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-3 min-w-0">
-                                        <Avatar name={group.to} size="md" />
-                                        <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                <h4 className="font-bold text-sm text-on-surface truncate">
-                                                    Pay {group.to}
-                                                </h4>
-                                                {isMulti && (
-                                                    <span className="px-2 py-0.5 rounded-full bg-secondary-fixed/60 text-on-secondary-fixed text-[10px] font-bold shrink-0">
-                                                        {group.allSplits.length} splits
-                                                    </span>
-                                                )}
-                                                {group.hasMutualOffset && (
-                                                    <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold shrink-0">
-                                                        ₹{group.offsetAmount.toLocaleString('en-IN')} offset
-                                                    </span>
-                                                )}
-                                                {group.paymentSentCount > 0 && (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-[10px] font-bold shrink-0">
-                                                        <AppIcon name="hourglass_top" className="text-[12px]" />
-                                                        <span>
-                                                            {group.allPaymentSent
-                                                                ? 'Paid · Awaiting Confirm'
-                                                                : `${group.paymentSentCount}/${group.youOweSplits.length} Sent`}
-                                                        </span>
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-on-surface-variant truncate mt-0.5">
-                                                {netSubtitle}
-                                            </p>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                        <span className="font-bold text-base sm:text-lg text-error font-mono tracking-tight">
-                                            ₹{group.netAmount.toLocaleString('en-IN')}
-                                        </span>
-                                        {isMulti && (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setExpandedOwed((prev) => ({
-                                                        ...prev,
-                                                        [group.to]: !prev[group.to],
-                                                    }))
-                                                }
-                                                className="w-7 h-7 rounded-lg text-on-surface-variant hover:bg-surface-container-high flex items-center justify-center transition-colors cursor-pointer"
-                                                title={isExpanded ? 'Collapse breakdown' : 'Expand breakdown'}
-                                            >
-                                                <AppIcon
-                                                    name={isExpanded ? 'expand_less' : 'expand_more'}
-                                                    className="text-[20px]"
-                                                />
-                                            </button>
+                                {/* Row 1: Single Status Pill + Subtle Context + Expand */}
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        {group.paymentSentCount > 0 ? (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text text-[10px] leading-none font-mono font-semibold uppercase tracking-[0.04em] shrink-0">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text animate-pulse" />
+                                                <span>
+                                                    {group.allPaymentSent
+                                                        ? 'Awaiting Confirm'
+                                                        : `${group.paymentSentCount}/${group.youOweSplits.length} Sent`}
+                                                </span>
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text text-[10px] leading-none font-mono font-semibold uppercase tracking-[0.04em] shrink-0">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
+                                                <span>You Owe</span>
+                                            </span>
+                                        )}
+                                        {metaChips && (
+                                            <span className="text-[11px] font-mono text-on-surface-variant truncate">
+                                                {metaChips}
+                                            </span>
                                         )}
                                     </div>
+                                    {isMulti && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setExpandedOwed((prev) => ({
+                                                    ...prev,
+                                                    [group.to]: !prev[group.to],
+                                                }))
+                                            }
+                                            className="w-6 h-6 rounded-md text-on-surface-variant hover:bg-surface-card-subtle flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                            title={isExpanded ? 'Hide breakdown' : 'View splits'}
+                                            aria-label={isExpanded ? 'Hide breakdown' : 'View splits'}
+                                        >
+                                            <AppIcon
+                                                name={isExpanded ? 'expand_less' : 'expand_more'}
+                                                className="text-[18px]"
+                                            />
+                                        </button>
+                                    )}
                                 </div>
 
-                                {/* Consolidated Breakdown Sub-list (if expanded) */}
+                                {/* Row 2: Counterparty Identity & Tabular Net Amount (Tap for Payment Details Sheet) */}
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        triggerHaptic('light');
+                                        setPaymentSettlement({
+                                            to: group.to,
+                                            from: activePerson,
+                                            splitId: isMulti ? undefined : group.youOweSplits[0]?.splitId,
+                                            splitIds: isMulti ? group.allSplits.map((s) => s.splitId) : undefined,
+                                            amount: group.netAmount,
+                                            toUpiId: group.toUpiId,
+                                            upiIntent: group.upiIntent,
+                                            isPaymentSent: group.allPaymentSent,
+                                            description: group.hasMutualOffset
+                                                ? `Net after ₹${group.offsetAmount.toLocaleString('en-IN')} offset (${group.allSplits.length} splits)`
+                                                : isMulti
+                                                  ? `Consolidated payoff (${group.allSplits.length} splits)`
+                                                  : group.youOweSplits[0]?.description || 'Split due',
+                                        });
+                                    }}
+                                    className="w-full text-left flex items-center justify-between gap-3 rounded-xl -mx-1.5 px-1.5 py-1 hover:bg-surface-card-subtle/80 transition-colors cursor-pointer group/row"
+                                    title={`View payment details & UPI info for ${group.to}`}
+                                >
+                                    <div className="flex items-center gap-2.5 min-w-0">
+                                        <Avatar name={group.to} size="md" />
+                                        <div className="min-w-0">
+                                            <h4 className="font-semibold text-[15px] text-on-surface truncate leading-snug">
+                                                {group.to}
+                                            </h4>
+                                            <p className="text-xs text-on-surface-variant truncate">
+                                                {primaryDesc}
+                                            </p>
+                                            <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-primary/90 mt-0.5">
+                                                <span className="truncate max-w-[190px]">
+                                                    {group.toUpiId
+                                                        ? `UPI: ${group.toUpiId} · Details`
+                                                        : 'Tap for payment details'}
+                                                </span>
+                                                <AppIcon
+                                                    name="chevron_right"
+                                                    className="text-[14px] shrink-0 opacity-70 group-hover/row:translate-x-0.5 transition-transform"
+                                                />
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <span className="text-[18px] font-bold text-negative font-mono tabular-nums tracking-tight shrink-0">
+                                        -₹{group.netAmount.toLocaleString('en-IN')}
+                                    </span>
+                                </button>
+
+                                {/* Optional Expanded Breakdown */}
                                 {isMulti && isExpanded && (
-                                    <div className="pt-2 border-t border-outline-variant/15 space-y-1.5">
-                                        <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block px-1">
-                                            {group.hasMutualOffset
-                                                ? 'Pairwise Netting Breakdown'
-                                                : 'Included Splits Breakdown'}
-                                        </span>
+                                    <div className="pt-2 border-t border-border-subtle space-y-1.5">
                                         {group.youOweSplits.map((s, subIdx) => (
                                             <div
                                                 key={`owed-sub-${s.splitId}-${subIdx}`}
-                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-surface-container-low border border-outline-variant/15"
+                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-surface-canvas border border-border-subtle"
                                             >
-                                                <span className="text-on-surface truncate font-medium pr-2">
-                                                    {s.description}
-                                                </span>
-                                                <div className="flex items-center gap-2 shrink-0">
-                                                    <span className="font-mono text-error font-bold">
-                                                        {group.hasMutualOffset ? '+' : ''}₹{s.amount.toLocaleString('en-IN')}
+                                                <div className="flex items-center gap-1.5 min-w-0 pr-2">
+                                                    <span
+                                                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                                            s.status === 'PAYMENT_SENT'
+                                                                ? 'bg-status-awaiting-text'
+                                                                : 'bg-tertiary'
+                                                        }`}
+                                                    />
+                                                    <span className="text-on-surface truncate font-medium">
+                                                        {s.description}
                                                     </span>
-                                                    {s.status === 'PAYMENT_SENT' && (
-                                                        <span className="px-2 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text text-[10px] font-bold font-mono">
-                                                            Confirming
-                                                        </span>
-                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-2 shrink-0">
+                                                    <span className="font-mono tabular-nums text-negative font-semibold">
+                                                        ₹{s.amount.toLocaleString('en-IN')}
+                                                    </span>
                                                     {!group.hasMutualOffset && canSettle && (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => {
-                                                                setPaymentSettlement({
-                                                                    to: group.to,
-                                                                    from: activePerson,
-                                                                    splitId: s.splitId,
-                                                                    amount: s.amount,
-                                                                    toUpiId: s.toUpiId ?? group.toUpiId,
-                                                                    upiIntent: s.upiIntent,
-                                                                    description: s.description,
-                                                                    isPaymentSent: s.status === 'PAYMENT_SENT',
-                                                                });
-                                                            }}
-                                                            className="px-2.5 py-1 rounded-lg bg-surface-container-high text-primary hover:bg-primary/10 text-[11px] font-bold cursor-pointer transition-colors"
-                                                        >
-                                                            {s.status === 'PAYMENT_SENT' ? 'View' : 'Pay'}
-                                                        </button>
+                                                        <div className="flex items-center gap-1.5">
+                                                            {s.status !== 'PAYMENT_SENT' && (
+                                                                <button
+                                                                    type="button"
+                                                                    disabled={markingPaidKey !== null}
+                                                                    onClick={() =>
+                                                                        void handleMarkPaid({
+                                                                            key: `owe_sub_${s.splitId}`,
+                                                                            splitIds: [s.splitId],
+                                                                            toPerson: group.to,
+                                                                            toUserId: s.toUserId,
+                                                                            amount: s.amount,
+                                                                            description: s.description,
+                                                                        })
+                                                                    }
+                                                                    className="px-2 py-0.5 rounded-md bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary border border-primary/20 text-[11px] font-semibold cursor-pointer transition-colors disabled:opacity-50"
+                                                                    title={`Mark ₹${s.amount} as paid to ${group.to}`}
+                                                                >
+                                                                    {markingPaidKey === `owe_sub_${s.splitId}`
+                                                                        ? '...'
+                                                                        : 'Mark Paid'}
+                                                                </button>
+                                                            )}
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => {
+                                                                    setPaymentSettlement({
+                                                                        to: group.to,
+                                                                        from: activePerson,
+                                                                        splitId: s.splitId,
+                                                                        amount: s.amount,
+                                                                        toUpiId: s.toUpiId ?? group.toUpiId,
+                                                                        upiIntent: s.upiIntent,
+                                                                        description: s.description,
+                                                                        isPaymentSent: s.status === 'PAYMENT_SENT',
+                                                                    });
+                                                                }}
+                                                                className="px-2 py-0.5 rounded-md bg-surface-card border border-border-subtle text-secondary hover:border-secondary text-[11px] font-semibold cursor-pointer transition-colors"
+                                                            >
+                                                                {s.status === 'PAYMENT_SENT' ? 'Sent' : 'Details'}
+                                                            </button>
+                                                        </div>
                                                     )}
                                                 </div>
                                             </div>
@@ -1357,12 +1392,12 @@ export function Dashboard() {
                                         {group.counterSplits.map((s, subIdx) => (
                                             <div
                                                 key={`owed-offset-sub-${s.splitId}-${subIdx}`}
-                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-status-settled-bg/40 border border-primary/20"
+                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-status-settled-bg/35 border border-primary/15"
                                             >
                                                 <span className="text-on-surface truncate font-medium pr-2">
-                                                    Offset: {s.description} ({s.from} owes you)
+                                                    Offset: {s.description}
                                                 </span>
-                                                <span className="font-mono text-primary font-bold shrink-0">
+                                                <span className="font-mono tabular-nums text-primary font-semibold shrink-0">
                                                     -₹{s.amount.toLocaleString('en-IN')}
                                                 </span>
                                             </div>
@@ -1370,78 +1405,147 @@ export function Dashboard() {
                                     </div>
                                 )}
 
-                                {/* Debtor Status Banner when marked paid */}
-                                {group.allPaymentSent && (
-                                    <div className="px-2.5 py-2 rounded-xl bg-status-awaiting-bg/70 border border-status-awaiting-text/20 text-[11px] font-medium text-status-awaiting-text flex items-center gap-1.5">
-                                        <AppIcon name="hourglass_top" className="text-[14px] shrink-0" />
-                                        <span className="truncate">
-                                            Payment marked sent — waiting for <strong>{group.to}</strong> to validate &amp; confirm.
-                                        </span>
-                                    </div>
-                                )}
-
-                                {/* Action Row / Footer */}
-                                <div className="pt-2 border-t border-outline-variant/15 flex items-center justify-between gap-2">
-                                    {group.toUpiId ? (
-                                        <span className="text-[11px] text-on-surface-variant font-mono truncate">
-                                            UPI: {group.toUpiId}
-                                        </span>
-                                    ) : (
-                                        <span className="text-[11px] text-on-surface-variant/80 truncate">
-                                            No UPI saved — scan {group.to}&apos;s QR
-                                        </span>
-                                    )}
-
+                                {/* Row 3: Primary Action Bar (DESIGN.md Section 6.2) */}
+                                <div className="pt-2.5 border-t border-border-subtle">
                                     {canSettle ? (
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setPaymentSettlement({
-                                                    to: group.to,
-                                                    from: activePerson,
-                                                    splitId: isMulti ? undefined : group.youOweSplits[0]?.splitId,
-                                                    splitIds: isMulti ? group.allSplits.map((s) => s.splitId) : undefined,
-                                                    amount: group.netAmount,
-                                                    toUpiId: group.toUpiId,
-                                                    upiIntent: group.upiIntent,
-                                                    isPaymentSent: group.allPaymentSent,
-                                                    description: group.hasMutualOffset
-                                                        ? `Net after ₹${group.offsetAmount.toLocaleString('en-IN')} offset (${group.allSplits.length} splits)`
-                                                        : isMulti
-                                                          ? `Consolidated payoff (${group.allSplits.length} splits)`
-                                                          : group.youOweSplits[0]?.description || 'Split due',
-                                                });
-                                            }}
-                                            className={`h-9 px-3.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer active:scale-[0.99] shrink-0 ${
-                                                group.allPaymentSent
-                                                    ? 'bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 hover:opacity-90'
-                                                    : 'bg-primary text-on-primary shadow-xs hover:bg-primary/90'
-                                            }`}
-                                        >
-                                            <AppIcon
-                                                name={
-                                                    group.allPaymentSent
-                                                        ? 'hourglass_top'
-                                                        : group.upiIntent || group.toUpiId
-                                                          ? 'qr_code_2'
-                                                          : 'qr_code_scanner'
-                                                }
-                                                className="text-[16px]"
-                                            />
-                                            <span>
-                                                {group.allPaymentSent
-                                                    ? 'Awaiting Confirm'
-                                                    : group.upiIntent || group.toUpiId
-                                                      ? group.hasMutualOffset
-                                                          ? 'Pay Net QR'
-                                                          : isMulti
-                                                            ? 'Pay All QR'
-                                                            : 'Pay via QR'
-                                                      : 'Scan & Pay'}
-                                            </span>
-                                        </button>
+                                        (() => {
+                                            const detailDesc = group.hasMutualOffset
+                                                ? `Net after ₹${group.offsetAmount.toLocaleString('en-IN')} offset (${group.allSplits.length} splits)`
+                                                : isMulti
+                                                  ? `Consolidated payoff (${group.allSplits.length} splits)`
+                                                  : group.youOweSplits[0]?.description || 'Split due';
+                                            const pingKey = `ping_owe_${group.to}`;
+                                            const isPinging = pingingKey === pingKey;
+
+                                            return group.allPaymentSent ? (
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            openDebtorWhatsAppMessage({
+                                                                from: activePerson,
+                                                                to: group.to,
+                                                                amount: group.netAmount,
+                                                                description: detailDesc,
+                                                                toUpiId: group.toUpiId,
+                                                                isPaymentSent: true,
+                                                            })
+                                                        }
+                                                        className="w-9 h-9 rounded-lg bg-surface-card-subtle hover:bg-[#25D366]/10 border border-border-subtle flex items-center justify-center transition-colors cursor-pointer active:scale-95 shrink-0"
+                                                        title={`Message ${group.to} on WhatsApp`}
+                                                        aria-label={`Message ${group.to} on WhatsApp`}
+                                                    >
+                                                        <AppIcon name="chat" className="text-[17px] text-[#25D366]" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setPaymentSettlement({
+                                                                to: group.to,
+                                                                from: activePerson,
+                                                                splitId: isMulti ? undefined : group.youOweSplits[0]?.splitId,
+                                                                splitIds: isMulti ? group.allSplits.map((s) => s.splitId) : undefined,
+                                                                amount: group.netAmount,
+                                                                toUpiId: group.toUpiId,
+                                                                upiIntent: group.upiIntent,
+                                                                isPaymentSent: true,
+                                                                description: detailDesc,
+                                                            });
+                                                        }}
+                                                        className="flex-1 h-9 px-3 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25"
+                                                    >
+                                                        <AppIcon name="hourglass_top" className="text-[16px]" />
+                                                        <span>Awaiting Confirm · Details</span>
+                                                    </button>
+                                                </div>
+                                            ) : (
+                                                <div className="flex items-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            openDebtorWhatsAppMessage({
+                                                                from: activePerson,
+                                                                to: group.to,
+                                                                amount: group.netAmount,
+                                                                description: detailDesc,
+                                                                toUpiId: group.toUpiId,
+                                                                isPaymentSent: false,
+                                                            })
+                                                        }
+                                                        className="w-9 h-9 rounded-lg bg-surface-card-subtle hover:bg-[#25D366]/10 border border-border-subtle flex items-center justify-center transition-colors cursor-pointer active:scale-95 shrink-0"
+                                                        title={`Message ${group.to} on WhatsApp`}
+                                                        aria-label={`Message ${group.to} on WhatsApp`}
+                                                    >
+                                                        <AppIcon name="chat" className="text-[17px] text-[#25D366]" />
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        disabled={pingingKey !== null}
+                                                        onClick={() => {
+                                                            const pendingYouOwe = group.youOweSplits.filter(
+                                                                (s) => s.status !== 'PAYMENT_SENT'
+                                                            );
+                                                            const firstToUserId = pendingYouOwe.find((s) => s.toUserId)?.toUserId;
+                                                            void handlePingCreditor({
+                                                                key: pingKey,
+                                                                splitIds: pendingYouOwe.map((s) => s.splitId),
+                                                                toPerson: group.to,
+                                                                toUserId: firstToUserId,
+                                                                amount: group.netAmount,
+                                                                description: detailDesc,
+                                                                needsUpi: !group.toUpiId,
+                                                            });
+                                                        }}
+                                                        className="w-9 h-9 rounded-lg bg-surface-card-subtle hover:bg-status-pending-bg text-tertiary border border-border-subtle flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 active:scale-95 shrink-0"
+                                                        title={`Send push notification to ${group.to} about this payment`}
+                                                        aria-label={`Notify ${group.to} in SplitNest`}
+                                                    >
+                                                        <AppIcon
+                                                            name={isPinging ? 'hourglass_top' : 'notifications_active'}
+                                                            className="text-[17px]"
+                                                        />
+                                                    </button>
+
+                                                    <button
+                                                        type="button"
+                                                        disabled={markingPaidKey !== null}
+                                                        onClick={() => {
+                                                            const pendingYouOwe = group.youOweSplits.filter(
+                                                                (s) => s.status !== 'PAYMENT_SENT'
+                                                            );
+                                                            const firstToUserId = pendingYouOwe.find((s) => s.toUserId)?.toUserId;
+                                                            void handleMarkPaid({
+                                                                key: `owe_group_${group.to}`,
+                                                                splitIds: pendingYouOwe.map((s) => s.splitId),
+                                                                toPerson: group.to,
+                                                                toUserId: firstToUserId,
+                                                                amount: group.netAmount,
+                                                                description: detailDesc,
+                                                            });
+                                                        }}
+                                                        className="flex-1 h-9 px-3 rounded-lg bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary border border-primary/20 text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.98] whitespace-nowrap disabled:opacity-50"
+                                                        title={`Already paid ₹${group.netAmount.toLocaleString('en-IN')}? Notify ${group.to} to confirm`}
+                                                    >
+                                                        <AppIcon
+                                                            name={
+                                                                markingPaidKey === `owe_group_${group.to}`
+                                                                    ? 'hourglass_top'
+                                                                    : 'check_circle'
+                                                            }
+                                                            className="text-[16px]"
+                                                        />
+                                                        <span>
+                                                            {markingPaidKey === `owe_group_${group.to}`
+                                                                ? 'Marking...'
+                                                                : 'Mark Paid'}
+                                                        </span>
+                                                    </button>
+                                                </div>
+                                            );
+                                        })()
                                     ) : (
-                                        <span className="text-[10px] font-mono font-semibold text-on-surface-variant shrink-0">
+                                        <span className="text-[11px] font-mono text-on-surface-variant block text-center">
                                             Archived (Read-Only)
                                         </span>
                                     )}
@@ -1493,16 +1597,23 @@ export function Dashboard() {
                         </button>
                     )}
 
-                    {/* What others owe you (Creditor: Pairwise Netted) */}
+                    {/* What others owe you (Creditor: Pairwise Netted - DESIGN.md Clean FinTech Card) */}
                     {groupedOwedToMeList.map((group, idx) => {
                         const isMulti = group.allSplits.length > 1;
                         const isExpanded = !!expandedOwedToMe[group.from];
                         const shouldAnimate = shouldAnimateCard(`owed-to-me-${group.from}`);
-                        const netSubtitle = group.hasMutualOffset
-                            ? `Net after ₹${group.offsetAmount.toLocaleString('en-IN')} offset (₹${group.grossOwedToMe.toLocaleString('en-IN')} - ₹${group.grossIOwe.toLocaleString('en-IN')})`
-                            : group.owedToMeSplits.length > 1
-                              ? group.owedToMeSplits.map((s) => s.description).join(', ')
-                              : `For ${group.owedToMeSplits[0]?.description || 'Split due'}`;
+                        const primaryDesc =
+                            group.owedToMeSplits.length > 1
+                                ? `${group.owedToMeSplits[0]?.description || 'Split'} +${group.owedToMeSplits.length - 1} more`
+                                : group.owedToMeSplits[0]?.description || 'Split due';
+                        const metaChips = [
+                            isMulti ? `${group.allSplits.length} splits` : null,
+                            group.hasMutualOffset
+                                ? `₹${group.offsetAmount.toLocaleString('en-IN')} offset`
+                                : null,
+                        ]
+                            .filter(Boolean)
+                            .join(' · ');
                         const resolvedRefs = group.allSplits.map((s) => ({
                             splitId: resolveSplitId(s.splitId),
                             from: s.from,
@@ -1513,97 +1624,102 @@ export function Dashboard() {
                             <div
                                 key={`owed-to-me-group-${group.from}-${idx}`}
                                 style={{ animationDelay: shouldAnimate ? `${Math.min(idx * 38, 240)}ms` : undefined }}
-                                className={`bg-surface-container-lowest p-3.5 rounded-2xl shadow-xs border border-outline-variant/30 space-y-3 ${shouldAnimate ? 'animate-card-enter' : ''}`}
+                                className={`bg-surface-card p-3.5 rounded-2xl border shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5 ${
+                                    group.paymentSentCount > 0
+                                        ? 'border-status-awaiting-text/45 ring-1 ring-status-awaiting-text/15'
+                                        : 'border-border-subtle'
+                                } ${shouldAnimate ? 'animate-card-enter' : ''}`}
                             >
-                                {/* Top Details Row: Avatar + Name + Subtitle (Left), Amount + Chevron (Right) */}
+                                {/* Row 1: Single Status Pill + Subtle Meta + Expand */}
+                                <div className="flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        {group.paymentSentCount > 0 ? (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text text-[10px] leading-none font-mono font-semibold uppercase tracking-[0.04em] shrink-0">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text animate-pulse" />
+                                                <span>
+                                                    {group.allPaymentSent
+                                                        ? 'Paid · Verify'
+                                                        : `${group.paymentSentCount}/${group.owedToMeSplits.length} Paid`}
+                                                </span>
+                                            </span>
+                                        ) : (
+                                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text text-[10px] leading-none font-mono font-semibold uppercase tracking-[0.04em] shrink-0">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-tertiary" />
+                                                <span>Not Paid</span>
+                                            </span>
+                                        )}
+                                        {metaChips && (
+                                            <span className="text-[11px] font-mono text-on-surface-variant truncate">
+                                                {metaChips}
+                                            </span>
+                                        )}
+                                    </div>
+                                    {isMulti && (
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setExpandedOwedToMe((prev) => ({
+                                                    ...prev,
+                                                    [group.from]: !prev[group.from],
+                                                }))
+                                            }
+                                            className="w-6 h-6 rounded-md text-on-surface-variant hover:bg-surface-card-subtle flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                                            title={isExpanded ? 'Hide breakdown' : 'View splits'}
+                                            aria-label={isExpanded ? 'Hide breakdown' : 'View splits'}
+                                        >
+                                            <AppIcon
+                                                name={isExpanded ? 'expand_less' : 'expand_more'}
+                                                className="text-[18px]"
+                                            />
+                                        </button>
+                                    )}
+                                </div>
+
+                                {/* Row 2: Debtor Identity & Tabular Net Amount */}
                                 <div className="flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-3 min-w-0">
+                                    <div className="flex items-center gap-2.5 min-w-0">
                                         <Avatar name={group.from} size="md" />
                                         <div className="min-w-0">
-                                            <div className="flex items-center gap-1.5 flex-wrap">
-                                                <h4 className="font-bold text-sm text-on-surface truncate">
-                                                    {group.from} owes you
-                                                </h4>
-                                                {isMulti && (
-                                                    <span className="px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold shrink-0">
-                                                        {group.allSplits.length} splits
-                                                    </span>
-                                                )}
-                                                {group.hasMutualOffset && (
-                                                    <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-bold shrink-0">
-                                                        ₹{group.offsetAmount.toLocaleString('en-IN')} offset
-                                                    </span>
-                                                )}
-                                                {group.paymentSentCount > 0 && (
-                                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 text-[10px] font-bold shrink-0">
-                                                        <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text animate-pulse" />
-                                                        <span>
-                                                            {group.allPaymentSent
-                                                                ? 'Marked Paid · Verify'
-                                                                : `${group.paymentSentCount}/${group.owedToMeSplits.length} Paid`}
-                                                        </span>
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <p className="text-xs text-on-surface-variant truncate mt-0.5">
-                                                {netSubtitle}
+                                            <h4 className="font-semibold text-[15px] text-on-surface truncate leading-snug">
+                                                {group.from} owes you
+                                            </h4>
+                                            <p className="text-xs text-on-surface-variant truncate">
+                                                {primaryDesc}
                                             </p>
                                         </div>
                                     </div>
-
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                        <span className="font-bold text-base sm:text-lg text-primary font-mono tracking-tight">
-                                            ₹{group.netAmount.toLocaleString('en-IN')}
-                                        </span>
-                                        {isMulti && (
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    setExpandedOwedToMe((prev) => ({
-                                                        ...prev,
-                                                        [group.from]: !prev[group.from],
-                                                    }))
-                                                }
-                                                className="w-7 h-7 rounded-lg text-on-surface-variant hover:bg-surface-container-high flex items-center justify-center transition-colors cursor-pointer"
-                                                title={isExpanded ? 'Collapse breakdown' : 'Expand breakdown'}
-                                            >
-                                                <AppIcon
-                                                    name={isExpanded ? 'expand_less' : 'expand_more'}
-                                                    className="text-[20px]"
-                                                />
-                                            </button>
-                                        )}
-                                    </div>
+                                    <span className="text-[18px] font-bold text-primary font-mono tabular-nums tracking-tight shrink-0">
+                                        +₹{group.netAmount.toLocaleString('en-IN')}
+                                    </span>
                                 </div>
 
-                                {/* Consolidated Breakdown Sub-list (if expanded) */}
+                                {/* Optional Expanded Breakdown */}
                                 {isMulti && isExpanded && (
-                                    <div className="pt-2 border-t border-outline-variant/15 space-y-1.5">
-                                        <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider block px-1">
-                                            {group.hasMutualOffset
-                                                ? 'Pairwise Netting Breakdown'
-                                                : 'Included Splits Breakdown'}
-                                        </span>
+                                    <div className="pt-2 border-t border-border-subtle space-y-1.5">
                                         {group.owedToMeSplits.map((s, subIdx) => (
                                             <div
                                                 key={`owed-to-me-sub-${s.splitId}-${subIdx}`}
-                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-surface-container-low border border-outline-variant/15"
+                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-surface-canvas border border-border-subtle"
                                             >
-                                                <span className="text-on-surface truncate font-medium pr-2">
-                                                    {s.description}
-                                                </span>
-                                                <div className="flex items-center gap-1.5 shrink-0">
-                                                    <span className="font-mono text-primary font-bold">
-                                                        {group.hasMutualOffset ? '+' : ''}₹{s.amount.toLocaleString('en-IN')}
+                                                <div className="flex items-center gap-1.5 min-w-0 pr-2">
+                                                    <span
+                                                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                                            s.status === 'PAYMENT_SENT'
+                                                                ? 'bg-status-awaiting-text'
+                                                                : 'bg-tertiary'
+                                                        }`}
+                                                    />
+                                                    <span className="text-on-surface truncate font-medium">
+                                                        {s.description}
                                                     </span>
-                                                    {s.status === 'PAYMENT_SENT' && (
-                                                        <span className="px-2 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text text-[10px] font-bold font-mono">
-                                                            Paid
-                                                        </span>
-                                                    )}
+                                                </div>
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                    <span className="font-mono tabular-nums text-primary font-semibold">
+                                                        ₹{s.amount.toLocaleString('en-IN')}
+                                                    </span>
                                                     {!group.hasMutualOffset && canSettle && (
                                                         <>
-                                                            {s.status === 'PAYMENT_SENT' ? (
+                                                            {s.status === 'PAYMENT_SENT' && (
                                                                 <button
                                                                     type="button"
                                                                     disabled={
@@ -1620,65 +1736,21 @@ export function Dashboard() {
                                                                             false
                                                                         )
                                                                     }
-                                                                    className="flex items-center p-1 rounded-md bg-surface-container hover:bg-error-container/40 text-on-surface-variant hover:text-negative transition-colors cursor-pointer disabled:opacity-50"
-                                                                    title={`Not received yet — reset ${s.description} to Pending`}
-                                                                    aria-label={`Not received from ${group.from} for ${s.description}`}
+                                                                    className="p-1 rounded-md text-on-surface-variant hover:text-negative hover:bg-error-container/40 transition-colors cursor-pointer disabled:opacity-50"
+                                                                    title={`Not received yet — reset ${s.description}`}
                                                                 >
-                                                                    <AppIcon name="undo" className="text-[15px]" />
-                                                                </button>
-                                                            ) : (
-                                                                <button
-                                                                    type="button"
-                                                                    disabled={
-                                                                        remindingKey === `${s.splitId}_${group.from}` ||
-                                                                        remindingKey === `group_${group.from}`
-                                                                    }
-                                                                    onClick={() =>
-                                                                        void handleRemindDebtor({
-                                                                            key: `${s.splitId}_${group.from}`,
-                                                                            splitIds: [s.splitId],
-                                                                            fromPerson: group.from,
-                                                                            toPerson: activePerson,
-                                                                        })
-                                                                    }
-                                                                    className="flex items-center p-1 rounded-md bg-status-awaiting-bg/80 text-status-awaiting-text hover:bg-status-awaiting-bg transition-colors cursor-pointer disabled:opacity-50"
-                                                                    title={`Send payment reminder to ${group.from} for ${s.description}`}
-                                                                    aria-label={`Remind ${group.from} for ${s.description}`}
-                                                                >
-                                                                    <AppIcon
-                                                                        name={
-                                                                            remindingKey === `${s.splitId}_${group.from}`
-                                                                                ? 'hourglass_top'
-                                                                                : 'notifications_active'
-                                                                        }
-                                                                        className="text-[15px]"
-                                                                    />
+                                                                    <AppIcon name="undo" className="text-[14px]" />
                                                                 </button>
                                                             )}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => {
-                                                                    setCollectSettlement({
-                                                                        debtorName: group.from,
-                                                                        amount: s.amount,
-                                                                        splitId: s.splitId,
-                                                                        description: s.description,
-                                                                    });
-                                                                }}
-                                                                className="flex items-center p-1 rounded-md bg-surface-container-high text-primary hover:bg-primary/10 transition-colors cursor-pointer"
-                                                                title="Show QR for this item"
-                                                            >
-                                                                <AppIcon name="qr_code_2" className="text-[15px]" />
-                                                            </button>
                                                             <button
                                                                 type="button"
                                                                 disabled={settlingKey === `${s.splitId}_${group.from}` || settlingKey === `multi_${group.from}`}
                                                                 onClick={() =>
                                                                     handleSettle(s.splitId, group.from, activePerson, s.fromUserId, s.toUserId)
                                                                 }
-                                                                className={`px-2 py-0.5 rounded-md text-[11px] font-bold cursor-pointer disabled:opacity-50 transition-colors ${
+                                                                className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer disabled:opacity-50 transition-colors ${
                                                                     s.status === 'PAYMENT_SENT'
-                                                                        ? 'bg-primary text-on-primary hover:bg-primary/90'
+                                                                        ? 'bg-primary text-on-primary'
                                                                         : 'bg-primary-fixed text-on-primary-fixed hover:bg-primary hover:text-on-primary'
                                                                 }`}
                                                             >
@@ -1692,12 +1764,12 @@ export function Dashboard() {
                                         {group.counterSplits.map((s, subIdx) => (
                                             <div
                                                 key={`owed-to-me-offset-sub-${s.splitId}-${subIdx}`}
-                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-xl bg-error-container/25 border border-error/20"
+                                                className="flex items-center justify-between text-xs py-1.5 px-2.5 rounded-lg bg-error-container/25 border border-negative/15"
                                             >
                                                 <span className="text-on-surface truncate font-medium pr-2">
-                                                    Offset: {s.description} (you owe {s.to})
+                                                    Offset: {s.description}
                                                 </span>
-                                                <span className="font-mono text-error font-bold shrink-0">
+                                                <span className="font-mono tabular-nums text-negative font-semibold shrink-0">
                                                     -₹{s.amount.toLocaleString('en-IN')}
                                                 </span>
                                             </div>
@@ -1705,19 +1777,9 @@ export function Dashboard() {
                                     </div>
                                 )}
 
-                                {/* Verification Callout when debtor marked payment sent */}
-                                {group.paymentSentCount > 0 && (
-                                    <div className="px-2.5 py-2 rounded-xl bg-status-awaiting-bg/70 border border-status-awaiting-text/20 text-[11px] font-medium text-status-awaiting-text flex items-center gap-1.5">
-                                        <AppIcon name="verified_user" className="text-[14px] shrink-0" />
-                                        <span className="truncate">
-                                            <strong>{group.from}</strong> marked payment sent — verify in your UPI app &amp; confirm.
-                                        </span>
-                                    </div>
-                                )}
-
-                                {/* Actions Row: Show QR, Remind & Confirm */}
+                                {/* Row 3: Clean Utility Icons + Spacious Primary Confirm CTA */}
                                 {canSettle ? (
-                                    <div className="pt-2 border-t border-outline-variant/15 flex items-center gap-1.5">
+                                    <div className="pt-2.5 border-t border-border-subtle flex items-center gap-2">
                                         <button
                                             type="button"
                                             onClick={() => {
@@ -1734,11 +1796,11 @@ export function Dashboard() {
                                                           : group.owedToMeSplits[0]?.description || 'Split due',
                                                 });
                                             }}
-                                            className="flex-1 h-9 px-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-outline-variant/30 cursor-pointer active:scale-[0.99] whitespace-nowrap"
-                                            title={`Show QR code to collect ₹${group.netAmount} from ${group.from}`}
+                                            className="w-9 h-9 rounded-lg bg-surface-card-subtle hover:bg-surface-container text-on-surface border border-border-subtle flex items-center justify-center transition-colors cursor-pointer active:scale-95 shrink-0"
+                                            title={`Show collect QR (₹${group.netAmount})`}
+                                            aria-label={`Show QR to collect from ${group.from}`}
                                         >
-                                            <AppIcon name="qr_code_2" className="text-[17px] text-primary" />
-                                            <span>Show QR</span>
+                                            <AppIcon name="qr_code_2" className="text-[18px] text-primary" />
                                         </button>
 
                                         {group.paymentSentCount > 0 ? (
@@ -1767,12 +1829,11 @@ export function Dashboard() {
                                                               false
                                                           )
                                                 }
-                                                className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-error-container/40 text-on-surface-variant hover:text-error text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-outline-variant/30 cursor-pointer disabled:opacity-50 active:scale-[0.99] shrink-0 whitespace-nowrap"
-                                                title={`Payment not received yet — reset status to Pending`}
-                                                aria-label={`Not received from ${group.from}`}
+                                                className="w-9 h-9 rounded-lg bg-surface-card-subtle hover:bg-error-container/50 text-on-surface-variant hover:text-negative border border-border-subtle flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 active:scale-95 shrink-0"
+                                                title={`Not received yet — reset ${group.from} to Unpaid`}
+                                                aria-label={`Reset ${group.from} to Unpaid`}
                                             >
-                                                <AppIcon name="undo" className="text-[15px]" />
-                                                <span>Unpaid</span>
+                                                <AppIcon name="undo" className="text-[17px]" />
                                             </button>
                                         ) : (
                                             <button
@@ -1788,8 +1849,8 @@ export function Dashboard() {
                                                         consolidatedCount: isMulti ? group.allSplits.length : undefined,
                                                     })
                                                 }
-                                                className="h-9 px-2.5 rounded-xl bg-status-awaiting-bg/85 hover:bg-status-awaiting-bg text-status-awaiting-text text-xs font-bold flex items-center justify-center gap-1 transition-colors border border-status-awaiting-text/25 cursor-pointer disabled:opacity-50 active:scale-[0.99] shrink-0 whitespace-nowrap"
-                                                title={`Send push payment reminder to ${group.from}`}
+                                                className="w-9 h-9 rounded-lg bg-surface-card-subtle hover:bg-status-pending-bg text-tertiary border border-border-subtle flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50 active:scale-95 shrink-0"
+                                                title={`Send payment reminder to ${group.from}`}
                                                 aria-label={`Remind ${group.from}`}
                                             >
                                                 <AppIcon
@@ -1798,11 +1859,8 @@ export function Dashboard() {
                                                             ? 'hourglass_top'
                                                             : 'notifications_active'
                                                     }
-                                                    className="text-[16px]"
+                                                    className="text-[17px]"
                                                 />
-                                                <span>
-                                                    {remindingKey === `group_${group.from}` ? 'Sending' : 'Remind'}
-                                                </span>
                                             </button>
                                         )}
 
@@ -1829,9 +1887,9 @@ export function Dashboard() {
                                                           group.allSplits[0].toUserId
                                                       )
                                             }
-                                            className={`flex-1 h-9 px-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50 cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+                                            className={`flex-1 h-9 px-3 rounded-lg text-xs font-bold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer active:scale-[0.98] whitespace-nowrap ${
                                                 group.paymentSentCount > 0
-                                                    ? 'bg-primary text-on-primary hover:bg-primary/90'
+                                                    ? 'bg-primary text-on-primary hover:bg-primary-dark shadow-2xs'
                                                     : 'bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary'
                                             }`}
                                             title={`Confirm receipt of ₹${group.netAmount} from ${group.from}`}
@@ -1840,11 +1898,11 @@ export function Dashboard() {
                                             <span>
                                                 {group.paymentSentCount > 0
                                                     ? isMulti
-                                                        ? 'Verify All'
+                                                        ? 'Verify & Confirm All'
                                                         : 'Verify & Confirm'
                                                     : isMulti
                                                       ? 'Confirm All'
-                                                      : 'Confirm'}
+                                                      : 'Confirm Receipt'}
                                             </span>
                                         </button>
                                     </div>
@@ -2010,20 +2068,21 @@ export function Dashboard() {
                     </button>
                 )}
 
-            {/* Recent Expenses List for Active Person */}
+            {/* Recent Expenses List for Active Person (DESIGN.md Section 6.3) */}
             <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2 px-1">
-                    <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-2 min-w-0">
                         <h2 className="text-base font-bold text-on-surface font-headline truncate">
                             Recent Spendings
                         </h2>
                         {isDataLoading ? (
-                            <span className="inline-block h-3 w-28 rounded bg-outline-variant/25 animate-pulse mt-1" />
+                            <span className="inline-block h-3 w-16 rounded bg-outline-variant/25 animate-pulse" />
                         ) : (
-                            <span className="text-[11px] text-on-surface-variant font-mono block truncate">
-                                {combinedRecentItems.length} of {filteredPersonalItems.length}{' '}
-                                {filteredPersonalItems.length === 1 ? 'item' : 'items'}
-                                {selectedCategory !== 'ALL' ? ` (${selectedCategory})` : ''} • {activePerson}
+                            <span className="text-[11px] text-on-surface-variant font-mono shrink-0">
+                                {filteredPersonalItems.length > combinedRecentItems.length
+                                    ? `${combinedRecentItems.length}/${filteredPersonalItems.length}`
+                                    : `${filteredPersonalItems.length}`}{' '}
+                                {selectedCategory !== 'ALL' ? `in ${selectedCategory}` : 'entries'}
                             </span>
                         )}
                     </div>
@@ -2051,10 +2110,10 @@ export function Dashboard() {
                                 triggerHaptic('selection');
                                 setSelectedCategory('ALL');
                             }}
-                            className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                            className={`h-7.5 px-3 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer border ${
                                 selectedCategory === 'ALL'
-                                    ? 'bg-primary text-on-primary font-bold shadow-2xs scale-[1.02]'
-                                    : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-outline-variant/30'
+                                    ? 'bg-primary text-on-primary border-primary font-bold shadow-2xs'
+                                    : 'bg-surface-card hover:bg-surface-card-subtle text-on-surface-variant border-border-subtle'
                             }`}
                         >
                             All ({allPersonalItems.length})
@@ -2070,20 +2129,20 @@ export function Dashboard() {
                                         triggerHaptic('selection');
                                         setSelectedCategory(isSelected ? 'ALL' : category);
                                     }}
-                                    className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                                    className={`h-7.5 px-2.5 rounded-full text-[11px] font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 border ${
                                         isSelected
-                                            ? 'bg-primary text-on-primary font-bold shadow-2xs scale-[1.02]'
-                                            : 'bg-surface-container-low hover:bg-surface-container text-on-surface-variant border border-outline-variant/30'
+                                            ? 'bg-primary text-on-primary border-primary font-bold shadow-2xs'
+                                            : 'bg-surface-card hover:bg-surface-card-subtle text-on-surface-variant border-border-subtle'
                                     }`}
                                 >
-                                    <AppIcon name={meta.icon} className="text-[14px]" />
+                                    <AppIcon name={meta.icon} className="text-[13px]" />
                                     <span>{category}</span>
                                     <span
                                         className={`text-[10px] font-mono ${
                                             isSelected ? 'text-on-primary/80 font-bold' : 'text-on-surface-variant/75'
                                         }`}
                                     >
-                                        ({count})
+                                        {count}
                                     </span>
                                 </button>
                             );
@@ -2094,12 +2153,12 @@ export function Dashboard() {
                 {isDataLoading ? (
                     <RecentExpensesSkeleton />
                 ) : !allPersonalItems.length ? (
-                    <div className="bg-surface-container-lowest p-6 rounded-2xl text-center text-xs text-on-surface-variant border border-outline-variant/30">
+                    <div className="bg-surface-card p-6 rounded-2xl text-center text-xs text-on-surface-variant border border-border-subtle">
                         No expenses or split shares recorded for {activePerson} yet.
                     </div>
                 ) : !combinedRecentItems.length ? (
-                    <div className="bg-surface-container-lowest p-6 rounded-2xl text-center text-xs text-on-surface-variant border border-outline-variant/30 space-y-2">
-                        <p>No expenses found in category "{selectedCategory}".</p>
+                    <div className="bg-surface-card p-6 rounded-2xl text-center text-xs text-on-surface-variant border border-border-subtle space-y-2">
+                        <p>No expenses found in &ldquo;{selectedCategory}&rdquo;.</p>
                         <button
                             type="button"
                             onClick={() => {
@@ -2112,12 +2171,23 @@ export function Dashboard() {
                         </button>
                     </div>
                 ) : (
-                    <div className="space-y-2.5">
+                    <div className="space-y-2">
                         {combinedRecentItems.map((item, idx) => {
                             const catMeta = getCategoryMeta(item.category);
                             const timeInfo = formatPurchaseTime(item.timestamp);
                             const isPaidByMe = item.paidBy?.toLowerCase() === activePerson.toLowerCase();
                             const isDeletable = !item.isSplitShare && Boolean(item.expenseId) && canAddExpense;
+                            const metaLine = [
+                                item.category,
+                                item.isSplitShare && item.paidBy
+                                    ? isPaidByMe
+                                        ? 'You paid'
+                                        : `Paid by ${item.paidBy}`
+                                    : null,
+                                timeInfo.full || null,
+                            ]
+                                .filter(Boolean)
+                                .join(' · ');
 
                             return (
                                 <SwipeableRow
@@ -2150,54 +2220,51 @@ export function Dashboard() {
                                     }}
                                 >
                                     <div
-                                        className="bg-surface-container-lowest p-3.5 rounded-2xl shadow-2xs border border-outline-variant/30 hover:border-outline-variant/50 transition-all flex flex-col gap-2.5"
+                                        className="bg-surface-card p-3.5 rounded-2xl border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] hover:border-border-strong transition-colors flex items-center justify-between gap-3"
+                                        title={timeInfo.raw ? `Recorded: ${timeInfo.raw}` : undefined}
                                     >
-                                    {/* Top Row: Category Icon, Description, Category & Badge, and Amount */}
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="flex items-start gap-3 min-w-0">
-                                            {/* Category Icon with Category-Tuned Color */}
+                                        {/* Left: Category Icon + Clean 2-Line Description & Meta */}
+                                        <div className="flex items-center gap-3 min-w-0 flex-1">
                                             <div
-                                                className={`w-10 h-10 rounded-xl ${catMeta.bgClass} flex items-center justify-center shrink-0 mt-0.5`}
+                                                className={`w-10 h-10 rounded-xl ${catMeta.bgClass} flex items-center justify-center shrink-0`}
                                             >
-                                                <AppIcon name={catMeta.icon} className={`text-[20px] ${catMeta.textClass}`} />
+                                                <AppIcon
+                                                    name={catMeta.icon}
+                                                    className={`text-[20px] ${catMeta.textClass}`}
+                                                />
                                             </div>
 
-                                            {/* Description & Category / Type Badges */}
-                                            <div className="min-w-0">
-                                                <h4 className="font-bold text-sm text-on-surface truncate leading-snug">
-                                                    {item.description}
-                                                </h4>
-                                                <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                                                    <span className="text-[11px] font-semibold text-on-surface-variant">
-                                                        {item.category}
-                                                    </span>
-                                                    <span className="opacity-40 text-[10px]">•</span>
-                                                    <span
-                                                        className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                                                            item.isSplitShare
-                                                                ? 'bg-primary-fixed text-on-primary-fixed'
-                                                                : 'bg-surface-container-high text-on-surface-variant'
-                                                        }`}
-                                                    >
-                                                        {item.badge}
-                                                    </span>
+                                            <div className="min-w-0 flex-1">
+                                                <div className="flex items-center gap-1.5 min-w-0">
+                                                    <h4 className="font-semibold text-[14px] text-on-surface truncate leading-snug">
+                                                        {item.description}
+                                                    </h4>
+                                                    {item.isSplitShare && (
+                                                        <span className="px-1.5 py-0.5 rounded-md bg-primary-fixed/75 text-on-primary-fixed text-[10px] leading-none font-mono font-semibold uppercase tracking-[0.03em] shrink-0">
+                                                            Split
+                                                        </span>
+                                                    )}
                                                 </div>
+                                                <p className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                                                    {metaLine}
+                                                </p>
                                             </div>
                                         </div>
 
-                                        {/* Amount, Total Bill Reference & Personal Delete Action */}
-                                        <div className="flex items-center gap-2 shrink-0">
+                                        {/* Right: Tabular Currency Share & Desktop Delete */}
+                                        <div className="flex items-center gap-1.5 shrink-0">
                                             <div className="text-right">
-                                                <p className="font-bold text-base font-mono text-on-surface tracking-tight">
+                                                <p className="font-bold text-[15px] font-mono tabular-nums text-on-surface tracking-tight leading-snug">
                                                     ₹{item.amount.toLocaleString('en-IN')}
                                                 </p>
-                                                {item.isSplitShare && item.totalBill && (
-                                                    <span className="text-[10px] text-on-surface-variant font-mono block mt-0.5">
-                                                        of ₹{item.totalBill.toLocaleString('en-IN')} bill
+                                                {item.isSplitShare && item.totalBill && item.totalBill !== item.amount && (
+                                                    <span className="text-[10px] text-on-surface-variant font-mono tabular-nums block leading-none mt-0.5">
+                                                        of ₹{item.totalBill.toLocaleString('en-IN')}
                                                     </span>
                                                 )}
                                             </div>
-                                            {!item.isSplitShare && item.expenseId && canAddExpense && (
+
+                                            {isDeletable && (
                                                 <button
                                                     type="button"
                                                     title="Delete personal expense"
@@ -2213,44 +2280,14 @@ export function Dashboard() {
                                                             timestamp: item.timestamp,
                                                         });
                                                     }}
-                                                    className="hidden sm:inline-flex p-1.5 -mr-1 text-on-surface-variant/60 hover:text-error hover:bg-error/10 rounded-lg transition-colors cursor-pointer"
+                                                    className="hidden sm:inline-flex p-1.5 -mr-1 text-on-surface-variant/55 hover:text-negative hover:bg-negative/10 rounded-lg transition-colors cursor-pointer"
                                                 >
-                                                    <AppIcon name="delete" className="text-[18px]" />
+                                                    <AppIcon name="delete" className="text-[17px]" />
                                                 </button>
                                             )}
                                         </div>
                                     </div>
-
-                                    {/* Bottom Metadata Row: Payer Context & Prominent Time of Purchase */}
-                                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant/15 text-xs text-on-surface-variant">
-                                        {/* Payer Context */}
-                                        <div className="flex items-center gap-1.5 min-w-0 text-[11px]">
-                                            <AppIcon
-                                                name={item.isSplitShare ? 'group' : 'person'}
-                                                className="text-[14px] text-primary/70 shrink-0"
-                                            />
-                                            <span className="truncate">
-                                                {item.isSplitShare && item.paidBy
-                                                    ? isPaidByMe
-                                                        ? 'Paid by you for group'
-                                                        : `Paid by ${item.paidBy}`
-                                                    : 'Personal spend'}
-                                            </span>
-                                        </div>
-
-                                        {/* Time of Purchase Badge */}
-                                        {timeInfo.full && (
-                                            <div
-                                                className="flex items-center gap-1 text-[11px] font-mono font-semibold text-on-surface bg-surface-container/70 px-2 py-0.5 rounded-lg border border-outline-variant/25 shrink-0 shadow-2xs"
-                                                title={`Recorded at: ${timeInfo.raw}`}
-                                            >
-                                                <AppIcon name="schedule" className="text-[13px] text-primary" />
-                                                <span>{timeInfo.full}</span>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
-                            </SwipeableRow>
+                                </SwipeableRow>
                             );
                         })}
 
@@ -2261,11 +2298,11 @@ export function Dashboard() {
                                     triggerHaptic('light');
                                     setShowSpendHistory(true);
                                 }}
-                                className="w-full py-2.5 px-4 rounded-xl bg-surface-container hover:bg-surface-container-high text-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-outline-variant/30 active:scale-[0.99] shadow-2xs"
+                                className="w-full h-10 px-4 rounded-xl bg-surface-card hover:bg-surface-card-subtle text-primary font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-border-subtle active:scale-[0.99]"
                             >
-                                <AppIcon name="calendar_month" className="text-[17px]" />
-                                <span>View all {allPersonalItems.length} transactions across months</span>
-                                <AppIcon name="arrow_forward" className="text-[15px]" />
+                                <AppIcon name="calendar_month" className="text-[16px]" />
+                                <span>View all {allPersonalItems.length} transactions</span>
+                                <AppIcon name="chevron_right" className="text-[16px]" />
                             </button>
                         )}
                     </div>
@@ -2402,24 +2439,6 @@ export function Dashboard() {
                 initialPerson={activePerson}
                 claimedPerson={claimedPerson}
             />
-
-            {/* Lazy Camera / Screenshot QR Scanner */}
-            {showQrScanner && (
-                <Suspense fallback={null}>
-                    <QrScannerModal
-                        isOpen={showQrScanner}
-                        onClose={() => setShowQrScanner(false)}
-                        mode="auto"
-                        onScanUpi={handleScannedCreditorQr}
-                        onScanInvite={(code) => {
-                            setShowQrScanner(false);
-                            setPendingInviteCode(code);
-                        }}
-                        title="Scan QR Code"
-                        subtitle="Scan creditor's UPI QR to settle or room QR to join"
-                    />
-                </Suspense>
-            )}
         </div>
     );
 }
