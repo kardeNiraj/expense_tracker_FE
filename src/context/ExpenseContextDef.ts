@@ -17,6 +17,7 @@ export type AppTab =
     | 'people'
     | 'loans'
     | 'groups'
+    | 'profile'
     | 'admin'
     | 'about'
     | 'privacy'

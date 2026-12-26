@@ -4,18 +4,14 @@ import { useExpense } from '../../context';
 import { SPRING_SNAPPY } from '../Motion/motionPresets';
 import {
     useCategoryMeta,
-    usePeople,
     usePeopleDetails,
     useSplits,
     useTripInfo,
 } from '../../api';
 import { Avatar } from '../Avatar';
 import { ENV } from '../../config';
-import { ProfileModal } from './ProfileModal';
 import { JoinTripModal } from './JoinTripModal';
 import { SyncStatusModal } from '../SyncModal/SyncStatusModal';
-import { SpendHistoryModal } from '../SpendHistory/SpendHistoryModal';
-import { UPIAutomationModal } from '../UPIAutomation';
 import { PaymentModal, type PaymentSettlementData } from '../PaymentModal/PaymentModal';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 import { triggerHaptic } from '../../utils/haptics';
@@ -33,43 +29,29 @@ export const Header: React.FC = () => {
         groups,
         formerGroups,
         activeGroup,
-        isFormerActiveGroup,
         setActiveGroupId,
         activePerson,
-        setActivePerson,
         claimedPerson,
         isDeviceClaimed,
-        claimProfile,
-        unlockProfileSwitch,
-        unclaimDevice,
         isSwitcherUnlocked,
-        isAdminConsoleUnlocked,
-        lockSwitcher,
-        logoutUser,
         activeTab,
         setActiveTab,
         setPendingInviteCode,
         showToast,
-        openTourGuide,
     } = useExpense();
 
     useCategoryMeta(isAuthenticated);
-    const { data: people = [] } = usePeople();
     const { data: peopleDetails = [] } = usePeopleDetails();
     const { data: allSplits = [] } = useSplits();
     const {
         data: tripInfo,
-        refetch: refetchTripInfo,
         isFetching: isTripInfoFetching,
         isError: isTripInfoError,
     } = useTripInfo();
     const { isOnline, pendingCount, isSyncing, hasBackoff } = useOfflineSync();
-    const [showSwitcher, setShowSwitcher] = useState(false);
     const [showRoomMenu, setShowRoomMenu] = useState(false);
     const [showJoinModal, setShowJoinModal] = useState(false);
     const [showSyncModal, setShowSyncModal] = useState(false);
-    const [showSpendHistory, setShowSpendHistory] = useState(false);
-    const [showUpiAutomationModal, setShowUpiAutomationModal] = useState(false);
     const [showQrScanner, setShowQrScanner] = useState(false);
     const [paymentSettlement, setPaymentSettlement] = useState<PaymentSettlementData | null>(null);
 
@@ -162,7 +144,7 @@ export const Header: React.FC = () => {
         return () => window.removeEventListener('keydown', onKeyDown);
     }, [showRoomMenu]);
 
-    const isHealthy = isOnline && !isTripInfoError && (Boolean(tripInfo) || people.length > 0);
+    const isHealthy = isOnline && !isTripInfoError && (Boolean(tripInfo) || peopleDetails.length > 0);
     const matchingTripInfo =
         tripInfo && (!activeGroup || !tripInfo.groupId || tripInfo.groupId === activeGroup.groupId)
             ? tripInfo
@@ -183,9 +165,9 @@ export const Header: React.FC = () => {
             )}
 
             <header className="fixed top-0 inset-x-0 z-40 pt-safe bg-surface/90 backdrop-blur-xl border-b border-outline-variant/20 shadow-[0_1px_8px_rgba(0,0,0,0.03)]">
-                <div className="max-w-md mx-auto h-16 px-4 flex items-center justify-between gap-2 relative">
-                    {/* Brand / Active Room Switcher */}
-                    <div className="flex items-center gap-1.5 min-w-0">
+                <div className="max-w-md mx-auto h-16 px-4 flex items-center justify-between gap-2.5 relative">
+                    {/* SplitNest Brand + Active Room Switcher */}
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
                         <button
                             type="button"
                             data-tour="header-room-switcher"
@@ -197,11 +179,11 @@ export const Header: React.FC = () => {
                                     setShowJoinModal(true);
                                 }
                             }}
-                            className="flex items-center gap-2 min-w-0 text-left cursor-pointer group active:scale-[0.98] transition-transform rounded-xl pr-1 py-0.5 hover:bg-surface-container/60"
+                            className="flex items-center gap-2.5 min-w-0 max-w-full text-left cursor-pointer group active:scale-[0.98] transition-transform rounded-xl pr-1.5 py-0.5 hover:bg-surface-container/60"
                             title={
                                 isAuthenticated && (groups.length > 0 || formerGroups.length > 0)
-                                    ? `${tripTitle} • Tap to switch or manage rooms`
-                                    : `${tripTitle} • Tap to invite members / show QR code`
+                                    ? `SplitNest • ${tripTitle} — Tap to switch rooms or share QR`
+                                    : `SplitNest • ${tripTitle} — Tap to invite members`
                             }
                             aria-label={
                                 isAuthenticated && (groups.length > 0 || formerGroups.length > 0)
@@ -214,14 +196,36 @@ export const Header: React.FC = () => {
                                     : undefined
                             }
                         >
-                            <div className="w-9 h-9 rounded-xl bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center text-primary shadow-xs shrink-0 transition-colors">
-                                <AppIcon name={tripIcon} className="text-[20px]" />
-                            </div>
-                            {/* Trip title & subtitle: Truncated cleanly on narrow screens, expanded on sm+ */}
+                            <img
+                                src="/pwa-192x192.png"
+                                alt="SplitNest"
+                                className="w-9 h-9 rounded-xl object-cover shadow-2xs shrink-0 ring-1 ring-outline-variant/20"
+                            />
                             <div className="flex flex-col min-w-0">
-                                <div className="flex items-center gap-0.5">
+                                <div className="flex items-center gap-1.5">
+                                    <span className="text-[9.5px] font-bold tracking-[0.14em] uppercase text-primary font-mono leading-none">
+                                        SplitNest
+                                    </span>
                                     <span
-                                        className="font-bold text-sm sm:text-base text-on-surface tracking-tight font-headline truncate max-w-[88px] sm:max-w-[148px] group-hover:text-primary transition-colors"
+                                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                                            isTripInfoFetching
+                                                ? 'bg-primary animate-ping'
+                                                : isHealthy
+                                                ? 'bg-primary'
+                                                : 'bg-tertiary'
+                                        }`}
+                                        title={
+                                            !isOnline
+                                                ? 'Offline • Cached mode'
+                                                : isHealthy
+                                                ? 'Connected to SplitNest API'
+                                                : 'Checking API connection'
+                                        }
+                                    />
+                                </div>
+                                <div className="flex items-center gap-0.5 min-w-0 mt-0.5">
+                                    <span
+                                        className="font-bold text-[15px] text-on-surface tracking-tight font-headline truncate group-hover:text-primary transition-colors"
                                         title={tripTitle}
                                     >
                                         {tripTitle}
@@ -229,65 +233,13 @@ export const Header: React.FC = () => {
                                     {isAuthenticated && (groups.length > 0 || formerGroups.length > 0) ? (
                                         <AppIcon
                                             name={showRoomMenu ? 'expand_less' : 'expand_more'}
-                                            className="text-[16px] text-primary shrink-0 transition-transform"
+                                            className="text-[17px] text-primary shrink-0 transition-transform"
                                         />
                                     ) : (
-                                        <AppIcon name="qr_code_2" className="text-[14px] sm:text-[15px] text-primary/60 group-hover:text-primary transition-colors shrink-0" />
+                                        <AppIcon name="qr_code_2" className="text-[15px] text-primary/70 group-hover:text-primary transition-colors shrink-0" />
                                     )}
                                 </div>
-                                <span className="hidden sm:block text-[10px] text-primary font-semibold tracking-wider uppercase font-mono truncate">
-                                    {isFormerActiveGroup
-                                        ? 'Read-Only Archive'
-                                        : (activeGroup?.status || '').toUpperCase() === 'CLOSED'
-                                          ? 'Closed Room'
-                                          : (activeGroup?.status || '').toUpperCase() === 'ARCHIVED'
-                                            ? 'Archived Room'
-                                            : tripSubtitle}
-                                </span>
                             </div>
-                        </button>
-
-                        {/* 1-Tap Invite QR Button for Active Authenticated Room Members */}
-                        {isAuthenticated && activeGroup && !isFormerActiveGroup && (
-                            <button
-                                type="button"
-                                data-tour="header-invite-qr"
-                                onClick={() => {
-                                    triggerHaptic('light');
-                                    setShowRoomMenu(false);
-                                    setShowJoinModal(true);
-                                }}
-                                className="w-7 h-7 rounded-lg bg-surface-container/80 hover:bg-primary/15 text-primary/80 hover:text-primary flex items-center justify-center cursor-pointer shrink-0 transition-colors"
-                                title="Show room invite QR code"
-                                aria-label="Show invite QR code"
-                            >
-                                <AppIcon name="qr_code_2" className="text-[16px]" />
-                            </button>
-                        )}
-
-                        {/* Connection Dot */}
-                        <button
-                            type="button"
-                            onClick={() => refetchTripInfo()}
-                            className="inline-flex items-center p-0.5 rounded-full hover:bg-surface-container transition-colors cursor-pointer group shrink-0"
-                            title={
-                                !isOnline
-                                    ? 'Offline • Showing cached data'
-                                    : isHealthy
-                                    ? 'Connected to API • Tap to refresh trip title'
-                                    : 'Checking API connection'
-                            }
-                            aria-label="Refresh trip info"
-                        >
-                            <span
-                                className={`w-2 h-2 rounded-full shrink-0 transition-transform group-hover:scale-125 ${
-                                    isTripInfoFetching
-                                        ? 'bg-primary animate-ping'
-                                        : isHealthy
-                                        ? 'bg-primary animate-pulse'
-                                        : 'bg-tertiary'
-                                }`}
-                            />
                         </button>
                     </div>
 
@@ -549,155 +501,63 @@ export const Header: React.FC = () => {
                             </button>
                         )}
 
-                        {isAuthenticated && (
-                            <m.button
-                                whileTap={{ scale: 0.92 }}
-                                transition={SPRING_SNAPPY}
-                                type="button"
-                                data-tour="header-guide-btn"
-                                onClick={() => {
-                                    triggerHaptic('light');
-                                    setShowRoomMenu(false);
-                                    openTourGuide();
-                                }}
-                                className="w-8 h-8 rounded-full bg-surface-container hover:bg-surface-container-high text-on-surface-variant hover:text-primary border border-outline-variant/30 flex items-center justify-center transition-colors cursor-pointer shrink-0"
-                                title="App Guide & Section Tours"
-                                aria-label="Open app guide and section tours"
-                            >
-                                <AppIcon name="help_outline" className="text-[17px]" />
-                            </m.button>
-                        )}
-
-                        {isAuthenticated && (
-                            <m.button
-                                whileTap={{ scale: 0.92 }}
-                                transition={SPRING_SNAPPY}
-                                type="button"
-                                data-tour="header-personal-btn"
-                                onClick={() => {
-                                    triggerHaptic('light');
-                                    setShowRoomMenu(false);
-                                    setActiveTab(activeTab === 'personal' ? 'dashboard' : 'personal');
-                                }}
-                                className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors cursor-pointer shrink-0 ${
-                                    activeTab === 'personal'
-                                        ? 'bg-primary text-on-primary border-primary shadow-xs'
-                                        : 'bg-surface-container hover:bg-surface-container-high text-primary border-outline-variant/30'
-                                }`}
-                                title="Personal Ledger (All Rooms)"
-                                aria-label="Open Personal Ledger across all rooms"
-                            >
-                                <AppIcon name="account_balance_wallet" className="text-[18px]" />
-                            </m.button>
-                        )}
-
                         <m.button
                             whileTap={{ scale: 0.95 }}
                             transition={SPRING_SNAPPY}
                             type="button"
                             data-tour="header-profile-btn"
-                            onClick={() => setShowSwitcher(!showSwitcher)}
-                            className={`h-9 px-3 rounded-full flex items-center gap-2 text-on-surface transition-colors cursor-pointer border text-xs font-semibold ${
-                                isSwitcherUnlocked
+                            onClick={() => {
+                                triggerHaptic('light');
+                                setShowRoomMenu(false);
+                                const nextTab = activeTab === 'profile' ? 'dashboard' : 'profile';
+                                setActiveTab(nextTab);
+                                pushTabPath(nextTab);
+                            }}
+                            className={`h-9 pl-1.5 pr-2.5 rounded-full flex items-center gap-1.5 text-on-surface transition-colors cursor-pointer border text-xs font-semibold shrink-0 ${
+                                activeTab === 'profile'
+                                    ? 'bg-primary/12 border-primary/40 text-primary shadow-xs'
+                                    : isSwitcherUnlocked
                                     ? 'bg-primary-fixed/35 border-primary/40 text-on-primary-fixed shadow-xs'
                                     : isDeviceClaimed
                                     ? 'bg-surface-container hover:bg-surface-container-high border-outline-variant/30'
                                     : 'bg-primary/10 border-primary/40 text-primary animate-pulse'
                             }`}
                             title={
-                                isSwitcherUnlocked
-                                    ? `Admin Mode Active • Viewing as ${activePerson}`
-                                    : isDeviceClaimed
-                                    ? `Device bound to ${claimedPerson}`
-                                    : 'Claim your profile'
+                                activeTab === 'profile'
+                                    ? 'Back to Overview'
+                                    : 'Profile, Settings & App Controls'
                             }
+                            aria-label="Open Profile and Settings"
                         >
                             <div className="relative flex items-center">
                                 <Avatar name={activePerson} size="sm" />
                                 {isSwitcherUnlocked ? (
                                     <span
-                                        className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary text-on-primary ring-1.5 ring-surface flex items-center justify-center shadow-2xs"
+                                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-primary text-on-primary ring-1.5 ring-surface flex items-center justify-center shadow-2xs"
                                         title="Admin Mode Active"
                                     >
-                                        <AppIcon name="admin_panel_settings" className="text-[9px] leading-none" />
+                                        <AppIcon name="admin_panel_settings" className="text-[8.5px] leading-none" />
                                     </span>
                                 ) : isDeviceClaimed ? (
                                     <span
-                                        className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-secondary text-on-secondary ring-1.5 ring-surface flex items-center justify-center shadow-2xs"
+                                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-secondary text-on-secondary ring-1.5 ring-surface flex items-center justify-center shadow-2xs"
                                         title={`Device locked to ${claimedPerson}`}
                                     >
-                                        <AppIcon name="lock" className="text-[8.5px] leading-none" />
+                                        <AppIcon name="lock" className="text-[8px] leading-none" />
                                     </span>
                                 ) : null}
                             </div>
-                            <span className="truncate max-w-[85px]">
-                                {activePerson} {isSwitcherUnlocked ? '(Admin)' : isDeviceClaimed ? '(You)' : ''}
+                            <span className="truncate max-w-[72px]">
+                                {activePerson}
                             </span>
-                            <AppIcon name="arrow_drop_down" className="text-on-surface-variant text-[16px]" />
+                            <AppIcon
+                                name={activeTab === 'profile' ? 'close' : 'settings'}
+                                className="text-on-surface-variant text-[14px]"
+                            />
                         </m.button>
                     </div>
                 </div>
             </header>
-
-            {/* Quick Switcher / Device Claim Modal */}
-            <ProfileModal
-                isOpen={showSwitcher}
-                onClose={() => setShowSwitcher(false)}
-                people={people}
-                activePerson={activePerson}
-                claimedPerson={claimedPerson}
-                isDeviceClaimed={isDeviceClaimed}
-                isSwitcherUnlocked={isSwitcherUnlocked}
-                canOpenAdminConsole={
-                    isAdminConsoleUnlocked ||
-                    groups.some(
-                        (g) =>
-                            g.isOwner ||
-                            g.isRoomAdmin ||
-                            Boolean(user?.userId && g.createdByUserId === user.userId)
-                    )
-                }
-                isAdminConsoleUnlocked={isAdminConsoleUnlocked}
-                claimProfile={claimProfile}
-                setActivePerson={setActivePerson}
-                unlockProfileSwitch={unlockProfileSwitch}
-                unclaimDevice={unclaimDevice}
-                lockSwitcher={lockSwitcher}
-                showToast={showToast}
-                onOpenSyncStatus={() => setShowSyncModal(true)}
-                onOpenSpendHistory={() => setShowSpendHistory(true)}
-                onOpenAdminConsole={() => setActiveTab('admin')}
-                user={user}
-                isAuthenticated={isAuthenticated}
-                activeGroup={activeGroup}
-                groupsCount={groups.length + formerGroups.length}
-                onOpenGroups={() => setActiveTab('groups')}
-                onOpenPersonal={() => setActiveTab('personal')}
-                onLogoutUser={logoutUser}
-                onOpenAbout={() => {
-                    setShowSwitcher(false);
-                    setActiveTab('about');
-                    pushTabPath('about');
-                }}
-                onOpenPrivacy={() => {
-                    setShowSwitcher(false);
-                    setActiveTab('privacy');
-                    pushTabPath('privacy');
-                }}
-                onOpenTerms={() => {
-                    setShowSwitcher(false);
-                    setActiveTab('terms');
-                    pushTabPath('terms');
-                }}
-                onOpenUpiAutomation={() => {
-                    setShowSwitcher(false);
-                    setShowUpiAutomationModal(true);
-                }}
-                onOpenTourGuide={() => {
-                    setShowSwitcher(false);
-                    openTourGuide();
-                }}
-            />
 
             {/* Join Trip / Invite Members QR Modal */}
             <JoinTripModal
@@ -713,20 +573,6 @@ export const Header: React.FC = () => {
             <SyncStatusModal
                 isOpen={showSyncModal}
                 onClose={() => setShowSyncModal(false)}
-            />
-
-            {/* Dedicated Month-wise Spend History Breakdown Modal */}
-            <SpendHistoryModal
-                isOpen={showSpendHistory}
-                onClose={() => setShowSpendHistory(false)}
-                initialPerson={activePerson}
-                claimedPerson={claimedPerson}
-            />
-
-            {/* UPI & Shortcuts Automation Management Modal */}
-            <UPIAutomationModal
-                isOpen={showUpiAutomationModal}
-                onClose={() => setShowUpiAutomationModal(false)}
             />
 
             {/* Lazy Camera / Screenshot QR Scanner (UPI Pay & Room Invite) */}

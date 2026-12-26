@@ -11,6 +11,7 @@ export const TAB_TO_PATH: Record<AppTab, string> = {
     people: '/people',
     loans: '/loans',
     groups: '/groups',
+    profile: '/profile',
     admin: '/admin',
     about: '/about',
     privacy: '/privacy',
@@ -28,6 +29,7 @@ export function getTabFromPathname(pathname: string): AppTab {
     if (clean === '/people') return 'people';
     if (clean === '/loans') return 'loans';
     if (clean === '/groups') return 'groups';
+    if (clean === '/profile' || clean === '/settings') return 'profile';
     if (clean === '/privacy' || clean === '/privacy-policy') return 'privacy';
     if (clean === '/terms' || clean === '/terms-of-service' || clean === '/tos') return 'terms';
     return 'dashboard';

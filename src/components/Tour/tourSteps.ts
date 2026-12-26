@@ -107,25 +107,17 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     target: '[data-tour="header-room-switcher"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Room Switcher',
+                    title: 'Room Switcher & QR Invites',
                     content:
-                        'Tap here anytime to switch between your trips/rooms, create a new room, or join one with a code.',
+                        'Tap here anytime to switch rooms, share your invite QR code, or scan a QR to join or pay.',
                 },
                 {
-                    target: '[data-tour="header-invite-qr"]',
+                    target: '[data-tour="header-profile-btn"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Invite via QR Code',
+                    title: 'Profile, Settings & Guides',
                     content:
-                        'Share your room’s invite QR or short code so friends can join and claim their name instantly.',
-                },
-                {
-                    target: '[data-tour="header-personal-btn"]',
-                    placement: 'bottom',
-                    skipBeacon: true,
-                    title: 'Personal Ledger (All Rooms)',
-                    content:
-                        'View your combined spending across every room and manage custom categories with smart keyword matching.',
+                        'Open Profile & Settings for your Personal Ledger, UPI shortcuts, Offline Sync Queue, Admin Console, and Section Guides.',
                 },
                 {
                     target: '[data-tour="nav-tab-add"]',
@@ -152,12 +144,12 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                         'Explore category breakdowns, daily/monthly trends, room budgets, and export clean PDF summaries.',
                 },
                 {
-                    target: '[data-tour="header-guide-btn"]',
+                    target: '[data-tour="header-profile-btn"]',
                     placement: 'bottom',
                     skipBeacon: true,
                     title: 'Re-run Guides Anytime',
                     content:
-                        'Need a refresher on any screen? Tap the ? button anytime to launch a guide for a specific section.',
+                        'Need a refresher on any screen? Open Profile & Settings → App Guide & Section Tours anytime.',
                 },
             ];
 
