@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { Split } from '../../api/types';
 import { useCategories, usePeople, usePeopleDetails, useUpdateSplitMutation, useAddContributionMutation, useSplits } from '../../api';
 import { useExpense } from '../../context';
@@ -7,6 +7,8 @@ import { toDateTimeLocalInput, fromDateTimeLocalInput } from '../../utils/format
 import { DEFAULT_CATEGORIES } from '../../config';
 import { AmountInputCard } from '../AmountInput/AmountInputCard';
 import { AppIcon } from '../Icon/AppIcon';
+import { Avatar } from '../Avatar';
+import { SlidingTabs } from '../Tabs/SlidingTabs';
 import { CompactDateTimePicker } from '../DateTimePicker/CompactDateTimePicker';
 
 export interface EditSplitModalProps {
@@ -27,6 +29,68 @@ const LockedFieldBadge: React.FC = () => (
     </span>
 );
 
+function inferInitialSplitDistribution(split: Split): {
+    initialMode: 'EQUAL' | 'SHARES';
+    initialShares: Record<string, number>;
+} {
+    const splitParticipants = split.participants || [];
+    if (splitParticipants.length === 0) {
+        return { initialMode: 'EQUAL', initialShares: {} };
+    }
+
+    const shareByPersonLower = new Map<string, number>();
+
+    if (split.customShares && split.customShares.length > 0) {
+        for (const cs of split.customShares) {
+            shareByPersonLower.set(cs.person.trim().toLowerCase(), Number(cs.share) || 0);
+        }
+    } else if (
+        split.settlements &&
+        split.settlements.length > 0 &&
+        (split.contributions?.length || 0) === 0
+    ) {
+        let debtorSum = 0;
+        for (const st of split.settlements) {
+            const amt = Number(st.amount) || 0;
+            const fromLower = st.from.trim().toLowerCase();
+            shareByPersonLower.set(fromLower, (shareByPersonLower.get(fromLower) || 0) + amt);
+            debtorSum += amt;
+        }
+        const payerShare = Math.max(0, Math.round((split.totalAmount - debtorSum) * 100) / 100);
+        shareByPersonLower.set(split.paidBy.trim().toLowerCase(), payerShare);
+    }
+
+    const equalShare = split.totalAmount / splitParticipants.length;
+    const isCustom =
+        split.splitMode === 'CUSTOM' ||
+        (shareByPersonLower.size > 0 &&
+            splitParticipants.some((p) => {
+                const amt = shareByPersonLower.get(p.trim().toLowerCase());
+                return amt !== undefined && Math.abs(amt - equalShare) > 0.05;
+            }));
+
+    if (!isCustom) {
+        return { initialMode: 'EQUAL', initialShares: {} };
+    }
+
+    const positiveAmounts = splitParticipants
+        .map((p) => shareByPersonLower.get(p.trim().toLowerCase()) || 0)
+        .filter((v) => v > 0);
+    const minPositive = positiveAmounts.length > 0 ? Math.min(...positiveAmounts) : 0;
+
+    const initialShares: Record<string, number> = {};
+    for (const p of splitParticipants) {
+        const amt = shareByPersonLower.get(p.trim().toLowerCase()) ?? equalShare;
+        if (amt <= 0 || minPositive <= 0) {
+            initialShares[p] = 1;
+        } else {
+            initialShares[p] = Math.max(1, Math.min(10, Math.round(amt / minPositive)));
+        }
+    }
+
+    return { initialMode: 'SHARES', initialShares };
+}
+
 const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) => {
     const { activePerson, showToast } = useExpense();
     const { data: rawCategories = [] } = useCategories();
@@ -45,6 +109,9 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
     const [paidBy, setPaidBy] = useState(split.paidBy);
     const [dateTime, setDateTime] = useState(() => toDateTimeLocalInput(split.timestamp));
     const [participants, setParticipants] = useState<string[]>(split.participants || []);
+    const [{ initialMode, initialShares }] = useState(() => inferInitialSplitDistribution(split));
+    const [distributionMode, setDistributionMode] = useState<'EQUAL' | 'SHARES'>(initialMode);
+    const [shares, setShares] = useState<Record<string, number>>(initialShares);
     const [isSaving, setIsSaving] = useState(false);
 
     // Contribution form state
@@ -125,6 +192,81 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
     };
 
 
+    const getPersonWeight = (person: string): number => {
+        if (shares[person] !== undefined) return shares[person];
+        return participants.includes(person) ? 1 : 0;
+    };
+
+    const adjustShare = (person: string, delta: number) => {
+        if (hasSettled) return;
+        triggerHaptic('light');
+        setShares((prev) => {
+            const current =
+                prev[person] !== undefined
+                    ? prev[person]
+                    : participants.includes(person)
+                      ? 1
+                      : 0;
+            const next = Math.max(0, Math.min(10, current + delta));
+            return { ...prev, [person]: next };
+        });
+    };
+
+    const editAmountNum = parseFloat(amount) || 0;
+    const allPeopleList = useMemo(() => {
+        const merged = [...people];
+        for (const p of participants) {
+            if (!merged.includes(p)) merged.push(p);
+        }
+        return merged;
+    }, [people, participants]);
+
+    const totalShares = useMemo(
+        () =>
+            allPeopleList.reduce(
+                (sum, p) =>
+                    sum +
+                    (shares[p] !== undefined
+                        ? shares[p]
+                        : participants.includes(p)
+                          ? 1
+                          : 0),
+                0
+            ),
+        [allPeopleList, participants, shares]
+    );
+
+    const computedShares: Record<string, number> = useMemo(() => {
+        const res: Record<string, number> = {};
+        if (totalShares > 0 && editAmountNum > 0) {
+            let distributedSum = 0;
+            const participating = allPeopleList.filter(
+                (p) =>
+                    (shares[p] !== undefined
+                        ? shares[p]
+                        : participants.includes(p)
+                          ? 1
+                          : 0) > 0
+            );
+            participating.forEach((p, idx) => {
+                const weight =
+                    shares[p] !== undefined
+                        ? shares[p]
+                        : participants.includes(p)
+                          ? 1
+                          : 0;
+                if (idx === participating.length - 1) {
+                    res[p] = Math.max(0, Math.round((editAmountNum - distributedSum) * 100) / 100);
+                } else {
+                    const shareAmt = Math.round(((weight / totalShares) * editAmountNum) * 100) / 100;
+                    res[p] = shareAmt;
+                    distributedSum += shareAmt;
+                }
+            });
+        }
+        return res;
+    }, [allPeopleList, editAmountNum, participants, shares, totalShares]);
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         const amtNum = parseFloat(amount);
@@ -140,9 +282,26 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
             return;
         }
 
-        if (participants.length === 0) {
+        const isSharesMode = distributionMode === 'SHARES';
+        const effectiveParticipants = isSharesMode
+            ? allPeopleList.filter(
+                  (p) =>
+                      (shares[p] !== undefined
+                          ? shares[p]
+                          : participants.includes(p)
+                            ? 1
+                            : 0) > 0
+              )
+            : participants;
+
+        if (effectiveParticipants.length === 0) {
             triggerHaptic('warning');
-            showToast('Please select at least 1 participant', 'warning');
+            showToast(
+                isSharesMode
+                    ? 'Please set at least 1 participant with a share > 0'
+                    : 'Please select at least 1 participant',
+                'warning'
+            );
             return;
         }
 
@@ -151,6 +310,12 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
             (p) => p.name.trim().toLowerCase() === resolvedPaidBy.toLowerCase()
         );
         const resolvedTimestamp = fromDateTimeLocalInput(dateTime);
+        const customSharesPayload = isSharesMode
+            ? effectiveParticipants.map((p) => ({
+                  person: p,
+                  share: computedShares[p] || 0,
+              }))
+            : [];
 
         setIsSaving(true);
         try {
@@ -166,7 +331,9 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         ? split.paidByUserId
                         : null),
                 timestamp: resolvedTimestamp,
-                participants,
+                participants: effectiveParticipants,
+                splitMode: isSharesMode ? 'CUSTOM' : 'EQUAL',
+                customShares: customSharesPayload,
                 requestedBy: activePerson,
             });
             triggerHaptic('success');
@@ -335,40 +502,125 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         </div>
                     </div>
 
-                    {/* Participants Checklist Card */}
+                    {/* Participants / Shares Card */}
                     <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5">
                         <div className="flex items-center justify-between">
                             <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
-                                Participants ({participants.length} people)
+                                {distributionMode === 'SHARES'
+                                    ? `Shares / Weights (${totalShares} shares)`
+                                    : `Participants (${participants.length} people)`}
                             </label>
                             {hasSettled && <LockedFieldBadge />}
                         </div>
 
-                        <div className="grid grid-cols-2 gap-2">
-                            {people.map((person) => {
-                                const isChecked = participants.includes(person);
-                                return (
-                                    <button
-                                        key={person}
-                                        type="button"
-                                        disabled={hasSettled}
-                                        onClick={() => toggleParticipant(person)}
-                                        className={`p-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition-all border ${
-                                            hasSettled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer active:scale-[0.98]'
-                                        } ${
-                                            isChecked
-                                                ? 'bg-status-settled-bg/60 border-primary/40 text-on-surface'
-                                                : 'bg-surface-card-subtle border-border-subtle text-on-surface-variant hover:border-border-strong'
-                                        }`}
-                                    >
-                                        <span className="truncate">{person}</span>
-                                        {isChecked && (
-                                            <AppIcon name="check" className="text-primary text-[17px] shrink-0" />
-                                        )}
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        <SlidingTabs
+                            ariaLabel="Edit split distribution mode"
+                            size="sm"
+                            haptic="light"
+                            value={distributionMode}
+                            onChange={(next) => {
+                                if (hasSettled) return;
+                                setDistributionMode(next);
+                            }}
+                            options={[
+                                { id: 'EQUAL', label: 'Equal Split', icon: 'equal', tone: 'neutral' },
+                                { id: 'SHARES', label: 'Shares / Weights', icon: 'pie_chart', tone: 'primary' },
+                            ]}
+                        />
+
+                        {distributionMode === 'EQUAL' ? (
+                            <div className="grid grid-cols-2 gap-2">
+                                {allPeopleList.map((person) => {
+                                    const isChecked = participants.includes(person);
+                                    return (
+                                        <button
+                                            key={person}
+                                            type="button"
+                                            disabled={hasSettled}
+                                            onClick={() => toggleParticipant(person)}
+                                            className={`p-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition-all border ${
+                                                hasSettled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer active:scale-[0.98]'
+                                            } ${
+                                                isChecked
+                                                    ? 'bg-status-settled-bg/60 border-primary/40 text-on-surface'
+                                                    : 'bg-surface-card-subtle border-border-subtle text-on-surface-variant hover:border-border-strong'
+                                            }`}
+                                        >
+                                            <span className="truncate">{person}</span>
+                                            {isChecked && (
+                                                <AppIcon name="check" className="text-primary text-[17px] shrink-0" />
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        ) : (
+                            <div className="space-y-2">
+                                {editAmountNum > 0 && totalShares > 0 && (
+                                    <div className="px-3 py-2 rounded-xl bg-secondary-fixed/20 border border-secondary/20 flex items-center justify-between text-xs text-on-secondary-fixed font-medium">
+                                        <span>Total: {totalShares} shares</span>
+                                        <span className="font-mono font-bold">
+                                            ₹{(editAmountNum / totalShares).toFixed(2)} / share
+                                        </span>
+                                    </div>
+                                )}
+
+                                {allPeopleList.map((person) => {
+                                    const weight = getPersonWeight(person);
+                                    const isExcluded = weight === 0;
+                                    const amountForPerson = computedShares[person] || 0;
+
+                                    return (
+                                        <div
+                                            key={person}
+                                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                                                isExcluded
+                                                    ? 'bg-surface-card-subtle/60 border-border-subtle opacity-60'
+                                                    : 'bg-surface-card-subtle border-border-subtle'
+                                            }`}
+                                        >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <Avatar name={person} size="sm" />
+                                                <div className="min-w-0">
+                                                    <span className="font-semibold text-xs text-on-surface block truncate">
+                                                        {person}
+                                                    </span>
+                                                    <span className="text-[11px] text-on-surface-variant font-mono">
+                                                        {isExcluded
+                                                            ? '0 shares (Excluded)'
+                                                            : `₹${amountForPerson.toLocaleString('en-IN')}`}
+                                                    </span>
+                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-1 shrink-0">
+                                                <button
+                                                    type="button"
+                                                    disabled={hasSettled || weight <= 0}
+                                                    onClick={() => adjustShare(person, -1)}
+                                                    aria-label={`Decrease share for ${person}`}
+                                                    className="w-8 h-8 rounded-lg bg-surface-container-highest text-on-surface hover:bg-surface-container flex items-center justify-center transition-colors disabled:opacity-30 cursor-pointer"
+                                                >
+                                                    <AppIcon name="remove" className="text-[16px]" />
+                                                </button>
+                                                <span className="w-8 text-center font-mono font-bold text-xs text-on-surface">
+                                                    {weight}x
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    disabled={hasSettled || weight >= 10}
+                                                    onClick={() => adjustShare(person, 1)}
+                                                    aria-label={`Increase share for ${person}`}
+                                                    className="w-8 h-8 rounded-lg bg-primary-fixed text-on-primary-fixed hover:bg-primary hover:text-on-primary flex items-center justify-center transition-colors disabled:opacity-30 cursor-pointer"
+                                                >
+                                                    <AppIcon name="add" className="text-[16px]" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
 
                     {/* Upfront Contributions Section */}

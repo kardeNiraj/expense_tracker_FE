@@ -53,6 +53,8 @@ export interface Split {
     createdByUserId?: string | null;
     contributions: Contribution[];
     participants: string[];
+    splitMode?: 'EQUAL' | 'CUSTOM';
+    customShares?: { person: string; share: number; userId?: string | null }[];
     settlements: Settlement[];
     status: 'ACTIVE' | 'SETTLED';
     expenseRef?: string;

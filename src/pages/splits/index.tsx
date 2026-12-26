@@ -1119,6 +1119,21 @@ export function SplitsPage() {
                                                 <>
                                                     <span className="opacity-40">•</span>
                                                     <span>{split.participants.length} {split.participants.length === 1 ? 'person' : 'people'}</span>
+                                                    {(split.splitMode === 'CUSTOM' ||
+                                                        ((split.contributions?.length || 0) === 0 &&
+                                                            split.participants.length > 1 &&
+                                                            split.settlements?.some(
+                                                                (s) =>
+                                                                    Math.abs(
+                                                                        s.amount -
+                                                                            split.totalAmount /
+                                                                                split.participants.length
+                                                                    ) > 0.05
+                                                            ))) && (
+                                                        <span className="px-1.5 py-0.2 rounded-md bg-secondary/12 text-secondary text-[10px] font-semibold">
+                                                            Custom shares
+                                                        </span>
+                                                    )}
                                                 </>
                                             )}
                                             {split.timestamp && (
