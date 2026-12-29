@@ -437,11 +437,30 @@ async function executeSingleMutation(item: QueuedItem): Promise<void> {
         }
 
         case 'SETTLE_PARTICIPANT': {
-            const { splitId, from, fromUserId, to, toUserId, settled, confirmedBy } = item.payload as SettleParticipantPayload;
+            const {
+                splitId,
+                from,
+                fromUserId,
+                to,
+                toUserId,
+                settled,
+                confirmedBy,
+                settledCurrency,
+                settlementMode,
+            } = item.payload as SettleParticipantPayload;
             await apiFetch<Split>(`/split/${splitId}/settle`, {
                 method: 'PATCH',
                 headers: groupHeaders,
-                body: JSON.stringify({ from, fromUserId, to, toUserId, settled, confirmedBy }),
+                body: JSON.stringify({
+                    from,
+                    fromUserId,
+                    to,
+                    toUserId,
+                    settled,
+                    confirmedBy,
+                    ...(settledCurrency ? { settledCurrency } : {}),
+                    ...(settlementMode ? { settlementMode } : {}),
+                }),
             });
             break;
         }

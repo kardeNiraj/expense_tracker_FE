@@ -5,7 +5,7 @@ import { apiFetch, queryKeys, useAnalytics, usePeople } from '../../api';
 import type { AnalyticsData, AnalyticsRange } from '../../api/types';
 import { triggerHaptic } from '../../utils/haptics';
 import { AnalyticsHeaderBar } from './components/AnalyticsHeaderBar';
-import { AppIcon, AnalyticsSkeleton } from '../../components';
+import { AppIcon, AnalyticsSkeleton, CurrencyBreakdownStrip } from '../../components';
 import { AnalyticsHeroSection } from './components/AnalyticsHeroSection';
 import { InsightsStrip } from './components/InsightsStrip';
 import { CategoryDonutCard } from './components/CategoryDonutCard';
@@ -18,6 +18,7 @@ import { BreakdownLedgerCard } from './components/BreakdownLedgerCard';
 
 export function AnalyticsPage() {
     const {
+        user,
         activePerson,
         claimedPerson,
         isDeviceClaimed,
@@ -150,7 +151,15 @@ export function AnalyticsPage() {
                 data &&
                 summary && (
                     <>
-                        <AnalyticsHeroSection summary={summary} isGroupView={isGroupView} />
+                        <AnalyticsHeroSection
+                            summary={summary}
+                            isGroupView={isGroupView}
+                            nativeCurrency={user?.nativeCurrency || 'INR'}
+                        />
+                        <CurrencyBreakdownStrip
+                            byCurrency={data.byCurrency}
+                            nativeCurrency={user?.nativeCurrency || 'INR'}
+                        />
                         <InsightsStrip insights={data.insights} />
 
                         <div data-tour="analytics-categories">

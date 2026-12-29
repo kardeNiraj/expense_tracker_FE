@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { triggerHaptic } from '../../utils/haptics';
 import { AppIcon } from '../Icon/AppIcon';
+import { getCurrencyMeta } from '../../utils/currencyUtils';
 import {
     evaluateAmountExpression,
     formatCalcNumber,
@@ -22,6 +23,8 @@ export interface AmountInputCardProps {
     label: string;
     value: string;
     onChangeValue: (nextVal: string) => void;
+    currencyCode?: string;
+    footerNote?: React.ReactNode;
     disabled?: boolean;
     required?: boolean;
     compact?: boolean;
@@ -36,6 +39,8 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
     label,
     value,
     onChangeValue,
+    currencyCode = 'INR',
+    footerNote,
     disabled = false,
     required = true,
     compact = false,
@@ -45,6 +50,7 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
     onBeforeQuickAction,
     className = '',
 }) => {
+    const currencyMeta = getCurrencyMeta(currencyCode);
     const [isCalcOpen, setIsCalcOpen] = useState(false);
     // Keep expression draft bound to the value snapshot so external updates (Voice, OCR, chips) never get shadowed
     const [calcSession, setCalcSession] = useState<{
@@ -227,7 +233,7 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                             className="px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25 text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer hover:bg-primary hover:text-on-primary transition-colors"
                             title="Tap to apply calculated amount"
                         >
-                            <span>= ₹{evaluatedPreview.toLocaleString('en-IN')}</span>
+                            <span>= {currencyMeta.symbol}{evaluatedPreview.toLocaleString('en-IN')}</span>
                         </button>
                     )}
                     {rightBadge ? (
@@ -242,7 +248,7 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                         </button>
                     ) : (
                         <span className="text-[10px] font-mono font-semibold text-on-surface-variant/60 uppercase tracking-wider shrink-0">
-                            INR
+                            {currencyMeta.code}
                         </span>
                     )}
                 </div>
@@ -257,9 +263,9 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                 }`}
             >
                 <span
-                    className={`${compact ? 'w-7 h-7 text-base' : 'w-8 h-8 text-lg'} rounded-lg bg-primary/10 text-primary border border-primary/15 font-mono font-bold flex items-center justify-center shrink-0`}
+                    className={`${compact ? 'min-w-7 px-1 h-7 text-sm' : 'min-w-8 px-1.5 h-8 text-base'} rounded-lg bg-primary/10 text-primary border border-primary/15 font-mono font-bold flex items-center justify-center shrink-0`}
                 >
-                    ₹
+                    {currencyMeta.symbol}
                 </span>
                 <input
                     type="text"
@@ -456,11 +462,12 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                             onClick={() => handleIncrement(inc)}
                             className="h-8 rounded-lg bg-surface-card-subtle hover:bg-surface-container border border-border-subtle hover:border-border-strong text-on-surface font-mono text-[11px] font-semibold transition-all active:scale-95 cursor-pointer"
                         >
-                            +₹{inc}
+                            +{currencyMeta.symbol}{inc}
                         </button>
                     ))}
                 </div>
             )}
+            {footerNote}
         </div>
     );
 };

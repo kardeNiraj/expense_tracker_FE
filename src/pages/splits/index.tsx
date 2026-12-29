@@ -21,11 +21,13 @@ import {
     type PaymentSettlementData,
     CollectQrModal,
     type CollectQrModalData,
+    DualAmount,
     GroupCollectQrModal,
     type GroupCollectQrModalData,
     EditSplitModal,
     SlidingTabs,
 } from '../../components';
+import { formatAmountInCurrency, normalizeCurrency } from '../../utils/currencyUtils';
 import type { Split } from '../../api/types';
 import { triggerHaptic } from '../../utils/haptics';
 import { getCategoryMeta } from '../../utils/formatters';
@@ -311,7 +313,9 @@ export function SplitsPage() {
         toPerson?: string,
         fromUserId?: string | null,
         toUserId?: string | null,
-        settled = true
+        settled = true,
+        settledCurrency?: string,
+        settlementMode?: 'UPI' | 'CASH' | 'TRANSFER'
     ) => {
         const targetSplitId = resolveSplitId(splitId);
 
@@ -326,6 +330,8 @@ export function SplitsPage() {
                 toUserId: toUserId || (toPerson ? resolveUserId(toPerson) : null),
                 confirmedBy: activePerson,
                 settled,
+                ...(settledCurrency ? { settledCurrency } : {}),
+                ...(settlementMode ? { settlementMode } : {}),
             });
             triggerHaptic(settled ? 'success' : 'light');
             showToast(
@@ -1078,9 +1084,14 @@ export function SplitsPage() {
 
                                         {/* Total Amount & Edit & Chevron */}
                                         <div className="flex items-center gap-1.5 shrink-0">
-                                            <span className="text-lg sm:text-xl font-bold text-primary font-mono tracking-tight">
-                                                ₹{split.totalAmount.toLocaleString('en-IN')}
-                                            </span>
+                                            <DualAmount
+                                                nativeAmount={split.totalAmount}
+                                                originalAmount={split.originalTotalAmount}
+                                                currency={split.currency}
+                                                nativeCurrency={split.nativeCurrency}
+                                                primaryClassName="text-lg sm:text-xl font-bold text-primary font-mono tracking-tight"
+                                                secondaryClassName="text-[10px] font-mono text-on-surface-variant"
+                                            />
                                             {isOwner && canEditSplit && (
                                                 <button
                                                     type="button"
@@ -1271,12 +1282,21 @@ export function SplitsPage() {
                                                                                   : 'bg-status-settled-bg text-status-settled-text'
                                                                         }`}
                                                                     >
-                                                                        {isPaymentSent ? 'AWAITING CONFIRM' : s.status}
+                                                                        {isPaymentSent
+                                                                            ? `AWAITING CONFIRM${s.settledCurrency ? ` (${s.settledCurrency})` : ''}`
+                                                                            : s.status === 'SETTLED' && s.settledCurrency
+                                                                              ? `SETTLED (${s.settledCurrency})`
+                                                                              : s.status}
                                                                     </span>
                                                                 </div>
-                                                                <span className="font-bold text-sm sm:text-base text-primary font-mono shrink-0">
-                                                                    ₹{s.amount.toLocaleString('en-IN')}
-                                                                </span>
+                                                                <DualAmount
+                                                                    nativeAmount={s.amount}
+                                                                    originalAmount={s.originalAmount}
+                                                                    currency={split.currency}
+                                                                    nativeCurrency={split.nativeCurrency}
+                                                                    primaryClassName="font-bold text-sm sm:text-base text-primary font-mono shrink-0"
+                                                                    secondaryClassName="text-[10px] font-mono text-on-surface-variant"
+                                                                />
                                                             </div>
 
                                                             {/* Row 2: UPI & Payment Details Trigger */}
@@ -1295,6 +1315,9 @@ export function SplitsPage() {
                                                                                     to: s.to,
                                                                                     from: s.from,
                                                                                     amount: s.amount,
+                                                                                    originalAmount: s.originalAmount,
+                                                                                    currency: split.currency,
+                                                                                    nativeCurrency: split.nativeCurrency,
                                                                                     toUpiId: resolvedUpiId,
                                                                                     upiIntent: s.upiIntent,
                                                                                     description: split.description,
@@ -1364,89 +1387,145 @@ export function SplitsPage() {
                                                             {isOpen && canSettle && (
                                                                 <>
                                                                     {/* Creditor: Collect via QR, Remind/Undo & Verify/Confirm */}
-                                                                    {isCreditor && (
-                                                                        <div className="pt-2 border-t border-outline-variant/15 flex items-center gap-1.5">
-                                                                            <button
-                                                                                type="button"
-                                                                                onClick={() =>
-                                                                                    setCollectSettlement({
-                                                                                        debtorName: s.from,
-                                                                                        amount: s.amount,
-                                                                                        splitId: split.splitId,
-                                                                                        description: split.description,
-                                                                                    })
-                                                                                }
-                                                                                className="flex-1 h-8.5 px-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-outline-variant/30 cursor-pointer active:scale-[0.99] whitespace-nowrap"
-                                                                                title={`Show QR code to collect ₹${s.amount} from ${s.from}`}
-                                                                            >
-                                                                                <AppIcon name="qr_code_2" className="text-[16px] text-primary" />
-                                                                                <span>Show QR</span>
-                                                                            </button>
-                                                                            {isPaymentSent ? (
+                                                                    {isCreditor && (() => {
+                                                                        const spNative = normalizeCurrency(split.nativeCurrency, 'INR');
+                                                                        const spLogged = normalizeCurrency(split.currency, spNative);
+                                                                        const isForeignSplit = spLogged !== spNative && s.originalAmount !== undefined;
+                                                                        return (
+                                                                            <div className="pt-2 border-t border-outline-variant/15 flex flex-wrap items-center gap-1.5">
                                                                                 <button
                                                                                     type="button"
-                                                                                    disabled={
-                                                                                        settlingKey === `${split.splitId}_${s.from}` ||
-                                                                                        settlingKey === `offset_${s.from}` ||
-                                                                                        settlingKey === `offset_${s.to}`
+                                                                                    onClick={() =>
+                                                                                        setCollectSettlement({
+                                                                                            debtorName: s.from,
+                                                                                            amount: s.amount,
+                                                                                            splitId: split.splitId,
+                                                                                            description: split.description,
+                                                                                        })
                                                                                     }
-                                                                                    onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId, false)}
-                                                                                    className="h-8.5 px-2.5 rounded-xl bg-surface-container hover:bg-error-container/40 text-on-surface-variant hover:text-error border border-outline-variant/30 text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
-                                                                                    title={`Payment not received yet — reset ${s.from} to Pending`}
+                                                                                    className="flex-1 min-w-0 h-8.5 px-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-outline-variant/30 cursor-pointer active:scale-[0.99] whitespace-nowrap"
+                                                                                    title={`Show QR code to collect ${formatAmountInCurrency(s.amount, spNative)} from ${s.from}`}
                                                                                 >
-                                                                                    <AppIcon name="undo" className="text-[15px]" />
-                                                                                    <span>Unpaid</span>
+                                                                                    <AppIcon name="qr_code_2" className="text-[16px] text-primary shrink-0" />
+                                                                                    <span>Show QR</span>
                                                                                 </button>
-                                                                            ) : (
-                                                                                <button
-                                                                                    type="button"
-                                                                                    disabled={
-                                                                                        remindingKey === `${split.splitId}_${s.from}` ||
-                                                                                        settlingKey === `${split.splitId}_${s.from}` ||
-                                                                                        settlingKey === `offset_${s.from}` ||
-                                                                                        settlingKey === `offset_${s.to}`
-                                                                                    }
-                                                                                    onClick={() => void handleRemind(split.splitId, s.from, s.to)}
-                                                                                    className="h-8.5 px-2.5 rounded-xl bg-status-awaiting-bg/85 hover:bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-xs font-bold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
-                                                                                    title={`Send push payment reminder to ${s.from}`}
-                                                                                    aria-label={`Remind ${s.from}`}
-                                                                                >
-                                                                                    <AppIcon
-                                                                                        name={
-                                                                                            remindingKey === `${split.splitId}_${s.from}`
-                                                                                                ? 'hourglass_top'
-                                                                                                : 'notifications_active'
+                                                                                {isPaymentSent ? (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        disabled={
+                                                                                            settlingKey === `${split.splitId}_${s.from}` ||
+                                                                                            settlingKey === `offset_${s.from}` ||
+                                                                                            settlingKey === `offset_${s.to}`
                                                                                         }
-                                                                                        className="text-[15px]"
-                                                                                    />
-                                                                                    <span>
-                                                                                        {remindingKey === `${split.splitId}_${s.from}`
-                                                                                            ? 'Sending'
-                                                                                            : 'Remind'}
-                                                                                    </span>
-                                                                                </button>
-                                                                            )}
-                                                                            <button
-                                                                                type="button"
-                                                                                disabled={
-                                                                                    settlingKey === `${split.splitId}_${s.from}` ||
-                                                                                    settlingKey === `offset_${s.from}` ||
-                                                                                    settlingKey === `offset_${s.to}`
-                                                                                }
-                                                                                onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId)}
-                                                                                className={`flex-1 h-8.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50 cursor-pointer active:scale-[0.99] whitespace-nowrap ${
-                                                                                    isPaymentSent
-                                                                                        ? 'bg-primary text-on-primary hover:bg-primary/90'
-                                                                                        : 'bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary'
-                                                                                }`}
-                                                                                title={`Confirm you have received ₹${s.amount} from ${s.from}`}
-                                                                                aria-label={`Confirm receipt of ₹${s.amount} from ${s.from}`}
-                                                                            >
-                                                                                <AppIcon name="done_all" className="text-[15px]" />
-                                                                                <span>{isPaymentSent ? 'Verify & Confirm' : 'Confirm'}</span>
-                                                                            </button>
-                                                                        </div>
-                                                                    )}
+                                                                                        onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId, false)}
+                                                                                        className="h-8.5 px-2.5 rounded-xl bg-surface-container hover:bg-error-container/40 text-on-surface-variant hover:text-error border border-outline-variant/30 text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
+                                                                                        title={`Payment not received yet — reset ${s.from} to Pending`}
+                                                                                    >
+                                                                                        <AppIcon name="undo" className="text-[15px]" />
+                                                                                        <span>Unpaid</span>
+                                                                                    </button>
+                                                                                ) : (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        disabled={
+                                                                                            remindingKey === `${split.splitId}_${s.from}` ||
+                                                                                            settlingKey === `${split.splitId}_${s.from}` ||
+                                                                                            settlingKey === `offset_${s.from}` ||
+                                                                                            settlingKey === `offset_${s.to}`
+                                                                                        }
+                                                                                        onClick={() => void handleRemind(split.splitId, s.from, s.to)}
+                                                                                        className="h-8.5 px-2.5 rounded-xl bg-status-awaiting-bg/85 hover:bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-xs font-bold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
+                                                                                        title={`Send push payment reminder to ${s.from}`}
+                                                                                        aria-label={`Remind ${s.from}`}
+                                                                                    >
+                                                                                        <AppIcon
+                                                                                            name={
+                                                                                                remindingKey === `${split.splitId}_${s.from}`
+                                                                                                    ? 'hourglass_top'
+                                                                                                    : 'notifications_active'
+                                                                                            }
+                                                                                            className="text-[15px]"
+                                                                                        />
+                                                                                        <span>
+                                                                                            {remindingKey === `${split.splitId}_${s.from}`
+                                                                                                ? 'Sending'
+                                                                                                : 'Remind'}
+                                                                                        </span>
+                                                                                    </button>
+                                                                                )}
+                                                                                {!isForeignSplit ? (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        disabled={
+                                                                                            settlingKey === `${split.splitId}_${s.from}` ||
+                                                                                            settlingKey === `offset_${s.from}` ||
+                                                                                            settlingKey === `offset_${s.to}`
+                                                                                        }
+                                                                                        onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId)}
+                                                                                        className={`flex-1 min-w-0 h-8.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50 cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+                                                                                            isPaymentSent
+                                                                                                ? 'bg-primary text-on-primary hover:bg-primary/90'
+                                                                                                : 'bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary'
+                                                                                        }`}
+                                                                                        title={`Confirm you have received ${formatAmountInCurrency(s.amount, spNative)} from ${s.from}`}
+                                                                                        aria-label={`Confirm receipt of ${formatAmountInCurrency(s.amount, spNative)} from ${s.from}`}
+                                                                                    >
+                                                                                        <AppIcon name="done_all" className="text-[15px]" />
+                                                                                        <span>{isPaymentSent ? 'Verify & Confirm' : 'Confirm'}</span>
+                                                                                    </button>
+                                                                                ) : (
+                                                                                    <div className="basis-full grid grid-cols-2 gap-1.5">
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            disabled={settlingKey === `${split.splitId}_${s.from}`}
+                                                                                            onClick={() =>
+                                                                                                handleSettle(
+                                                                                                    split.splitId,
+                                                                                                    s.from,
+                                                                                                    s.to,
+                                                                                                    s.fromUserId,
+                                                                                                    s.toUserId,
+                                                                                                    true,
+                                                                                                    spNative,
+                                                                                                    spNative === 'INR' ? 'UPI' : 'TRANSFER'
+                                                                                                )
+                                                                                            }
+                                                                                            className="min-w-0 h-8.5 px-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary/90 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                                                                            title={`Confirm settled in ${spNative}`}
+                                                                                        >
+                                                                                            <AppIcon name="done_all" className="text-[14px] shrink-0" />
+                                                                                            <span className="truncate font-mono">
+                                                                                                {formatAmountInCurrency(s.amount, spNative)}
+                                                                                            </span>
+                                                                                        </button>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            disabled={settlingKey === `${split.splitId}_${s.from}`}
+                                                                                            onClick={() =>
+                                                                                                handleSettle(
+                                                                                                    split.splitId,
+                                                                                                    s.from,
+                                                                                                    s.to,
+                                                                                                    s.fromUserId,
+                                                                                                    s.toUserId,
+                                                                                                    true,
+                                                                                                    spLogged,
+                                                                                                    'CASH'
+                                                                                                )
+                                                                                            }
+                                                                                            className="min-w-0 h-8.5 px-2.5 rounded-xl bg-secondary/15 hover:bg-secondary hover:text-on-secondary text-secondary text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                                                                            title={`Confirm settled in ${spLogged}`}
+                                                                                        >
+                                                                                            <AppIcon name="payments" className="text-[14px] shrink-0" />
+                                                                                            <span className="truncate font-mono">
+                                                                                                {formatAmountInCurrency(s.originalAmount!, spLogged)}
+                                                                                            </span>
+                                                                                        </button>
+                                                                                    </div>
+                                                                                )}
+                                                                            </div>
+                                                                        );
+                                                                    })()}
 
                                                                     {/* Debtor: WhatsApp / Notify Creditor / Mark Paid / View Status */}
                                                                     {isDebtor && (() => {
@@ -1492,6 +1571,9 @@ export function SplitsPage() {
                                                                                                 upiIntent: s.upiIntent,
                                                                                                 description: split.description,
                                                                                                 splitId: split.splitId,
+                                                                                                currency: split.currency,
+                                                                                                originalAmount: s.originalAmount,
+                                                                                                nativeCurrency: split.nativeCurrency,
                                                                                                 isPaymentSent: true,
                                                                                             })
                                                                                         }
@@ -1542,7 +1624,7 @@ export function SplitsPage() {
                                                                                                 })
                                                                                             }
                                                                                             className="flex-1 h-8.5 px-3 rounded-xl bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary border border-primary/20 text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-[0.99] whitespace-nowrap disabled:opacity-50"
-                                                                                            title={`Already paid ₹${s.amount.toLocaleString('en-IN')}? Notify ${s.to} to confirm`}
+                                                                                            title={`Already paid ${formatAmountInCurrency(s.amount, split.nativeCurrency || 'INR')}? Notify ${s.to} to confirm`}
                                                                                         >
                                                                                             <AppIcon
                                                                                                 name={isMarkingThis ? 'hourglass_top' : 'check_circle'}

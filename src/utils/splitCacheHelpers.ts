@@ -192,7 +192,11 @@ export function withSettlementStatus(
     split: Split,
     from: string,
     to?: string,
-    settled: boolean = true
+    settled: boolean = true,
+    options?: {
+        settledCurrency?: string;
+        settlementMode?: 'UPI' | 'CASH' | 'TRANSFER' | string;
+    }
 ): Split {
     const targetFrom = from.trim().toLowerCase();
     const targetTo = to?.trim().toLowerCase();
@@ -204,8 +208,20 @@ export function withSettlementStatus(
             (!targetTo || settle.to.trim().toLowerCase() === targetTo);
         if (!match) return settle;
         return settled
-            ? { ...settle, status: nextSettlementStatus }
-            : { ...settle, status: nextSettlementStatus, paymentSentAt: null, paymentSentBy: null };
+            ? {
+                  ...settle,
+                  status: nextSettlementStatus,
+                  settledCurrency: options?.settledCurrency ?? settle.settledCurrency ?? null,
+                  settlementMode: options?.settlementMode ?? settle.settlementMode ?? null,
+              }
+            : {
+                  ...settle,
+                  status: nextSettlementStatus,
+                  paymentSentAt: null,
+                  paymentSentBy: null,
+                  settledCurrency: null,
+                  settlementMode: null,
+              };
     });
 
     const allSettled =
@@ -226,7 +242,10 @@ export function withSettlementStatus(
 export function withPaymentSentStatus(
     split: Split,
     from: string,
-    to?: string
+    to?: string,
+    options?: {
+        settledCurrency?: string;
+    }
 ): Split {
     const targetFrom = from.trim().toLowerCase();
     const targetTo = to?.trim().toLowerCase();
@@ -243,6 +262,9 @@ export function withPaymentSentStatus(
                   status: 'PAYMENT_SENT' as const,
                   paymentSentAt: settle.paymentSentAt || nowIso,
                   paymentSentBy: settle.paymentSentBy || from,
+                  ...(options?.settledCurrency !== undefined
+                      ? { settledCurrency: options.settledCurrency }
+                      : {}),
               }
             : settle;
     });
@@ -292,5 +314,20 @@ export function withUpdatedSplitFields(
         timestamp: updates.timestamp ?? split.timestamp,
         participants: nextParticipants,
         settlements: nextSettlements,
+        splitMode: updates.splitMode ?? split.splitMode,
+        customShares: updates.customShares !== undefined ? updates.customShares : split.customShares,
+        currency: updates.currency ?? split.currency,
+        originalTotalAmount:
+            updates.originalAmount !== undefined
+                ? updates.originalAmount
+                : split.originalTotalAmount,
+        nativeCurrency: updates.nativeCurrency ?? split.nativeCurrency,
+        exchangeRate:
+            updates.exchangeRate !== undefined ? updates.exchangeRate : split.exchangeRate,
+        rateSource: updates.rateSource !== undefined ? updates.rateSource : split.rateSource,
+        rateTimestamp:
+            updates.rateTimestamp !== undefined ? updates.rateTimestamp : split.rateTimestamp,
+        countryCode:
+            updates.countryCode !== undefined ? updates.countryCode : split.countryCode,
     };
 }

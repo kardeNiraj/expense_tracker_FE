@@ -6,3 +6,4 @@ export * from './deviceApi';
 export * from './pushApi';
 export * from './authApi';
 export * from './groupApi';
+export * from './fxApi';

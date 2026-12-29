@@ -780,7 +780,8 @@ export function getCategoryMeta(category?: string): CategoryMeta {
     };
 }
 
-export function formatCurrency(amount: number): string {
-    const safe = Number(amount) || 0;
-    return `₹${safe.toLocaleString('en-IN')}`;
+import { formatAmountInCurrency } from './currencyUtils';
+
+export function formatCurrency(amount: number, currency = 'INR'): string {
+    return formatAmountInCurrency(amount, currency);
 }

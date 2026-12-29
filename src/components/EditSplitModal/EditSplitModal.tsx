@@ -10,6 +10,7 @@ import { AppIcon } from '../Icon/AppIcon';
 import { Avatar } from '../Avatar';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
 import { CompactDateTimePicker } from '../DateTimePicker/CompactDateTimePicker';
+import { formatAmountInCurrency, normalizeCurrency } from '../../utils/currencyUtils';
 
 export interface EditSplitModalProps {
     isOpen: boolean;
@@ -103,7 +104,17 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
     const updateMutation = useUpdateSplitMutation();
     const contributeMutation = useAddContributionMutation();
 
-    const [amount, setAmount] = useState(String(split.totalAmount));
+    const splitNativeCurrency = normalizeCurrency(split.nativeCurrency, 'INR');
+    const splitCurrency = normalizeCurrency(split.currency, splitNativeCurrency);
+    const isForeignEditSplit = splitCurrency !== splitNativeCurrency;
+    const editExchangeRate =
+        split.exchangeRate && split.exchangeRate > 0 ? split.exchangeRate : 1;
+
+    const [amount, setAmount] = useState(() =>
+        isForeignEditSplit && split.originalTotalAmount
+            ? String(split.originalTotalAmount)
+            : String(split.totalAmount)
+    );
     const [description, setDescription] = useState(split.description);
     const [category, setCategory] = useState(split.category);
     const [paidBy, setPaidBy] = useState(split.paidBy);
@@ -212,7 +223,10 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
         });
     };
 
-    const editAmountNum = parseFloat(amount) || 0;
+    const editLoggedAmountNum = parseFloat(amount) || 0;
+    const editAmountNum = isForeignEditSplit
+        ? Math.round(editLoggedAmountNum * editExchangeRate * 100) / 100
+        : editLoggedAmountNum;
     const allPeopleList = useMemo(() => {
         const merged = [...people];
         for (const p of participants) {
@@ -310,18 +324,47 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
             (p) => p.name.trim().toLowerCase() === resolvedPaidBy.toLowerCase()
         );
         const resolvedTimestamp = fromDateTimeLocalInput(dateTime);
-        const customSharesPayload = isSharesMode
+        const rawEditCustomShares = isSharesMode
             ? effectiveParticipants.map((p) => ({
                   person: p,
                   share: computedShares[p] || 0,
               }))
             : [];
 
+        const customSharesPayload =
+            isSharesMode && isForeignEditSplit && rawEditCustomShares.length > 0
+                ? (() => {
+                      let convertedSum = 0;
+                      return rawEditCustomShares.map((cs, idx) => {
+                          if (idx === rawEditCustomShares.length - 1) {
+                              return {
+                                  ...cs,
+                                  share: Math.max(
+                                      0.01,
+                                      Math.round((editAmountNum - convertedSum) * 100) / 100
+                                  ),
+                              };
+                          }
+                          const conv = Math.round(cs.share * editExchangeRate * 100) / 100;
+                          convertedSum += conv;
+                          return { ...cs, share: conv };
+                      });
+                  })()
+                : rawEditCustomShares;
+
         setIsSaving(true);
         try {
             await updateMutation.mutateAsync({
                 splitId: split.splitId,
-                amount: amtNum,
+                amount: editAmountNum,
+                ...(isForeignEditSplit
+                    ? {
+                          originalAmount: editLoggedAmountNum,
+                          currency: splitCurrency,
+                          nativeCurrency: splitNativeCurrency,
+                          exchangeRate: editExchangeRate,
+                      }
+                    : {}),
                 description: description.trim(),
                 category: category || split.category,
                 paidBy: resolvedPaidBy,
@@ -411,10 +454,23 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                     {/* Amount Input */}
                     <AmountInputCard
                         label="Total Bill Amount"
+                        currencyCode={splitCurrency}
                         value={amount}
                         onChangeValue={setAmount}
                         disabled={hasSettled}
                         rightBadge={hasSettled ? <LockedFieldBadge /> : undefined}
+                        footerNote={
+                            isForeignEditSplit && editLoggedAmountNum > 0 ? (
+                                <div className="pt-1 flex items-center justify-between text-[11px] text-on-surface-variant font-mono">
+                                    <span>
+                                        1 {splitCurrency} = {formatAmountInCurrency(editExchangeRate, splitNativeCurrency)}
+                                    </span>
+                                    <span className="font-bold text-secondary">
+                                        ≈ {formatAmountInCurrency(editAmountNum, splitNativeCurrency)}
+                                    </span>
+                                </div>
+                            ) : undefined
+                        }
                     />
 
                     {/* Description & Date/Time Card */}
@@ -556,11 +612,11 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                             </div>
                         ) : (
                             <div className="space-y-2">
-                                {editAmountNum > 0 && totalShares > 0 && (
+                                {editLoggedAmountNum > 0 && totalShares > 0 && (
                                     <div className="px-3 py-2 rounded-xl bg-secondary-fixed/20 border border-secondary/20 flex items-center justify-between text-xs text-on-secondary-fixed font-medium">
                                         <span>Total: {totalShares} shares</span>
                                         <span className="font-mono font-bold">
-                                            ₹{(editAmountNum / totalShares).toFixed(2)} / share
+                                            {formatAmountInCurrency(editLoggedAmountNum / totalShares, splitCurrency)} / share
                                         </span>
                                     </div>
                                 )}
@@ -568,7 +624,10 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                 {allPeopleList.map((person) => {
                                     const weight = getPersonWeight(person);
                                     const isExcluded = weight === 0;
-                                    const amountForPerson = computedShares[person] || 0;
+                                    const amountForPerson =
+                                        totalShares > 0 && editLoggedAmountNum > 0
+                                            ? Math.round(((weight / totalShares) * editLoggedAmountNum) * 100) / 100
+                                            : 0;
 
                                     return (
                                         <div
@@ -588,7 +647,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                                     <span className="text-[11px] text-on-surface-variant font-mono">
                                                         {isExcluded
                                                             ? '0 shares (Excluded)'
-                                                            : `₹${amountForPerson.toLocaleString('en-IN')}`}
+                                                            : formatAmountInCurrency(amountForPerson, splitCurrency)}
                                                     </span>
                                                 </div>
                                             </div>

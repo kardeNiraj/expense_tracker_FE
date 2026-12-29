@@ -29,6 +29,7 @@ import {
     type GroupCollectQrModalData,
     SpendHistoryModal,
     SwipeableRow,
+    DualAmount,
     IOSActionSheet,
     type ActionSheetItemData,
     EditExpenseModal,
@@ -264,14 +265,26 @@ export function Dashboard() {
                     }
                 }
 
+                const rate = split.exchangeRate && split.exchangeRate > 0 ? split.exchangeRate : 1;
+                const nativeCurr = split.nativeCurrency || 'INR';
+                const loggedCurr = split.currency || nativeCurr;
+                const origShare =
+                    loggedCurr !== nativeCurr
+                        ? Math.round((myShare / rate) * 100) / 100
+                        : myShare;
+
                 return {
                     id: split.splitId,
                     timestamp: split.timestamp,
                     description: split.description,
                     category: split.category,
                     totalAmount: split.totalAmount,
+                    originalTotalAmount: split.originalTotalAmount,
+                    currency: loggedCurr,
+                    nativeCurrency: nativeCurr,
                     paidBy: split.paidBy,
                     myShare,
+                    originalShare: origShare,
                     isToday: isTodayDate(split.timestamp),
                 };
             });
@@ -346,10 +359,15 @@ export function Dashboard() {
                     description: e.description,
                     category: e.category,
                     amount: e.amount,
+                    originalAmount: e.originalAmount,
+                    currency: e.currency,
+                    nativeCurrency: e.nativeCurrency,
+                    exchangeRate: e.exchangeRate,
                     timestamp: e.timestamp,
                     isSplitShare: false,
                     paidBy: e.payee || activePerson,
                     totalBill: e.amount,
+                    originalTotalBill: e.originalAmount,
                 };
             }),
             ...userSplitItems.map((s) => ({
@@ -359,10 +377,14 @@ export function Dashboard() {
                 description: s.description,
                 category: s.category,
                 amount: s.myShare,
+                originalAmount: s.originalShare,
+                currency: s.currency,
+                nativeCurrency: s.nativeCurrency,
                 timestamp: s.timestamp,
                 isSplitShare: true,
                 paidBy: s.paidBy,
                 totalBill: s.totalAmount,
+                originalTotalBill: s.originalTotalAmount,
             })),
         ].sort((a, b) => {
             const timeA = parseCustomDate(a.timestamp)?.getTime() || 0;
@@ -2211,6 +2233,11 @@ export function Dashboard() {
                                             id: item.expenseId || item.id,
                                             description: item.description,
                                             amount: item.amount,
+                                            currency: item.currency,
+                                            originalAmount: item.originalAmount,
+                                            nativeCurrency: item.nativeCurrency,
+                                            exchangeRate:
+                                                'exchangeRate' in item ? item.exchangeRate : undefined,
                                             category: item.category,
                                             timestamp: item.timestamp,
                                             paidBy: item.paidBy,
@@ -2255,9 +2282,14 @@ export function Dashboard() {
                                         {/* Right: Tabular Currency Share & Desktop Delete */}
                                         <div className="flex items-center gap-1.5 shrink-0">
                                             <div className="text-right">
-                                                <p className="font-bold text-[15px] font-mono tabular-nums text-on-surface tracking-tight leading-snug">
-                                                    ₹{item.amount.toLocaleString('en-IN')}
-                                                </p>
+                                                <DualAmount
+                                                    nativeAmount={item.amount}
+                                                    originalAmount={item.originalAmount}
+                                                    currency={item.currency}
+                                                    nativeCurrency={item.nativeCurrency}
+                                                    primaryClassName="font-bold text-[15px] font-mono tabular-nums text-on-surface tracking-tight leading-snug"
+                                                    secondaryClassName="text-[10px] font-mono text-on-surface-variant"
+                                                />
                                                 {item.isSplitShare && item.totalBill && item.totalBill !== item.amount && (
                                                     <span className="text-[10px] text-on-surface-variant font-mono tabular-nums block leading-none mt-0.5">
                                                         of ₹{item.totalBill.toLocaleString('en-IN')}
@@ -2406,6 +2438,10 @@ export function Dashboard() {
                             id: actionSheetItem.id,
                             description: actionSheetItem.description,
                             amount: actionSheetItem.amount,
+                            currency: actionSheetItem.currency,
+                            originalAmount: actionSheetItem.originalAmount,
+                            nativeCurrency: actionSheetItem.nativeCurrency,
+                            exchangeRate: actionSheetItem.exchangeRate,
                             category: actionSheetItem.category,
                             timestamp: actionSheetItem.timestamp,
                             payee: actionSheetItem.paidBy,

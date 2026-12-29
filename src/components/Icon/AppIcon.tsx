@@ -16,6 +16,23 @@ const ICON_ALIASES: Record<string, string> = {
     graphic_eq: 'mic',
     mic_off: 'mic',
     wifi_off: 'cloud_off',
+    sync_alt: 'swap_horiz',
+    security: 'verified_user',
+    contact_support: 'help',
+    document_scanner: 'qr_code_scanner',
+    meeting_room: 'home',
+    group_add: 'person',
+    person_add: 'person',
+    phone_android: 'smartphone',
+    phone_iphone: 'smartphone',
+    link_off: 'close',
+    replay: 'refresh',
+    route: 'map',
+    table_view: 'receipt',
+    vpn_key: 'lock',
+    code: 'edit',
+    edit_note: 'edit',
+    pin: 'tag',
 };
 
 const FALLBACK_ICON_NAME = 'receipt_long';

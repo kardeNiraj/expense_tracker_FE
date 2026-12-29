@@ -5,6 +5,7 @@ import { useExpense } from '../../context';
 import { triggerHaptic } from '../../utils/haptics';
 import { DEFAULT_CATEGORIES } from '../../config';
 import { getCategoryMeta } from '../../utils/formatters';
+import { formatAmountInCurrency, getCurrencyMeta } from '../../utils/currencyUtils';
 import { AppIcon } from '../Icon/AppIcon';
 import { AmountInputCard } from '../AmountInput/AmountInputCard';
 
@@ -13,6 +14,10 @@ export interface EditExpenseItem {
     groupId?: string | null;
     description: string;
     amount: number;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
     category?: string;
     timestamp?: string;
     payee?: string;
@@ -38,15 +43,38 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
     const [description, setDescription] = useState('');
     const [category, setCategory] = useState('');
 
+    const expCurr = (expense?.currency || expense?.nativeCurrency || 'INR').toUpperCase();
+    const nativeCurr = (expense?.nativeCurrency || 'INR').toUpperCase();
+    const lockedRate = Number(expense?.exchangeRate || 1);
+    const isForeignCurrency =
+        expCurr !== nativeCurr && Number.isFinite(lockedRate) && lockedRate > 0;
+
     useEffect(() => {
         if (expense) {
-            setAmount(String(expense.amount));
+            const curr = (expense.currency || expense.nativeCurrency || 'INR').toUpperCase();
+            const nCurr = (expense.nativeCurrency || 'INR').toUpperCase();
+            const r = Number(expense.exchangeRate || 1);
+            const isForeign = curr !== nCurr && Number.isFinite(r) && r > 0;
+            const initialAmt =
+                isForeign && expense.originalAmount && expense.originalAmount > 0
+                    ? expense.originalAmount
+                    : isForeign
+                      ? Math.round((expense.amount / r) * 100) / 100
+                      : expense.amount;
+            setAmount(String(initialAmt));
             setDescription(expense.description);
             setCategory(expense.category || 'Food & Dining');
         }
     }, [expense]);
 
     if (!isOpen || !expense) return null;
+
+    const currMeta = getCurrencyMeta(expCurr);
+    const numericEntered = parseFloat(amount);
+    const previewNativeAmount =
+        isForeignCurrency && !isNaN(numericEntered) && numericEntered > 0
+            ? Math.round(numericEntered * lockedRate * 100) / 100
+            : numericEntered;
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -64,11 +92,28 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
             return;
         }
 
+        const nextNativeAmount = isForeignCurrency
+            ? Math.round(numAmount * lockedRate * 100) / 100
+            : Math.round(numAmount * 100) / 100;
+
         try {
             await updateMutation.mutateAsync({
                 expenseId: expense.id,
                 groupId: expense.groupId,
-                amount: numAmount,
+                amount: nextNativeAmount,
+                ...(isForeignCurrency
+                    ? {
+                          originalAmount: Math.round(numAmount * 100) / 100,
+                          currency: expCurr,
+                          nativeCurrency: nativeCurr,
+                          exchangeRate: lockedRate,
+                      }
+                    : {
+                          originalAmount: nextNativeAmount,
+                          currency: expCurr,
+                          nativeCurrency: nativeCurr,
+                          exchangeRate: 1,
+                      }),
                 description: description.trim(),
                 category: category.trim(),
                 requestedBy: activePerson || expense.payee,
@@ -119,9 +164,24 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                 <form onSubmit={handleSubmit} className="space-y-4">
                     {/* Amount Input */}
                     <AmountInputCard
-                        label="Amount (₹)"
+                        label={`Amount (${currMeta.symbol} ${expCurr})`}
                         value={amount}
                         onChangeValue={setAmount}
+                        currencyCode={expCurr}
+                        footerNote={
+                            isForeignCurrency ? (
+                                <div className="flex items-center justify-between text-[11px] font-mono text-on-surface-variant">
+                                    <span>
+                                        Locked rate: 1 {expCurr} = {lockedRate.toFixed(4)} {nativeCurr}
+                                    </span>
+                                    {!isNaN(previewNativeAmount) && previewNativeAmount > 0 && (
+                                        <span className="font-semibold text-on-surface">
+                                            ≈ {formatAmountInCurrency(previewNativeAmount, nativeCurr)}
+                                        </span>
+                                    )}
+                                </div>
+                            ) : undefined
+                        }
                         compact
                         increments={[]}
                     />

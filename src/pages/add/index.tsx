@@ -7,6 +7,7 @@ import {
     usePeople,
     usePeopleDetails,
     useLoans,
+    useFxContext,
     useAddExpenseMutation,
     useAddSplitMutation,
     useCreateLoanMutation,
@@ -17,10 +18,23 @@ import {
     Avatar,
     CompactDateTimePicker,
     SlidingTabs,
+    TravelCurrencyBar,
     VoiceExpenseButton,
     ReceiptSplitterModal,
     type AppliedReceiptSplit,
 } from '../../components';
+import {
+    clearGpsCountryCache,
+    computeRateBetween,
+    detectGpsCountry,
+    detectTimezoneCountryOffline,
+    formatAmountInCurrency,
+    getLocationConsent,
+    loadGpsCountryCache,
+    normalizeCurrency,
+    setLocationConsent,
+    type DetectedCountryLocation,
+} from '../../utils/currencyUtils';
 import { triggerHaptic } from '../../utils/haptics';
 import { toDateTimeLocalInput, fromDateTimeLocalInput } from '../../utils/formatters';
 import { detectCategory } from '../../utils/categoryKeywords';
@@ -106,6 +120,114 @@ export function AddPage() {
     const [shares, setShares] = useState<Record<string, number>>({});
     const [receiptCustomShares, setReceiptCustomShares] = useState<Record<string, number> | null>(null);
     const [showReceiptSplitter, setShowReceiptSplitter] = useState(false);
+
+    // Travel / Multi-Currency State
+    const nativeCurrency = normalizeCurrency(user?.nativeCurrency, 'INR');
+    const fxContextQuery = useFxContext(nativeCurrency, isAuthenticated);
+    const [manualCurrency, setManualCurrency] = useState<string | null>(null);
+    const [manualExchangeRate, setManualExchangeRate] = useState<number | null>(null);
+    const [gpsLocation, setGpsLocation] = useState<DetectedCountryLocation | null>(() =>
+        loadGpsCountryCache()
+    );
+    const [isDetectingGps, setIsDetectingGps] = useState(false);
+    const [isRefreshingIp, setIsRefreshingIp] = useState(false);
+    const [locationConsent, setLocationConsentState] = useState<'granted' | 'denied' | 'unset'>(() =>
+        getLocationConsent()
+    );
+
+    const detectedLocation: DetectedCountryLocation | null =
+        gpsLocation ||
+        fxContextQuery.data?.detected ||
+        detectTimezoneCountryOffline();
+
+    const activeCurrency = normalizeCurrency(
+        manualCurrency || detectedLocation?.currency || nativeCurrency,
+        nativeCurrency
+    );
+    const isForeignCurrency = activeCurrency !== nativeCurrency;
+    const fxRate = useMemo(() => {
+        if (!isForeignCurrency) return 1;
+        if (manualExchangeRate && manualExchangeRate > 0) return manualExchangeRate;
+        const computed = computeRateBetween(
+            activeCurrency,
+            nativeCurrency,
+            fxContextQuery.data?.rates,
+            fxContextQuery.data?.nativeCurrency || nativeCurrency
+        );
+        return computed || 1;
+    }, [
+        activeCurrency,
+        fxContextQuery.data?.nativeCurrency,
+        fxContextQuery.data?.rates,
+        isForeignCurrency,
+        manualExchangeRate,
+        nativeCurrency,
+    ]);
+
+    const runGpsDetection = async (silent = false) => {
+        if (isDetectingGps) return;
+        setIsDetectingGps(true);
+        try {
+            const loc = await detectGpsCountry();
+            if (loc?.currency) {
+                setGpsLocation(loc);
+                setManualCurrency(null);
+                setManualExchangeRate(null);
+                if (!silent) {
+                    showToast(`Detected ${loc.countryName} (${loc.currency})`, 'my_location');
+                }
+            } else if (!silent) {
+                showToast('Could not detect country via GPS; using IP/timezone fallback.', 'info');
+            }
+        } catch {
+            if (!silent) {
+                showToast('GPS unavailable; using fallback country currency.', 'info');
+            }
+        } finally {
+            setIsDetectingGps(false);
+        }
+    };
+
+    const handleAllowGpsConsent = () => {
+        setLocationConsent('granted');
+        setLocationConsentState('granted');
+        void runGpsDetection(false);
+    };
+
+    useEffect(() => {
+        if (locationConsent !== 'granted' || gpsLocation || manualCurrency) return;
+        let cancelled = false;
+        void detectGpsCountry()
+            .then((loc) => {
+                if (cancelled || !loc?.currency) return;
+                setGpsLocation(loc);
+                setManualExchangeRate(null);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [gpsLocation, locationConsent, manualCurrency]);
+
+    const buildCurrencyPayload = (loggedAmt: number) => {
+        const cleanOrig = Math.round((Number(loggedAmt) || 0) * 100) / 100;
+        const rate = isForeignCurrency ? fxRate : 1;
+        const nativeAmt = isForeignCurrency
+            ? Math.round(cleanOrig * rate * 100) / 100
+            : cleanOrig;
+        return {
+            amount: nativeAmt,
+            originalAmount: cleanOrig,
+            currency: activeCurrency,
+            nativeCurrency,
+            exchangeRate: rate,
+            rateSource: manualExchangeRate
+                ? 'CUSTOM'
+                : fxContextQuery.data?.source || 'CLIENT',
+            rateTimestamp: fxContextQuery.data?.fetchedAt || new Date().toISOString(),
+            countryCode: detectedLocation?.countryCode || null,
+        };
+    };
 
     // Lent / Borrowed (IOU) Form States
     const [loanDirection, setLoanDirection] = useState<'LENT' | 'BORROWED'>('LENT');
@@ -260,19 +382,21 @@ export function AddPage() {
         }
 
         try {
+            const fxPayload = buildCurrencyPayload(amt);
             const res = await addExpenseMutation.mutateAsync({
                 payee: activeExpensePayee,
                 userId: resolveUserId(activeExpensePayee),
                 category: activeExpenseCategory,
-                amount: amt,
+                ...fxPayload,
                 description: expenseDesc,
                 timestamp: fromDateTimeLocalInput(expenseDateTime),
             });
             triggerHaptic('success');
+            const loggedDisplay = formatAmountInCurrency(amt, activeCurrency);
             if ((res as { offline?: boolean })?.offline || !navigator.onLine) {
-                showToast(`Saved ₹${amt} offline! Will sync automatically when connected.`, 'cloud_off');
+                showToast(`Saved ${loggedDisplay} offline! Will sync automatically when connected.`, 'cloud_off');
             } else {
-                showToast(`Recorded expense of ₹${amt} for ${expenseDesc}!`);
+                showToast(`Recorded expense of ${loggedDisplay} for ${expenseDesc}!`);
             }
             setExpenseAmount('');
             setExpenseDesc('');
@@ -304,9 +428,33 @@ export function AddPage() {
             return;
         }
 
-        const customShares = isSharesMode
+        const fxPayload = buildCurrencyPayload(amt);
+        const rawCustomShares = isSharesMode
             ? participatingPeople.map((p) => ({ person: p, share: computedShares[p] || 0 }))
             : undefined;
+
+        const customShares =
+            rawCustomShares && rawCustomShares.length > 0
+                ? isForeignCurrency
+                    ? (() => {
+                          let convertedSum = 0;
+                          return rawCustomShares.map((cs, idx) => {
+                              if (idx === rawCustomShares.length - 1) {
+                                  return {
+                                      ...cs,
+                                      share: Math.max(
+                                          0.01,
+                                          Math.round((fxPayload.amount - convertedSum) * 100) / 100
+                                      ),
+                                  };
+                              }
+                              const conv = Math.round(cs.share * fxPayload.exchangeRate * 100) / 100;
+                              convertedSum += conv;
+                              return { ...cs, share: conv };
+                          });
+                      })()
+                    : rawCustomShares
+                : undefined;
 
         const contributions =
             hasContribution && contributionAmt && activeContributionPerson
@@ -314,7 +462,9 @@ export function AddPage() {
                       {
                           person: activeContributionPerson,
                           userId: resolveUserId(activeContributionPerson),
-                          amount: parseFloat(contributionAmt),
+                          amount: isForeignCurrency
+                              ? Math.round(parseFloat(contributionAmt) * fxPayload.exchangeRate * 100) / 100
+                              : parseFloat(contributionAmt),
                       },
                   ]
                 : [];
@@ -331,7 +481,7 @@ export function AddPage() {
 
         try {
             await addSplitMutation.mutateAsync({
-                amount: amt,
+                ...fxPayload,
                 description: splitDesc,
                 category: activeSplitCategory,
                 paidBy: activeSplitPaidBy,
@@ -346,10 +496,11 @@ export function AddPage() {
                 customShares: enrichedCustomShares,
             });
             triggerHaptic('success');
+            const loggedDisplay = formatAmountInCurrency(amt, activeCurrency);
             if (typeof navigator !== 'undefined' && !navigator.onLine) {
-                showToast(`Split saved offline! Will sync automatically when connected.`, 'cloud_off');
+                showToast(`Split (${loggedDisplay}) saved offline! Will sync automatically when connected.`, 'cloud_off');
             } else {
-                showToast(`Created split for ${splitDesc} (₹${amt})!`);
+                showToast(`Created split for ${splitDesc} (${loggedDisplay})!`);
             }
             setSplitAmount('');
             setSplitDesc('');
@@ -406,19 +557,21 @@ export function AddPage() {
 
         triggerHaptic('medium');
         try {
+            const fxPayload = buildCurrencyPayload(amt);
             await createLoanMutation.mutateAsync({
                 direction: loanDirection,
                 counterparty: loanCounterparty.trim(),
-                amount: amt,
+                ...fxPayload,
                 note: loanNote.trim(),
                 dueDate: loanDueDate.trim() || null,
                 upiId: loanUpiId.trim() || null,
             });
             triggerHaptic('success');
+            const loggedDisplay = formatAmountInCurrency(amt, activeCurrency);
             showToast(
                 loanDirection === 'BORROWED'
-                    ? `Recorded ₹${amt.toLocaleString('en-IN')} borrowed from ${loanCounterparty.trim()}`
-                    : `Recorded ₹${amt.toLocaleString('en-IN')} lent to ${loanCounterparty.trim()}`,
+                    ? `Recorded ${loggedDisplay} borrowed from ${loanCounterparty.trim()}`
+                    : `Recorded ${loggedDisplay} lent to ${loanCounterparty.trim()}`,
                 'check_circle'
             );
             setLoanAmount('');
@@ -627,6 +780,53 @@ export function AddPage() {
                 </div>
             </div>
 
+            {/* Auto-Detected Country & Currency Bar */}
+            <TravelCurrencyBar
+                selectedCurrency={activeCurrency}
+                nativeCurrency={nativeCurrency}
+                exchangeRate={fxRate}
+                amountLogged={
+                    mode === 'split'
+                        ? splitAmountNum
+                        : mode === 'expense'
+                          ? parseFloat(expenseAmount) || 0
+                          : parseFloat(loanAmount) || 0
+                }
+                detectedLocation={detectedLocation}
+                isDetectingGps={isDetectingGps}
+                isRefreshingIp={isRefreshingIp || fxContextQuery.isRefetching}
+                needsLocationConsent={locationConsent === 'unset'}
+                onAllowGpsConsent={handleAllowGpsConsent}
+                onDetectGps={() => void runGpsDetection(false)}
+                onRefreshIp={async () => {
+                    if (isRefreshingIp) return;
+                    setIsRefreshingIp(true);
+                    setGpsLocation(null);
+                    clearGpsCountryCache();
+                    setManualCurrency(null);
+                    setManualExchangeRate(null);
+                    try {
+                        const refreshed = await fxContextQuery.refetch();
+                        const nextLoc = refreshed.data?.detected;
+                        if (nextLoc?.currency) {
+                            showToast(
+                                `Detected ${nextLoc.countryName} (${nextLoc.currency}) via ${nextLoc.detectionMethod}`,
+                                'public'
+                            );
+                        } else {
+                            showToast('Could not detect country via IP.', 'info');
+                        }
+                    } finally {
+                        setIsRefreshingIp(false);
+                    }
+                }}
+                onChangeCurrency={(code) => {
+                    setManualCurrency(code);
+                    setManualExchangeRate(null);
+                }}
+                onChangeExchangeRate={(rate) => setManualExchangeRate(rate)}
+            />
+
             {/* MODE 1: Group Split Form */}
             {mode === 'split' && (
                 <form onSubmit={handleGroupSplitSubmit} className="space-y-4">
@@ -634,6 +834,7 @@ export function AddPage() {
                     <div data-tour="add-amount">
                         <AmountInputCard
                             label="Total Bill Amount"
+                            currencyCode={activeCurrency}
                             value={splitAmount}
                             onChangeValue={(val) => {
                                 setReceiptCustomShares(null);
@@ -837,7 +1038,7 @@ export function AddPage() {
                                     <div className="px-3 py-2 rounded-xl bg-secondary-fixed/20 border border-secondary/20 flex items-center justify-between text-xs text-on-secondary-fixed font-medium">
                                         <span>Total: {totalShares} shares</span>
                                         <span className="font-mono font-bold">
-                                            ₹{(splitAmountNum / totalShares).toFixed(2)} / share
+                                            {formatAmountInCurrency(splitAmountNum / totalShares, activeCurrency)} / share
                                         </span>
                                     </div>
                                 )}
@@ -863,7 +1064,7 @@ export function AddPage() {
                                                         {person}
                                                     </span>
                                                     <span className="text-[11px] text-on-surface-variant font-mono">
-                                                        {isExcluded ? '0 shares (Excluded)' : `₹${amountForPerson.toLocaleString('en-IN')}`}
+                                                        {isExcluded ? '0 shares (Excluded)' : formatAmountInCurrency(amountForPerson, activeCurrency)}
                                                     </span>
                                                 </div>
                                             </div>
@@ -971,6 +1172,7 @@ export function AddPage() {
                     {/* Amount Input */}
                     <AmountInputCard
                         label="Expense Amount"
+                        currencyCode={activeCurrency}
                         value={expenseAmount}
                         onChangeValue={setExpenseAmount}
                     />
@@ -1136,6 +1338,7 @@ export function AddPage() {
                     {/* Amount Input */}
                     <AmountInputCard
                         label={loanDirection === 'LENT' ? 'Amount You Lent' : 'Amount You Borrowed'}
+                        currencyCode={activeCurrency}
                         value={loanAmount}
                         onChangeValue={setLoanAmount}
                         increments={[100, 500, 1000, 5000]}

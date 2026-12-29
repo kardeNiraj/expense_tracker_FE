@@ -7,6 +7,10 @@ export interface ActionSheetItemData {
     id: string;
     description: string;
     amount: number;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
     category?: string;
     timestamp?: string;
     paidBy?: string;

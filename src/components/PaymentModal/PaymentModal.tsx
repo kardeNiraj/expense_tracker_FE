@@ -14,6 +14,7 @@ import { AppIcon } from '../Icon/AppIcon';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
 import { useMarkPaymentSentMutation, usePeopleDetails } from '../../api';
 import { triggerMarkPaymentSent } from '../../utils/paymentSentAction';
+import { formatAmountInCurrency, normalizeCurrency } from '../../utils/currencyUtils';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
 
@@ -23,6 +24,9 @@ export interface PaymentSettlementData {
     from?: string;
     fromUserId?: string | null;
     amount: number;
+    originalAmount?: number;
+    currency?: string;
+    nativeCurrency?: string;
     toUpiId?: string | null;
     upiIntent?: string;
     description?: string;
@@ -57,6 +61,16 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
     const [showScanner, setShowScanner] = useState(false);
     const [scannedQr, setScannedQr] = useState<ParsedUpiQr | null>(null);
     const [hasMarkedPaid, setHasMarkedPaid] = useState(Boolean(settlement.isPaymentSent));
+
+    const nativeCurr = normalizeCurrency(settlement.nativeCurrency, 'INR');
+    const loggedCurr = normalizeCurrency(settlement.currency, nativeCurr);
+    const hasForeignOption =
+        loggedCurr !== nativeCurr &&
+        settlement.originalAmount !== undefined &&
+        settlement.originalAmount > 0;
+    const [settleCurrChoice, setSettleCurrChoice] = useState<'native' | 'logged'>('native');
+    const activeSettledCurrency = settleCurrChoice === 'logged' && hasForeignOption ? loggedCurr : nativeCurr;
+    const isUsingInrUpi = activeSettledCurrency === 'INR';
 
     const savedUpiId = useMemo(() => {
         const direct = settlement.toUpiId?.trim();
@@ -183,6 +197,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
             fromUserId: settlement.fromUserId,
             toUserId: settlement.toUserId,
             requestedBy: claimedPerson || payer,
+            settledCurrency: hasForeignOption ? activeSettledCurrency : undefined,
             peopleDetails,
         });
         if (succeeded) {
@@ -236,16 +251,39 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                         </button>
                     </div>
 
-                    {/* Amount Hero Box + QR Mode Toggle */}
+                    {/* Amount Hero Box + Dual-Currency / QR Mode Toggle */}
                     <div className="bg-surface-container/60 border border-outline-variant/25 rounded-2xl p-3.5 text-center space-y-2.5">
+                        {hasForeignOption && (
+                            <SlidingTabs
+                                ariaLabel="Settlement currency choice"
+                                size="sm"
+                                haptic="light"
+                                value={settleCurrChoice}
+                                onChange={(next) => setSettleCurrChoice(next)}
+                                options={[
+                                    {
+                                        id: 'native',
+                                        label: `Settle in ${nativeCurr}${nativeCurr === 'INR' ? ' (UPI)' : ''}`,
+                                    },
+                                    {
+                                        id: 'logged',
+                                        label: `Settle in ${loggedCurr} (Cash)`,
+                                    },
+                                ]}
+                            />
+                        )}
                         <div>
                             <span className="text-[10px] tracking-wider uppercase font-semibold text-on-surface-variant">
-                                Amount to Pay
+                                Amount to Pay ({activeSettledCurrency})
                             </span>
                             <div className="text-3xl font-extrabold font-mono text-primary flex items-center justify-center gap-1.5 mt-0.5">
                                 {hasPositiveAmount ? (
                                     <>
-                                        <span>₹{settlement.amount.toLocaleString('en-IN')}</span>
+                                        <span>
+                                            {settleCurrChoice === 'logged' && hasForeignOption
+                                                ? formatAmountInCurrency(settlement.originalAmount!, loggedCurr)
+                                                : formatAmountInCurrency(settlement.amount, nativeCurr)}
+                                        </span>
                                         <button
                                             type="button"
                                             onClick={() => void handleCopyAmount()}
@@ -260,9 +298,16 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                                     <span className="text-lg">Enter Amount in UPI App</span>
                                 )}
                             </div>
+                            {hasForeignOption && (
+                                <p className="text-[11px] font-mono text-on-surface-variant mt-0.5">
+                                    {settleCurrChoice === 'logged'
+                                        ? `≈ ${formatAmountInCurrency(settlement.amount, nativeCurr)}`
+                                        : `Original share: ${formatAmountInCurrency(settlement.originalAmount!, loggedCurr)}`}
+                                </p>
+                            )}
                         </div>
 
-                        {activeUpiId && hasPositiveAmount && (
+                        {isUsingInrUpi && activeUpiId && hasPositiveAmount && (
                             <SlidingTabs
                                 ariaLabel="UPI QR amount mode"
                                 size="sm"
@@ -277,8 +322,18 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                         )}
                     </div>
 
-                    {/* Scannable / Shareable QR Code OR Camera Scan CTA */}
-                    {activeUpiId ? (
+                    {/* Scannable / Shareable QR Code OR Foreign Cash Settlement Notice */}
+                    {!isUsingInrUpi ? (
+                        <div className="bg-secondary/8 border border-secondary/25 rounded-2xl p-4 text-center space-y-1.5">
+                            <AppIcon name="payments" className="text-[28px] text-secondary mx-auto" />
+                            <p className="text-xs font-bold text-on-surface">
+                                Settle {formatAmountInCurrency(settlement.originalAmount!, loggedCurr)} in {loggedCurr}
+                            </p>
+                            <p className="text-[11px] text-on-surface-variant">
+                                Pay in cash or local transfer, then tap below to notify {settlement.to} that you settled in {loggedCurr}.
+                            </p>
+                        </div>
+                    ) : activeUpiId ? (
                         <div className="bg-surface-container/40 border border-outline-variant/25 rounded-2xl p-4 flex flex-col items-center text-center space-y-3">
                             <div className="p-3 bg-white rounded-2xl shadow-sm border border-neutral-200">
                                 <QRCode value={qrValue} size={188} />

@@ -14,12 +14,14 @@ import type {
 import {
     AnalyticsSkeleton,
     AppIcon,
+    CurrencyBreakdownStrip,
+    DualAmount,
     EditExpenseModal,
     SlidingTabs,
     type EditExpenseItem,
 } from '../../components';
 import { DEFAULT_CATEGORIES } from '../../config';
-import { formatPurchaseTime, getCategoryMeta } from '../../utils/formatters';
+import { formatCurrency, formatPurchaseTime, getCategoryMeta } from '../../utils/formatters';
 import { triggerHaptic } from '../../utils/haptics';
 import { CategoryPickerModal } from './components/CategoryPickerModal';
 
@@ -51,6 +53,7 @@ export function PersonalPage() {
         setFocusedSplitId,
         showToast,
     } = useExpense();
+    const userNativeCurrency = user?.nativeCurrency || 'INR';
 
     const [selectedRange, setSelectedRange] = useState<AnalyticsRange>('all');
     const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
@@ -351,7 +354,7 @@ export function PersonalPage() {
 
                                 <div className="flex items-baseline justify-between gap-2">
                                     <p className="display-currency-mobile sm:text-[36px] sm:leading-[44px] tracking-tight tabular-nums text-white font-mono">
-                                        ₹{summary.totalSpend.toLocaleString('en-IN')}
+                                        {formatCurrency(summary.totalSpend, userNativeCurrency)}
                                     </p>
                                     <span className="text-xs text-white/85 font-mono tabular-nums shrink-0">
                                         {summary.totalTransactions}{' '}
@@ -359,13 +362,19 @@ export function PersonalPage() {
                                     </span>
                                 </div>
 
+                                <CurrencyBreakdownStrip
+                                    byCurrency={data?.byCurrency}
+                                    nativeCurrency={userNativeCurrency}
+                                    tone="hero"
+                                />
+
                                 <div className="grid grid-cols-3 gap-2 pt-1">
                                     <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-xs">
                                         <span className="text-[10px] uppercase tracking-[0.05em] text-white/80 font-mono block">
                                             Direct
                                         </span>
                                         <span className="text-sm font-bold font-mono tabular-nums text-white block mt-0.5">
-                                            ₹{summary.directSpend.toLocaleString('en-IN')}
+                                            {formatCurrency(summary.directSpend, userNativeCurrency)}
                                         </span>
                                         <span className="text-[10px] text-white/75">
                                             {summary.directCount} personal
@@ -376,7 +385,7 @@ export function PersonalPage() {
                                             Split Share
                                         </span>
                                         <span className="text-sm font-bold font-mono tabular-nums text-white block mt-0.5">
-                                            ₹{summary.splitShareSpend.toLocaleString('en-IN')}
+                                            {formatCurrency(summary.splitShareSpend, userNativeCurrency)}
                                         </span>
                                         <span className="text-[10px] text-white/75">
                                             {summary.splitCount} splits
@@ -387,7 +396,7 @@ export function PersonalPage() {
                                             Paid Out
                                         </span>
                                         <span className="text-sm font-bold font-mono tabular-nums text-white block mt-0.5">
-                                            ₹{summary.outOfPocketPaid.toLocaleString('en-IN')}
+                                            {formatCurrency(summary.outOfPocketPaid, userNativeCurrency)}
                                         </span>
                                         <span className="text-[10px] text-white/75">
                                             upfront cash
@@ -954,9 +963,14 @@ export function PersonalPage() {
                                                     </div>
 
                                                     <div className="text-right shrink-0">
-                                                        <span className="text-sm font-bold font-mono tabular-nums text-on-surface block">
-                                                            ₹{item.amount.toLocaleString('en-IN')}
-                                                        </span>
+                                                        <DualAmount
+                                                            nativeAmount={item.amount}
+                                                            originalAmount={item.originalAmount}
+                                                            currency={item.currency}
+                                                            nativeCurrency={item.nativeCurrency}
+                                                            primaryClassName="text-sm font-bold font-mono tabular-nums text-on-surface block"
+                                                            secondaryClassName="text-[10px] font-mono text-on-surface-variant"
+                                                        />
                                                         {item.kind === 'SPLIT' &&
                                                             item.totalBill > item.amount && (
                                                                 <span className="text-[10px] font-mono text-on-surface-variant block">
@@ -1033,6 +1047,13 @@ export function PersonalPage() {
                                                                                     description:
                                                                                         item.description,
                                                                                     amount: item.amount,
+                                                                                    currency: item.currency,
+                                                                                    originalAmount:
+                                                                                        item.originalAmount,
+                                                                                    nativeCurrency:
+                                                                                        item.nativeCurrency,
+                                                                                    exchangeRate:
+                                                                                        item.exchangeRate,
                                                                                     category:
                                                                                         item.category,
                                                                                     timestamp:

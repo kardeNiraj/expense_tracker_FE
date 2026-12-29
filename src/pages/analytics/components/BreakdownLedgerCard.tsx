@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
-import { AppIcon } from '../../../components';
+import { AppIcon, DualAmount } from '../../../components';
 import type { AnalyticsTransaction } from '../../../api/types';
 import { formatPurchaseTime, getCategoryMeta } from '../../../utils/formatters';
 import { triggerHaptic } from '../../../utils/haptics';
@@ -152,9 +152,14 @@ export const BreakdownLedgerCard: React.FC<BreakdownLedgerCardProps> = ({
                                     </div>
 
                                     <div className="text-right shrink-0">
-                                        <span className="label-currency text-on-surface tabular-nums block">
-                                            ₹{tx.amount.toLocaleString('en-IN')}
-                                        </span>
+                                        <DualAmount
+                                            nativeAmount={tx.amount}
+                                            originalAmount={tx.originalAmount}
+                                            currency={tx.currency}
+                                            nativeCurrency={tx.nativeCurrency}
+                                            primaryClassName="label-currency text-on-surface tabular-nums block"
+                                            secondaryClassName="text-[10px] font-mono text-on-surface-variant"
+                                        />
                                         {tx.isSplit && tx.totalBill > tx.amount && (
                                             <span className="text-[11px] text-on-surface-variant font-mono tabular-nums">
                                                 of ₹{tx.totalBill.toLocaleString('en-IN')}

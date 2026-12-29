@@ -2,367 +2,363 @@ import React from 'react';
 import { useExpense } from '../../context';
 import { AppIcon, SlidingTabs } from '../../components';
 import { pushTabPath } from '../../context/expenseStorage';
+import { triggerHaptic } from '../../utils/haptics';
 
 interface LegalPageProps {
     initialMode?: 'privacy' | 'terms';
 }
 
-export const LegalPage: React.FC<LegalPageProps> = ({ initialMode }) => {
-    const { activeTab, setActiveTab, isAuthenticated } = useExpense();
+interface LegalItemCardProps {
+    title: string;
+    children: React.ReactNode;
+}
 
-    // Derived directly from activeTab or initialMode without redundant state
+const LegalItemCard: React.FC<LegalItemCardProps> = ({ title, children }) => (
+    <div className="p-3.5 rounded-xl bg-surface-canvas border border-border-subtle space-y-1">
+        <span className="text-xs font-bold text-on-surface block font-headline">
+            {title}
+        </span>
+        <p className="text-xs text-on-surface-variant leading-relaxed">
+            {children}
+        </p>
+    </div>
+);
+
+interface SectionHeadingProps {
+    index: string;
+    icon: string;
+    title: string;
+}
+
+const SectionHeading: React.FC<SectionHeadingProps> = ({ index, icon, title }) => (
+    <div className="flex items-center gap-2.5">
+        <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <AppIcon name={icon} className="text-[17px]" />
+        </div>
+        <div className="min-w-0">
+            <span className="label-pill font-mono uppercase text-on-surface-variant block leading-none mb-0.5">
+                Section {index}
+            </span>
+            <h2 className="font-headline text-sm font-bold text-on-surface leading-snug">
+                {title}
+            </h2>
+        </div>
+    </div>
+);
+
+export const LegalPage: React.FC<LegalPageProps> = ({ initialMode }) => {
+    const { activeTab, setActiveTab } = useExpense();
+
     const mode: 'privacy' | 'terms' =
         activeTab === 'terms' || activeTab === 'privacy'
             ? activeTab
             : initialMode || 'privacy';
 
     const handleSwitchMode = (newMode: 'privacy' | 'terms') => {
+        triggerHaptic('light');
         setActiveTab(newMode);
         pushTabPath(newMode);
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     const handleBack = () => {
+        triggerHaptic('light');
         if (window.history.length > 1) {
             window.history.back();
         } else {
-            setActiveTab(isAuthenticated ? 'dashboard' : 'dashboard');
+            setActiveTab('dashboard');
             pushTabPath('dashboard');
         }
     };
 
     return (
-        <div className="w-full max-w-2xl mx-auto px-4 pt-4 pb-20 text-on-surface">
-            {/* Top Navigation Bar */}
-            <div className="flex items-center justify-between gap-3 mb-6">
+        <div className="w-full max-w-2xl mx-auto px-4 pt-4 pb-20 text-on-surface space-y-5">
+            {/* Top Bar (DESIGN.md Level 1 surface-card pill) */}
+            <div className="flex items-center justify-between gap-3">
                 <button
                     type="button"
                     onClick={handleBack}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors cursor-pointer border border-outline-variant/30 active:scale-95"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface-card hover:bg-surface-card-subtle text-xs font-semibold text-on-surface transition-colors cursor-pointer border border-border-subtle shadow-[0_1px_2px_rgba(15,23,42,0.04)] active:scale-95"
                     aria-label="Go Back"
                 >
                     <AppIcon name="arrow_back" className="text-[16px]" />
                     <span>Back</span>
                 </button>
 
-                <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-bold tracking-wide uppercase">
-                        <AppIcon name="verified_user" className="text-[13px]" />
-                        <span>SplitNest Legal</span>
-                    </span>
-                    <span className="text-[11px] text-on-surface-variant hidden sm:inline">
-                        Updated Nov 2026
-                    </span>
-                </div>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary label-pill font-mono uppercase tracking-wide">
+                    <AppIcon name="verified_user" className="text-[13px]" />
+                    <span>SplitNest Legal</span>
+                </span>
             </div>
 
-            {/* Mode Segmented Control */}
+            {/* Emerald FinTech Hero Card */}
+            <section className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#004532] via-[#065f46] to-[#0f766e] text-white shadow-md">
+                <div className="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
+                <div className="absolute -left-8 -bottom-10 w-32 h-32 rounded-full bg-[#99efe5]/15 blur-2xl pointer-events-none" />
+                <div className="relative z-10 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <span className="label-pill font-mono uppercase text-white/85">
+                            {mode === 'privacy' ? 'Privacy & Data Protection' : 'Usage Agreement'}
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white label-pill font-mono">
+                            EFFECTIVE DEC 2026
+                        </span>
+                    </div>
+                    <h1 className="font-headline text-2xl sm:text-[28px] font-bold tracking-tight text-white">
+                        {mode === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
+                    </h1>
+                    <p className="text-xs text-white/85 leading-relaxed max-w-lg">
+                        {mode === 'privacy'
+                            ? 'Built on financial transparency: zero bank credential storage, zero GPS persistence, and strict room isolation.'
+                            : 'Clear expectations for group expense ledgers, multi-currency estimates, and external UPI settlements.'}
+                    </p>
+                </div>
+            </section>
+
+            {/* Mode Switcher */}
             <SlidingTabs
                 ariaLabel="Legal document section"
                 size="md"
                 rounded="2xl"
-                className="mb-8"
                 value={mode}
                 onChange={(next) => handleSwitchMode(next)}
                 options={[
-                    { id: 'privacy', label: 'Privacy Policy', icon: 'shield' },
+                    { id: 'privacy', label: 'Privacy Policy', icon: 'policy' },
                     { id: 'terms', label: 'Terms of Service', icon: 'gavel' },
                 ]}
             />
 
             {/* Content Body */}
             {mode === 'privacy' ? (
-                <article className="space-y-6 animate-in fade-in duration-200">
-                    <header className="space-y-2 border-b border-outline-variant/20 pb-5">
-                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight font-headline text-on-surface">
-                            Privacy Policy
-                        </h1>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            Effective Date: November 14, 2026 • SplitNest by Niraj Karde
-                        </p>
-                    </header>
-
-                    {/* Section 1: Overview */}
-                    <section className="space-y-3 p-4 rounded-2xl bg-surface-container-low border border-outline-variant/30">
-                        <div className="flex items-center gap-2 text-primary font-bold text-sm">
-                            <AppIcon name="info" className="text-[18px]" />
-                            <h2>1. Overview & Commitment</h2>
-                        </div>
+                <article className="space-y-4 animate-in fade-in duration-200">
+                    {/* 01 Overview */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="01"
+                            icon="info"
+                            title="Overview & Commitment"
+                        />
                         <p className="text-xs text-on-surface-variant leading-relaxed">
                             SplitNest (&quot;we&quot;, &quot;our&quot;, or &quot;the app&quot;) is a group expense tracking,
-                            bill splitting, and pairwise settlement platform. We believe personal financial
-                            collaboration should be private, transparent, and secure. We do not sell your personal
-                            data or share it with data brokers.
+                            bill splitting, and pairwise settlement ledger. Financial collaboration should be
+                            private, transparent, and auditable. We never sell your personal data or share it
+                            with advertisers or data brokers.
                         </p>
                     </section>
 
-                    {/* Section 2: Information We Collect */}
-                    <section className="space-y-3">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="badge" className="text-primary text-[18px]" />
-                            <span>2. Information We Collect</span>
-                        </h2>
-                        <div className="grid gap-2.5 text-xs text-on-surface-variant">
-                            <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/25 space-y-1">
-                                <span className="font-bold text-on-surface block">Account & Profile Information</span>
-                                <p className="leading-relaxed">
-                                    When you create an account, we collect your display name, email address, and an
-                                    optional Unified Payments Interface (UPI) ID for settlement routing. Passwords are
-                                    strictly salted and hashed using cryptographic one-way functions; plain-text
-                                    passwords are never stored or accessible by anyone.
-                                </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/25 space-y-1">
-                                <span className="font-bold text-on-surface block">Google Sign-In (OAuth 2.0)</span>
-                                <p className="leading-relaxed">
-                                    If you choose to sign in using Google, we access only your basic profile information
-                                    (Google User ID, email address, display name, and avatar URL) to authenticate you.
-                                    We do not request or access your Google Drive, Gmail, Google Contacts, search history,
-                                    or any other personal Google account data.
-                                </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/25 space-y-1">
-                                <span className="font-bold text-on-surface block">Expense & Room Data</span>
-                                <p className="leading-relaxed">
-                                    We store room names, expense amounts, descriptions, categories, timestamps, participant
-                                    shares, and settlement records created within your rooms to calculate balances and
-                                    pairwise debt reductions.
-                                </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/25 space-y-1">
-                                <span className="font-bold text-on-surface block">Device & Security Telemetry</span>
-                                <p className="leading-relaxed">
-                                    To protect rooms against unauthorized claims and session hijacking, we store a
-                                    resilient, cryptographically random device identifier, platform info (Web/Android/iOS),
-                                    and standard IP addresses strictly for rate limiting and fraud prevention.
-                                </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant/25 space-y-1">
-                                <span className="font-bold text-on-surface block">Web Push Notifications (Optional)</span>
-                                <p className="leading-relaxed">
-                                    If you explicitly enable push alerts, we store your browser&apos;s push subscription endpoint
-                                    to deliver instant alerts when expenses or settlements are created. You can revoke this
-                                    permission at any time from your Profile settings.
-                                </p>
-                            </div>
+                    {/* 02 Information Collected */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="02"
+                            icon="badge"
+                            title="Information We Collect"
+                        />
+                        <div className="grid gap-2.5">
+                            <LegalItemCard title="Account & Profile Information">
+                                When creating an account, we collect your display name, email address, preferred
+                                native currency, and an optional UPI ID for settlement routing. Passwords are
+                                salted and hashed using cryptographic one-way functions; plain-text passwords are
+                                never stored.
+                            </LegalItemCard>
+                            <LegalItemCard title="Google Sign-In (OAuth 2.0)">
+                                If you sign in with Google, we read only your basic identity claims (Google User
+                                ID, email address, display name, and avatar URL) to authenticate your session. We
+                                do not access Google Drive, Gmail, Contacts, or search history.
+                            </LegalItemCard>
+                            <LegalItemCard title="Expense, Split & Multi-Currency Data">
+                                We store room names, expense amounts, descriptions, categories, timestamps,
+                                participant shares, currency codes, locked FX rate snapshots, and settlement states
+                                inside your rooms to calculate balances and pairwise reductions.
+                            </LegalItemCard>
+                            <LegalItemCard title="Location & Currency Detection (Optional)">
+                                To auto-select local travel currency, SplitNest may resolve your country via (1)
+                                browser GPS if you explicitly allow it, (2) standard IP country lookup, or (3)
+                                device timezone. <strong>Raw GPS coordinates are never stored in SplitNest
+                                databases or server logs</strong>—only the derived ISO country/currency code is used.
+                            </LegalItemCard>
+                            <LegalItemCard title="Device & Push Telemetry">
+                                To guard rooms against unauthorized claims, we store a random device identifier,
+                                platform label, and IP addresses for rate limiting and abuse prevention. Web Push
+                                endpoints are stored only when you explicitly enable alerts.
+                            </LegalItemCard>
                         </div>
                     </section>
 
-                    {/* Section 3: Financial Safety & No Banking Data */}
-                    <section className="space-y-3 p-4 rounded-2xl bg-primary/8 border border-primary/20">
-                        <div className="flex items-center gap-2 text-primary font-bold text-sm">
+                    {/* 03 Financial Safety Highlight */}
+                    <section className="rounded-2xl p-4 space-y-2.5 bg-primary/8 border border-primary/20">
+                        <div className="flex items-center gap-2 text-primary font-bold text-sm font-headline">
                             <AppIcon name="lock" className="text-[18px]" />
-                            <h2>3. Financial Safety: What We Never Collect</h2>
+                            <h2>03. Financial Safety — What We Never Collect</h2>
                         </div>
                         <p className="text-xs text-on-surface-variant leading-relaxed">
                             SplitNest is a calculation ledger, <strong>not a payment gateway, wallet, or bank</strong>.
-                            We never ask for, collect, process, or store:
+                            We never ask for, collect, or store:
                         </p>
-                        <ul className="list-disc list-inside text-xs text-on-surface-variant space-y-1 pl-1">
-                            <li>Bank account numbers or IFSC codes</li>
-                            <li>Credit, debit, or ATM card numbers, CVVs, or expiry dates</li>
-                            <li>Net banking passwords, UPI PINs, or SMS OTPs</li>
+                        <ul className="space-y-1.5 text-xs text-on-surface-variant pl-1">
+                            <li className="flex items-center gap-2">
+                                <AppIcon name="check_circle" className="text-[14px] text-primary shrink-0" />
+                                <span>Bank account numbers or IFSC codes</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                                <AppIcon name="check_circle" className="text-[14px] text-primary shrink-0" />
+                                <span>Credit, debit, or ATM card numbers, CVVs, or expiry dates</span>
+                            </li>
+                            <li className="flex items-center gap-2">
+                                <AppIcon name="check_circle" className="text-[14px] text-primary shrink-0" />
+                                <span>Net banking passwords, UPI PINs, or SMS OTPs</span>
+                            </li>
                         </ul>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            All settlements are completed by launching standard UPI deep links (<code className="font-mono text-[11px] bg-surface-container px-1 py-0.5 rounded">upi://pay</code>)
-                            into verified external payment applications (Google Pay, PhonePe, Paytm, BHIM). Payments execute
+                        <p className="text-xs text-on-surface-variant leading-relaxed pt-1">
+                            All UPI payments launch external verified apps via{' '}
+                            <code className="font-mono text-[11px] bg-surface-card px-1.5 py-0.5 rounded border border-border-subtle text-on-surface">
+                                upi://pay
+                            </code>{' '}
                             strictly between your bank and the recipient&apos;s bank.
                         </p>
                     </section>
 
-                    {/* Section 4: How We Use Data */}
-                    <section className="space-y-3">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="sync_alt" className="text-primary text-[18px]" />
-                            <span>4. How We Use Your Information</span>
-                        </h2>
-                        <ul className="text-xs text-on-surface-variant space-y-2 list-disc list-inside pl-1 leading-relaxed">
-                            <li>To calculate group spend, monthly trends, and penny-perfect pairwise settlements.</li>
-                            <li>To sync room expenses across all devices in real-time.</li>
-                            <li>To authenticate your identity and restrict room access to invited members.</li>
-                            <li>To send transactional push notifications (new splits, settlement updates, reminders).</li>
-                            <li>To safeguard our platform against DDoS, brute-force logins, and automated abuse.</li>
+                    {/* 04 How We Use Data */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="04"
+                            icon="sync_alt"
+                            title="How We Use Your Information"
+                        />
+                        <ul className="text-xs text-on-surface-variant space-y-1.5 list-disc list-inside pl-1 leading-relaxed">
+                            <li>Calculate group spend, personal cross-room analytics, and pairwise settlements.</li>
+                            <li>Convert international expenses to your configured native currency using locked FX snapshots.</li>
+                            <li>Restrict room visibility and mutations exclusively to authenticated members.</li>
+                            <li>Deliver transactional push alerts (new splits, payment confirmations, reminders).</li>
+                            <li>Safeguard endpoints against brute-force logins and automated abuse.</li>
                         </ul>
                     </section>
 
-                    {/* Section 5: Data Storage & Security */}
-                    <section className="space-y-3">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="security" className="text-primary text-[18px]" />
-                            <span>5. Data Storage, Security & Retention</span>
-                        </h2>
+                    {/* 05 Security & Retention */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="05"
+                            icon="security"
+                            title="Data Storage, Security & Retention"
+                        />
                         <p className="text-xs text-on-surface-variant leading-relaxed">
-                            Your data is stored in secured, access-restricted MongoDB Atlas databases located in secure cloud
-                            regions. All data in transit is encrypted using modern TLS (HTTPS), and database storage is encrypted
-                            at rest (AES-256). User session tokens are cryptographically signed using HMAC keys.
+                            Data is stored in access-restricted MongoDB Atlas clusters with TLS encryption in transit
+                            and AES-256 encryption at rest. Session tokens are HMAC-signed with automatic sliding
+                            expiry on dormant devices (&gt;7 days inactivity). You can update your profile, revoke
+                            location consent, archive rooms, or request data erasure at any time.
                         </p>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            We retain data for as long as your account and rooms remain active. You may remove yourself from rooms,
-                            archive rooms, or request complete account and data erasure at any time.
-                        </p>
-                    </section>
-
-                    {/* Section 6: User Rights & Contact */}
-                    <section className="space-y-3 p-4 rounded-2xl bg-surface-container-low border border-outline-variant/30">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="mail" className="text-primary text-[18px]" />
-                            <span>6. Your Rights & Contact Information</span>
-                        </h2>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            You have the right to access, edit, or delete your personal information. You can update your display name
-                            and UPI ID directly in the Profile modal. For account deletion or privacy inquiries, contact our developer:
-                        </p>
-                        <div className="pt-1">
-                            <a
-                                href="mailto:nirajkarde01@gmail.com"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 transition-colors shadow-xs"
-                            >
-                                <AppIcon name="mail" className="text-[14px]" />
-                                <span>nirajkarde01@gmail.com</span>
-                            </a>
-                        </div>
                     </section>
                 </article>
             ) : (
-                <article className="space-y-6 animate-in fade-in duration-200">
-                    <header className="space-y-2 border-b border-outline-variant/20 pb-5">
-                        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight font-headline text-on-surface">
-                            Terms of Service
-                        </h1>
+                <article className="space-y-4 animate-in fade-in duration-200">
+                    {/* 01 Acceptance */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="01"
+                            icon="handshake"
+                            title="Acceptance of Terms"
+                        />
                         <p className="text-xs text-on-surface-variant leading-relaxed">
-                            Effective Date: November 14, 2026 • SplitNest by Niraj Karde
-                        </p>
-                    </header>
-
-                    {/* Section 1: Agreement */}
-                    <section className="space-y-3 p-4 rounded-2xl bg-surface-container-low border border-outline-variant/30">
-                        <div className="flex items-center gap-2 text-primary font-bold text-sm">
-                            <AppIcon name="handshake" className="text-[18px]" />
-                            <h2>1. Acceptance of Terms</h2>
-                        </div>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            By downloading, accessing, or using SplitNest (&quot;the App&quot;), you agree to be bound by these Terms of Service.
-                            If you do not agree to these terms, please do not use the application.
+                            By accessing or using SplitNest (&quot;the App&quot;), you agree to be bound by these Terms of
+                            Service. If you do not agree to these terms, discontinue use of the application.
                         </p>
                     </section>
 
-                    {/* Section 2: Nature of Service & Financial Disclaimer */}
-                    <section className="space-y-3 p-4 rounded-2xl bg-tertiary/10 border border-tertiary/25">
-                        <div className="flex items-center gap-2 text-tertiary font-bold text-sm">
+                    {/* 02 Financial Disclaimer (Amber Tertiary) */}
+                    <section className="rounded-2xl p-4 space-y-2.5 bg-tertiary/10 border border-tertiary/25">
+                        <div className="flex items-center gap-2 text-tertiary font-bold text-sm font-headline">
                             <AppIcon name="warning" className="text-[18px]" />
-                            <h2>2. Financial Disclaimer: Calculation Ledger Only</h2>
+                            <h2>02. Financial Disclaimer: Calculation Ledger Only</h2>
                         </div>
                         <div className="text-xs text-on-surface-variant space-y-2 leading-relaxed">
                             <p>
-                                <strong>SplitNest is not a bank, licensed financial institution, payment gateway, or money transmitter.</strong>
+                                <strong>
+                                    SplitNest is not a bank, licensed financial institution, payment gateway, or
+                                    money transmitter.
+                                </strong>
                             </p>
                             <p>
-                                The App provides mathematical calculations, bill dividing, and debt-simplification tools to help
-                                friends and groups organize shared expenses. Marking an expense or debt as &quot;settled&quot; in SplitNest
-                                is an informational record and does not represent an escrow transfer or legal receipt of payment.
+                                Marking a debt or split as &quot;settled&quot; records an informational ledger update
+                                between members and does not constitute an escrow transfer or legal receipt. All real
+                                payments execute outside SplitNest via your personal banking or UPI apps.
                             </p>
                             <p>
-                                All actual monetary settlements are performed voluntarily by users outside of SplitNest using their
-                                personal banking apps or UPI clients. Users are solely responsible for verifying amounts, recipient
-                                UPI IDs, and account numbers prior to authorizing external bank transactions.
+                                <strong>Multi-Currency &amp; FX Rates:</strong> Displayed exchange rates are
+                                informational mid-market estimates and may differ from bank or card settlement rates.
+                                You may override any FX rate manually before saving; SplitNest bears no liability for
+                                FX conversion variances.
                             </p>
                         </div>
                     </section>
 
-                    {/* Section 3: User Accounts & Responsibilities */}
-                    <section className="space-y-3">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="person" className="text-primary text-[18px]" />
-                            <span>3. User Accounts & Room Governance</span>
-                        </h2>
-                        <ul className="text-xs text-on-surface-variant space-y-2 list-disc list-inside pl-1 leading-relaxed">
-                            <li>You agree to provide accurate information and maintain the security of your login credentials.</li>
-                            <li>Room creators (&quot;Owners&quot;) are responsible for managing invite links, room membership, and room lifecycle status (Active, Archived, Closed).</li>
-                            <li>Users must not share room invite codes or QR links with unauthorized third parties.</li>
-                            <li>You agree not to impersonate other individuals or claim member profiles that do not belong to you.</li>
+                    {/* 03 Accounts & Governance */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="03"
+                            icon="person"
+                            title="User Accounts & Room Governance"
+                        />
+                        <ul className="text-xs text-on-surface-variant space-y-1.5 list-disc list-inside pl-1 leading-relaxed">
+                            <li>Maintain accurate account details and keep login credentials confidential.</li>
+                            <li>Room creators (&quot;Owners&quot;) manage invite tokens, member roles, and room status (Active, Archived, Closed).</li>
+                            <li>Do not share room QR invites or passcodes with unauthorized third parties.</li>
+                            <li>Never impersonate another member or claim profiles that do not belong to you.</li>
                         </ul>
                     </section>
 
-                    {/* Section 4: Prohibited Uses */}
-                    <section className="space-y-3">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="block" className="text-error text-[18px]" />
-                            <span>4. Prohibited Conduct</span>
-                        </h2>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            You agree not to engage in any of the following prohibited activities:
-                        </p>
+                    {/* 04 Prohibited Conduct */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="04"
+                            icon="block"
+                            title="Prohibited Conduct"
+                        />
                         <ul className="text-xs text-on-surface-variant space-y-1.5 list-disc list-inside pl-1 leading-relaxed">
-                            <li>Using the App for money laundering, fraudulent schemes, or illegal commercial transactions.</li>
-                            <li>Attempting to bypass security controls, rate limiters, or device authorization gates.</li>
-                            <li>Reverse engineering, scraping, or launching automated bots against SplitNest servers.</li>
+                            <li>Using the App for money laundering, fraudulent schemes, or unlawful transactions.</li>
+                            <li>Bypassing rate limiters, HMAC token checks, or device authorization controls.</li>
+                            <li>Scraping, reverse engineering, or running unauthorized automated bots against SplitNest APIs.</li>
                             <li>Injecting malicious scripts, corrupted payloads, or harmful code.</li>
                         </ul>
                     </section>
 
-                    {/* Section 5: Intellectual Property */}
-                    <section className="space-y-3">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="copyright" className="text-primary text-[18px]" />
-                            <span>5. Intellectual Property</span>
-                        </h2>
+                    {/* 05 Intellectual Property */}
+                    <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                        <SectionHeading
+                            index="05"
+                            icon="copyright"
+                            title="Intellectual Property & Liability"
+                        />
                         <p className="text-xs text-on-surface-variant leading-relaxed">
-                            SplitNest, its user interface design, logo, icons, documentation, algorithms, and source code are the
-                            intellectual property of Niraj Karde. You are granted a personal, non-exclusive, non-transferable license
-                            to use the App for personal group expense management.
+                            SplitNest, its UI system, algorithms, and brand assets belong to Niraj Karde and are
+                            licensed to you strictly for personal expense management. The App is provided &quot;AS IS&quot;
+                            without warranties; to the maximum extent permitted by law, SplitNest is not liable for
+                            external bank outages, incorrect UPI transfers, or member disputes.
                         </p>
-                    </section>
-
-                    {/* Section 6: Limitation of Liability */}
-                    <section className="space-y-3 p-4 rounded-2xl bg-surface-container-low border border-outline-variant/30">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="balance" className="text-primary text-[18px]" />
-                            <span>6. Limitation of Liability</span>
-                        </h2>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            To the fullest extent permitted by applicable law, SplitNest and its developer shall not be liable for
-                            any direct, indirect, incidental, or consequential damages resulting from payment errors, bank outages,
-                            failed transactions, disputes between room members, or loss of access. SplitNest is provided on an
-                            &quot;AS IS&quot; and &quot;AS AVAILABLE&quot; basis without warranties of any kind.
-                        </p>
-                    </section>
-
-                    {/* Section 7: Contact */}
-                    <section className="space-y-3 p-4 rounded-2xl bg-surface-container-low border border-outline-variant/30">
-                        <h2 className="text-sm font-bold text-on-surface flex items-center gap-2">
-                            <AppIcon name="contact_support" className="text-primary text-[18px]" />
-                            <span>7. Questions & Support</span>
-                        </h2>
-                        <p className="text-xs text-on-surface-variant leading-relaxed">
-                            If you have questions regarding these Terms of Service or need assistance with your account, please reach out:
-                        </p>
-                        <div className="pt-1">
-                            <a
-                                href="mailto:nirajkarde01@gmail.com"
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-on-primary text-xs font-bold hover:bg-primary/90 transition-colors shadow-xs"
-                            >
-                                <AppIcon name="mail" className="text-[14px]" />
-                                <span>nirajkarde01@gmail.com</span>
-                            </a>
-                        </div>
                     </section>
                 </article>
             )}
 
-            {/* Bottom Back Button */}
-            <div className="pt-8 text-center">
-                <button
-                    type="button"
-                    onClick={handleBack}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-surface-container hover:bg-surface-container-high text-xs font-semibold text-on-surface transition-colors cursor-pointer border border-outline-variant/30 active:scale-95"
-                >
-                    <AppIcon name="arrow_back" className="text-[16px]" />
-                    <span>Return to SplitNest</span>
-                </button>
-            </div>
+            {/* Shared Contact Footer Card (Aligned with AboutPage) */}
+            <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                    <div>
+                        <span className="label-pill font-mono uppercase text-on-surface-variant block">
+                            Questions &amp; Data Requests
+                        </span>
+                        <span className="text-sm font-bold text-on-surface font-headline">
+                            Contact SplitNest Support
+                        </span>
+                    </div>
+                    <a
+                        href="mailto:nirajkarde01@gmail.com"
+                        className="h-9 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-bold inline-flex items-center gap-1.5 hover:bg-primary-hover transition-colors shadow-xs"
+                    >
+                        <AppIcon name="mail" className="text-[15px]" />
+                        <span>nirajkarde01@gmail.com</span>
+                    </a>
+                </div>
+            </section>
         </div>
     );
 };
 
 export default LegalPage;
-

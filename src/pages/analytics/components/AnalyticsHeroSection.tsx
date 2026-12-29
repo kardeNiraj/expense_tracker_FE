@@ -1,15 +1,18 @@
 import React from 'react';
 import { AppIcon } from '../../../components';
+import { formatCurrency } from '../../../utils/formatters';
 import type { AnalyticsSummary } from '../../../api/types';
 
 interface AnalyticsHeroSectionProps {
     summary: AnalyticsSummary;
     isGroupView: boolean;
+    nativeCurrency?: string;
 }
 
 export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
     summary,
     isGroupView,
+    nativeCurrency = 'INR',
 }) => {
     const momDelta = summary.monthOverMonthDeltaPct;
     const isMomDown = momDelta !== null && momDelta <= 0;
@@ -46,7 +49,7 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
 
                     <div className="flex items-baseline justify-between gap-2">
                         <p className="display-currency-mobile sm:text-[36px] sm:leading-[44px] tracking-tight tabular-nums text-white">
-                            ₹{summary.trueSpend.toLocaleString('en-IN')}
+                            {formatCurrency(summary.trueSpend, nativeCurrency)}
                         </p>
                         <span className="text-xs text-white/85 font-mono tabular-nums shrink-0">
                             {summary.totalTransactions}{' '}
@@ -61,7 +64,7 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
                                 Direct
                             </span>
                             <span className="text-xs sm:text-sm font-semibold font-mono tabular-nums">
-                                ₹{Math.round(summary.directSpend).toLocaleString('en-IN')}
+                                {formatCurrency(Math.round(summary.directSpend), nativeCurrency)}
                             </span>
                         </div>
                         <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-xs">
@@ -69,7 +72,7 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
                                 Split Share
                             </span>
                             <span className="text-xs sm:text-sm font-semibold font-mono tabular-nums">
-                                ₹{Math.round(summary.splitShareSpend).toLocaleString('en-IN')}
+                                {formatCurrency(Math.round(summary.splitShareSpend), nativeCurrency)}
                             </span>
                         </div>
                         <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-xs">
@@ -77,7 +80,7 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
                                 Paid Upfront
                             </span>
                             <span className="text-xs sm:text-sm font-semibold font-mono tabular-nums">
-                                ₹{Math.round(summary.outOfPocketPaid).toLocaleString('en-IN')}
+                                {formatCurrency(Math.round(summary.outOfPocketPaid), nativeCurrency)}
                             </span>
                         </div>
                     </div>
@@ -91,7 +94,7 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
                         Daily Burn Avg
                     </span>
                     <p className="text-lg font-bold text-on-surface font-mono tabular-nums mt-1">
-                        ₹{Math.round(summary.avgDailySpend).toLocaleString('en-IN')}
+                        {formatCurrency(Math.round(summary.avgDailySpend), nativeCurrency)}
                     </p>
                     <span className="text-xs font-medium text-on-surface-variant block mt-0.5 tabular-nums">
                         Across {summary.activeDaysCount} active{' '}
@@ -104,7 +107,7 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
                         Avg Per Expense
                     </span>
                     <p className="text-lg font-bold text-on-surface font-mono tabular-nums mt-1">
-                        ₹{Math.round(summary.avgTransaction).toLocaleString('en-IN')}
+                        {formatCurrency(Math.round(summary.avgTransaction), nativeCurrency)}
                     </p>
                     <span className="text-xs font-medium text-on-surface-variant block mt-0.5 tabular-nums">
                         {summary.directCount} direct · {summary.splitCount} splits
@@ -116,14 +119,15 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
                         This Month Pace
                     </span>
                     <p className="text-lg font-bold text-primary font-mono tabular-nums mt-1">
-                        ₹{Math.round(summary.currentMonthSpend).toLocaleString('en-IN')}
+                        {formatCurrency(Math.round(summary.currentMonthSpend), nativeCurrency)}
                     </p>
                     <span className="text-xs font-medium text-on-surface-variant block mt-0.5 truncate tabular-nums">
                         {summary.projectedMonthEndSpend > 0
-                            ? `Est. ₹${Math.round(
-                                  summary.projectedMonthEndSpend
-                              ).toLocaleString('en-IN')} / mo`
-                            : `Today: ₹${summary.todaySpend.toLocaleString('en-IN')}`}
+                            ? `Est. ${formatCurrency(
+                                  Math.round(summary.projectedMonthEndSpend),
+                                  nativeCurrency
+                              )} / mo`
+                            : `Today: ${formatCurrency(summary.todaySpend, nativeCurrency)}`}
                     </span>
                 </div>
 
@@ -132,10 +136,9 @@ export const AnalyticsHeroSection: React.FC<AnalyticsHeroSectionProps> = ({
                         Biggest Expense
                     </span>
                     <p className="text-lg font-bold text-tertiary font-mono tabular-nums mt-1">
-                        ₹
                         {summary.largestExpense
-                            ? Math.round(summary.largestExpense.amount).toLocaleString('en-IN')
-                            : '0'}
+                            ? formatCurrency(Math.round(summary.largestExpense.amount), nativeCurrency)
+                            : formatCurrency(0, nativeCurrency)}
                     </p>
                     <span className="text-xs font-medium text-on-surface-variant block mt-0.5 truncate">
                         {summary.largestExpense

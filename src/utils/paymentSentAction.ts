@@ -19,6 +19,7 @@ export interface TriggerMarkPaymentSentOptions {
     fromUserId?: string | null;
     toUserId?: string | null;
     requestedBy?: string | null;
+    settledCurrency?: string;
     peopleDetails?: PersonDetail[];
     resolveSplitId?: (id: string) => string;
     resolveUserId?: (name?: string | null) => string | null;
@@ -40,6 +41,7 @@ export async function triggerMarkPaymentSent({
     fromUserId,
     toUserId,
     requestedBy,
+    settledCurrency,
     peopleDetails = [],
     resolveSplitId,
     resolveUserId,
@@ -112,6 +114,7 @@ export async function triggerMarkPaymentSent({
             amount,
             description,
             requestedBy: requestedBy || from,
+            ...(settledCurrency ? { settledCurrency } : {}),
         });
 
         triggerHaptic('success');

@@ -94,6 +94,9 @@ function createOptimisticSplit(payload: AddSplitPayload): Split {
     }
 
     const splitId = payload.splitId || createClientId('split');
+    const nativeCurr = payload.nativeCurrency || 'INR';
+    const loggedCurr = payload.currency || nativeCurr;
+    const rate = payload.exchangeRate && payload.exchangeRate > 0 ? payload.exchangeRate : 1;
 
     return {
         splitId,
@@ -101,11 +104,22 @@ function createOptimisticSplit(payload: AddSplitPayload): Split {
         description: payload.description,
         category: payload.category,
         totalAmount: payload.amount,
+        currency: loggedCurr,
+        originalTotalAmount: payload.originalAmount ?? payload.amount,
+        nativeCurrency: nativeCurr,
+        exchangeRate: rate,
+        countryCode: payload.countryCode ?? null,
         paidBy: payload.paidBy,
         createdBy: payload.createdBy,
         participants: payload.participants,
         contributions: payload.contributions || [],
-        settlements,
+        settlements: settlements.map((st) => ({
+            ...st,
+            originalAmount:
+                loggedCurr === nativeCurr
+                    ? st.amount
+                    : Math.round((st.amount / rate) * 100) / 100,
+        })),
         status: 'ACTIVE',
         timestamp: payload.timestamp || new Date().toISOString(),
     };
@@ -390,7 +404,11 @@ export function useSettleParticipantMutation() {
             applySplitTransformToCaches(
                 queryClient,
                 variables.splitId,
-                (s) => withSettlementStatus(s, variables.from, variables.to, variables.settled !== false),
+                (s) =>
+                    withSettlementStatus(s, variables.from, variables.to, variables.settled !== false, {
+                        settledCurrency: variables.settledCurrency,
+                        settlementMode: variables.settlementMode,
+                    }),
                 undefined,
                 groupId
             );
@@ -438,7 +456,10 @@ export function useMarkPaymentSentMutation() {
                     applySplitTransformToCaches(
                         queryClient,
                         id,
-                        (s) => withPaymentSentStatus(s, payload.from, payload.to),
+                        (s) =>
+                            withPaymentSentStatus(s, payload.from, payload.to, {
+                                settledCurrency: payload.settledCurrency,
+                            }),
                         undefined,
                         groupId
                     );
@@ -448,7 +469,11 @@ export function useMarkPaymentSentMutation() {
                     if (!Array.isArray(list)) continue;
                     queryClient.setQueryData<Split[]>(
                         key,
-                        list.map((sp) => withPaymentSentStatus(sp, payload.from, payload.to))
+                        list.map((sp) =>
+                            withPaymentSentStatus(sp, payload.from, payload.to, {
+                                settledCurrency: payload.settledCurrency,
+                            })
+                        )
                     );
                 }
             }
@@ -789,6 +814,13 @@ export function useUpdateExpenseMutation() {
             timestamp,
             requestedBy,
             groupId,
+            currency,
+            originalAmount,
+            nativeCurrency,
+            exchangeRate,
+            rateSource,
+            rateTimestamp,
+            countryCode,
         }: {
             expenseId: string;
             amount?: number;
@@ -797,6 +829,13 @@ export function useUpdateExpenseMutation() {
             timestamp?: string;
             requestedBy?: string;
             groupId?: string | null;
+            currency?: string;
+            originalAmount?: number;
+            nativeCurrency?: string;
+            exchangeRate?: number;
+            rateSource?: string | null;
+            rateTimestamp?: string | null;
+            countryCode?: string | null;
         }) => {
             const params = new URLSearchParams();
             if (requestedBy) params.set('requestedBy', requestedBy);
@@ -807,7 +846,21 @@ export function useUpdateExpenseMutation() {
                 {
                     method: 'PUT',
                     headers: groupId ? { 'x-group-id': groupId } : undefined,
-                    body: JSON.stringify({ amount, description, category, timestamp, requestedBy, groupId }),
+                    body: JSON.stringify({
+                        amount,
+                        description,
+                        category,
+                        timestamp,
+                        requestedBy,
+                        groupId,
+                        currency,
+                        originalAmount,
+                        nativeCurrency,
+                        exchangeRate,
+                        rateSource,
+                        rateTimestamp,
+                        countryCode,
+                    }),
                 }
             );
         },

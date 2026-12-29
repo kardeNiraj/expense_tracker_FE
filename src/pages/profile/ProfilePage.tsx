@@ -3,7 +3,13 @@ import { m } from 'motion/react';
 import { useExpense } from '../../context';
 import { pushTabPath } from '../../context/expenseStorage';
 import { usePeople, useUpdateProfileMutation } from '../../api';
-import { AppIcon, Avatar } from '../../components';
+import { AppIcon, Avatar, CurrencyPickerSheet } from '../../components';
+import {
+    getCurrencyMeta,
+    getLocationConsent,
+    normalizeCurrency,
+    setLocationConsent,
+} from '../../utils/currencyUtils';
 import { ProfilePushControl } from '../../components/Header/ProfilePushControl';
 import { SyncStatusModal } from '../../components/SyncModal/SyncStatusModal';
 import { SpendHistoryModal } from '../../components/SpendHistory/SpendHistoryModal';
@@ -119,6 +125,36 @@ export const ProfilePage: React.FC = () => {
     const [showSyncModal, setShowSyncModal] = useState(false);
     const [showSpendHistory, setShowSpendHistory] = useState(false);
     const [showUpiAutomationModal, setShowUpiAutomationModal] = useState(false);
+    const [showNativeCurrencyPicker, setShowNativeCurrencyPicker] = useState(false);
+    const [locationConsentState, setLocationConsentState] = useState<'granted' | 'denied' | 'unset'>(() =>
+        getLocationConsent()
+    );
+
+    const nativeCurrency = normalizeCurrency(user?.nativeCurrency, 'INR');
+    const nativeCurrencyMeta = getCurrencyMeta(nativeCurrency);
+
+    const handleChangeNativeCurrency = async (nextCode: string) => {
+        try {
+            await updateProfileMutation.mutateAsync({ nativeCurrency: nextCode });
+            triggerHaptic('success');
+            showToast(`Native currency set to ${nextCode}`, 'currency_exchange');
+        } catch (err) {
+            showToast(err instanceof Error ? err.message : 'Failed to update native currency', 'error');
+        }
+    };
+
+    const handleToggleLocationConsent = () => {
+        const next = locationConsentState === 'granted' ? 'denied' : 'granted';
+        setLocationConsent(next);
+        setLocationConsentState(next);
+        triggerHaptic('light');
+        showToast(
+            next === 'granted'
+                ? 'Travel GPS currency detection enabled'
+                : 'GPS detection disabled (using IP/timezone fallback)',
+            next === 'granted' ? 'my_location' : 'location_off'
+        );
+    };
 
     const groupsCount = groups.length + formerGroups.length;
     const canOpenAdminConsole =
@@ -527,6 +563,24 @@ export const ProfilePage: React.FC = () => {
                         />
                     </div>
                     <SettingsRow
+                        icon="currency_exchange"
+                        title="Native Currency"
+                        subtitle="Home currency used for converted totals & pocket tracking"
+                        rightText={`${nativeCurrencyMeta.flag} ${nativeCurrencyMeta.code}`}
+                        onClick={() => setShowNativeCurrencyPicker(true)}
+                    />
+                    <SettingsRow
+                        icon={locationConsentState === 'granted' ? 'my_location' : 'location_off'}
+                        title="Travel Location Detection"
+                        subtitle={
+                            locationConsentState === 'granted'
+                                ? 'GPS + IP country detection active when travelling'
+                                : 'Tap to enable GPS currency detection (coordinates never stored)'
+                        }
+                        rightText={locationConsentState === 'granted' ? 'GPS On' : 'IP / TZ'}
+                        onClick={handleToggleLocationConsent}
+                    />
+                    <SettingsRow
                         icon="bolt"
                         title="UPI & Shortcuts Automation"
                         subtitle="Auto-log payments from GPay, PhonePe, Paytm"
@@ -580,8 +634,6 @@ export const ProfilePage: React.FC = () => {
                     )}
                     <SettingsRow
                         icon="info"
-                        iconBgClass="bg-surface-container-high"
-                        iconTextClass="text-on-surface-variant"
                         title="About SplitNest"
                         subtitle={`Version v${APP_VERSION} · Capabilities & build details`}
                         onClick={() => {
@@ -591,8 +643,6 @@ export const ProfilePage: React.FC = () => {
                     />
                     <SettingsRow
                         icon="policy"
-                        iconBgClass="bg-surface-container-high"
-                        iconTextClass="text-on-surface-variant"
                         title="Privacy Policy & Terms"
                         subtitle="Data handling and terms of service"
                         onClick={() => {
@@ -622,11 +672,12 @@ export const ProfilePage: React.FC = () => {
                             type="button"
                             disabled={reloadingType !== null}
                             onClick={() => void handleReloadAction(false)}
-                            className="h-8 px-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-primary border border-outline-variant/30 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            className="h-8 px-2.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/25 text-xs font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                            title="Reload latest app bundle"
                         >
                             <AppIcon
                                 name="refresh"
-                                className={`text-[14px] ${reloadingType === 'reload' ? 'animate-spin' : ''}`}
+                                className={`text-[14px] text-secondary ${reloadingType === 'reload' ? 'animate-spin' : ''}`}
                             />
                             <span>Reload</span>
                         </button>
@@ -661,6 +712,14 @@ export const ProfilePage: React.FC = () => {
             <UPIAutomationModal
                 isOpen={showUpiAutomationModal}
                 onClose={() => setShowUpiAutomationModal(false)}
+            />
+            <CurrencyPickerSheet
+                isOpen={showNativeCurrencyPicker}
+                selectedCurrency={nativeCurrency}
+                nativeCurrency={nativeCurrency}
+                title="Choose Native Currency"
+                onSelect={(code) => void handleChangeNativeCurrency(code)}
+                onClose={() => setShowNativeCurrencyPicker(false)}
             />
         </div>
     );

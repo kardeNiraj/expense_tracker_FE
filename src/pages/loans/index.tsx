@@ -10,7 +10,7 @@ import {
     useDeleteLoanMutation,
 } from '../../api';
 import type { LoanDirection, LoanRecord } from '../../api/types';
-import { AmountInputCard, AppIcon, Avatar, SlidingTabs, SplitsSkeleton } from '../../components';
+import { AmountInputCard, AppIcon, Avatar, DualAmount, SlidingTabs, SplitsSkeleton } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 
@@ -582,21 +582,35 @@ export function LoansPage() {
                                     </div>
 
                                     <div className="text-right shrink-0">
-                                        <div
-                                            className={`text-lg font-extrabold font-mono leading-tight ${
+                                        <DualAmount
+                                            nativeAmount={
+                                                isSettled ? loan.principalAmount : loan.remainingAmount
+                                            }
+                                            originalAmount={
+                                                loan.currency &&
+                                                loan.nativeCurrency &&
+                                                loan.currency !== loan.nativeCurrency &&
+                                                loan.exchangeRate &&
+                                                loan.exchangeRate > 0
+                                                    ? isSettled
+                                                        ? loan.originalPrincipalAmount
+                                                        : Math.round(
+                                                              (loan.remainingAmount / loan.exchangeRate) *
+                                                                  100
+                                                          ) / 100
+                                                    : undefined
+                                            }
+                                            currency={loan.currency}
+                                            nativeCurrency={loan.nativeCurrency}
+                                            primaryClassName={`text-lg font-extrabold font-mono leading-tight ${
                                                 isSettled
                                                     ? 'text-secondary line-through opacity-70'
                                                     : isLent
                                                       ? 'text-primary'
                                                       : 'text-error'
                                             }`}
-                                        >
-                                            ₹
-                                            {(isSettled
-                                                ? loan.principalAmount
-                                                : loan.remainingAmount
-                                            ).toLocaleString('en-IN')}
-                                        </div>
+                                            secondaryClassName="text-[10px] font-mono text-on-surface-variant"
+                                        />
                                         {loan.repaidAmount > 0 && !isSettled && (
                                             <span className="text-[10px] text-on-surface-variant font-mono block">
                                                 of ₹{loan.principalAmount.toLocaleString('en-IN')}

@@ -23,6 +23,9 @@ export interface Settlement {
     to: string;
     toUserId?: string | null;
     amount: number;
+    originalAmount?: number;
+    settledCurrency?: string | null;
+    settlementMode?: 'UPI' | 'CASH' | 'TRANSFER' | string | null;
     toUpiId?: string | null;
     upiIntent?: string;
     status: 'PENDING' | 'PAYMENT_SENT' | 'SETTLED';
@@ -47,6 +50,13 @@ export interface Split {
     description: string;
     category: string;
     totalAmount: number;
+    currency?: string;
+    originalTotalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    rateSource?: string | null;
+    rateTimestamp?: string | null;
+    countryCode?: string | null;
     paidBy: string;
     paidByUserId?: string | null;
     createdBy?: string;
@@ -71,6 +81,11 @@ export interface ExpenseRecord {
     timestamp?: string;
     category: string;
     amount: number;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    countryCode?: string | null;
     description: string;
     sheet?: string;
     isSplitRow?: boolean;
@@ -131,6 +146,13 @@ export interface AddExpensePayload {
     amount: number;
     description: string;
     timestamp?: string;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    rateSource?: string | null;
+    rateTimestamp?: string | null;
+    countryCode?: string | null;
 }
 
 export interface AddSplitPayload {
@@ -149,6 +171,13 @@ export interface AddSplitPayload {
     recordExpense?: boolean;
     splitMode?: 'EQUAL' | 'CUSTOM';
     customShares?: { person: string; share: number; userId?: string | null }[];
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    rateSource?: string | null;
+    rateTimestamp?: string | null;
+    countryCode?: string | null;
 }
 
 export interface AddContributionPayload {
@@ -168,6 +197,8 @@ export interface SettleParticipantPayload {
     toUserId?: string | null;
     settled?: boolean;
     confirmedBy?: string;
+    settledCurrency?: string;
+    settlementMode?: 'UPI' | 'CASH' | 'TRANSFER';
 }
 
 export interface UpdateUpiPayload {
@@ -190,6 +221,13 @@ export interface UpdateSplitPayload {
     splitMode?: 'EQUAL' | 'CUSTOM';
     customShares?: { person: string; share: number }[];
     requestedBy?: string;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    rateSource?: string | null;
+    rateTimestamp?: string | null;
+    countryCode?: string | null;
 }
 
 // Analytics Response Types
@@ -313,12 +351,25 @@ export interface AnalyticsInsight {
     message: string;
 }
 
+export interface CurrencyBreakdownStat {
+    currency: string;
+    originalAmount: number;
+    nativeAmount: number;
+    percentage: number;
+    count: number;
+}
+
 export interface AnalyticsTransaction {
     id: string;
     description: string;
     category: string;
     amount: number;
     upfrontAmount: number;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    countryCode?: string | null;
     timestamp: string | null;
     date: string | null;
     month: string;
@@ -326,6 +377,7 @@ export interface AnalyticsTransaction {
     paidBy: string;
     splitId: string | null;
     totalBill: number;
+    originalTotalBill?: number;
     participantsCount: number;
 }
 
@@ -334,6 +386,7 @@ export interface AnalyticsData {
     summary: AnalyticsSummary;
     settlementsOverview: AnalyticsSettlementsOverview;
     byCategory: AnalyticsCategoryStat[];
+    byCurrency?: CurrencyBreakdownStat[];
     dailyTrend: AnalyticsDailyPoint[];
     monthlyTrend: AnalyticsMonthlyPoint[];
     dayOfWeek: AnalyticsDayOfWeekPoint[];
@@ -589,6 +642,7 @@ export interface NotifyPaymentSentPayload {
     amount: number;
     description?: string;
     requestedBy?: string;
+    settledCurrency?: string;
 }
 
 export interface NotifyPaymentSentResponse {
@@ -640,6 +694,7 @@ export interface AuthUser {
     avatarUrl?: string | null;
     upiId?: string | null;
     defaultGroupId?: string | null;
+    nativeCurrency?: string;
     createdAt?: string;
 }
 
@@ -815,6 +870,7 @@ export interface UpdateMePayload {
     name?: string;
     upiId?: string | null;
     defaultGroupId?: string | null;
+    nativeCurrency?: string;
 }
 
 export interface CreateGroupPayload {
@@ -942,6 +998,11 @@ export interface LoanRecord {
     counterparty: string;
     principalAmount: number;
     remainingAmount: number;
+    currency?: string;
+    originalPrincipalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    countryCode?: string | null;
     repaidAmount: number;
     repayments: LoanRepayment[];
     note?: string;
@@ -993,6 +1054,13 @@ export interface CreateLoanPayload {
     upiId?: string | null;
     phone?: string;
     timestamp?: string;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    rateSource?: string | null;
+    rateTimestamp?: string | null;
+    countryCode?: string | null;
 }
 
 export interface UpdateLoanPayload {
@@ -1085,7 +1153,13 @@ export interface PersonalOverviewItem {
     category: string;
     amount: number;
     upfrontAmount: number;
+    currency?: string;
+    originalAmount?: number;
+    nativeCurrency?: string;
+    exchangeRate?: number;
+    countryCode?: string | null;
     totalBill: number;
+    originalTotalBill?: number;
     paidBy: string;
     participantsCount: number;
     timestamp: string | null;
@@ -1106,7 +1180,35 @@ export interface PersonalOverviewResponse {
     categoryKeywords?: Record<string, string[]>;
     byRoom: PersonalOverviewRoomStat[];
     byCategory: PersonalOverviewCategoryStat[];
+    byCurrency?: CurrencyBreakdownStat[];
     items: PersonalOverviewItem[];
+}
+
+export interface FxRatesResponse {
+    baseCurrency: string;
+    rates: Record<string, number>;
+    fetchedAt: string | null;
+    expiresAt?: number;
+    source?: string;
+    stale?: boolean;
+}
+
+export interface FxContextResponse {
+    nativeCurrency: string;
+    detected: {
+        countryCode: string;
+        countryName: string;
+        currency: string;
+        symbol: string;
+        currencyName: string;
+        decimals: number;
+        detectionMethod: 'GPS' | 'EDGE_HEADER' | 'IP_GEO' | 'TIMEZONE' | 'CACHED' | 'MANUAL';
+        detectedAt?: number;
+    } | null;
+    rates: Record<string, number>;
+    fetchedAt: string | null;
+    stale?: boolean;
+    source?: string;
 }
 
 export interface BulkRecategorizeItem {

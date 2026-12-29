@@ -101,7 +101,15 @@ export {
     type TourSectionId,
     type TourSectionMeta,
 } from './Tour/tourSteps.ts';
-export { AnimatedSheet } from './Motion/MotionPrimitives.tsx';
+export {
+    AnimatedSheet,
+} from './Motion/MotionPrimitives.tsx';
+export {
+    CurrencyPickerSheet,
+    TravelCurrencyBar,
+    DualAmount,
+    CurrencyBreakdownStrip,
+} from './Currency/TravelCurrencyBar.tsx';
 export {
     SPRING_SNAPPY,
     SPRING_SHEET,
