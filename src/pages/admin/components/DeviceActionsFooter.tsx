@@ -37,7 +37,7 @@ export const DeviceActionsFooter: React.FC<DeviceActionsFooterProps> = ({
                         id={targetSelectId}
                         value={targetPerson}
                         onChange={(e) => setSelectedPerson(e.target.value)}
-                        className="w-full h-8.5 pl-2.5 pr-7 rounded-xl bg-surface-card border border-border-strong text-xs text-on-surface focus:outline-none appearance-none cursor-pointer truncate"
+                        className="w-full h-9 pl-2.5 pr-7 rounded-xl bg-surface-card border border-border-strong text-xs text-on-surface focus:outline-none appearance-none cursor-pointer truncate"
                     >
                         {people.map((p) => (
                             <option key={p} value={p}>
@@ -56,7 +56,7 @@ export const DeviceActionsFooter: React.FC<DeviceActionsFooterProps> = ({
                         type="button"
                         disabled={isBusy || !targetPerson}
                         onClick={() => onUpdateDevice(device.deviceId, { claimedPerson: targetPerson })}
-                        className="flex-1 sm:flex-none h-8.5 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1"
+                        className="flex-1 sm:flex-none h-9 px-3 rounded-xl bg-primary/10 hover:bg-primary/20 text-primary text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1"
                         title="Assign device ownership to selected person"
                     >
                         <AppIcon name="person_add" className="text-[14px]" />
@@ -67,7 +67,7 @@ export const DeviceActionsFooter: React.FC<DeviceActionsFooterProps> = ({
                             type="button"
                             disabled={isBusy || !targetPerson}
                             onClick={() => onUpdateDevice(device.deviceId, { blockPerson: targetPerson })}
-                            className="flex-1 sm:flex-none h-8.5 px-2.5 rounded-xl bg-status-pending-bg hover:bg-status-pending-bg/80 text-status-pending-text text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1"
+                            className="flex-1 sm:flex-none h-9 px-2.5 rounded-xl bg-status-pending-bg hover:bg-status-pending-bg/80 text-status-pending-text text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1"
                             title="Block this device ONLY from using the selected person's ID"
                         >
                             <AppIcon name="lock" className="text-[13px]" />
@@ -81,10 +81,11 @@ export const DeviceActionsFooter: React.FC<DeviceActionsFooterProps> = ({
             {!isCurrentDevice && (
                 <div className="flex items-center gap-1.5 pt-0.5">
                     {device.claimedPerson && (
-                        <button
+                            <button
                             type="button"
                             disabled={isBusy}
                             onClick={() => onUpdateDevice(device.deviceId, { revokeClaim: true })}
+                            title="Revoke device claim and sign out its active account session"
                             className="flex-1 h-8 rounded-xl bg-surface-card hover:bg-surface-card-subtle border border-border-subtle text-on-surface-variant hover:text-on-surface text-xs font-semibold cursor-pointer transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
                         >
                             <AppIcon name="link_off" className="text-[14px]" />

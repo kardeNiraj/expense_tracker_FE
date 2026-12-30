@@ -1,7 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { AppIcon } from '../Icon/AppIcon';
 import { triggerHaptic } from '../../utils/haptics';
-import { getCategoryMeta } from '../../utils/formatters';
+import { useBodyScrollLock } from '../../utils/scrollLock';
+import { getCategoryMeta, formatCurrency } from '../../utils/formatters';
 
 export interface ActionSheetItemData {
     id: string;
@@ -36,19 +37,37 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
     onDelete,
     onCopySuccess,
 }) => {
+    useBodyScrollLock(Boolean(isOpen && item));
+    if (!isOpen || !item) return null;
+    return (
+        <IOSActionSheetContent
+            key={item.id}
+            onClose={onClose}
+            item={item}
+            onEdit={onEdit}
+            onDelete={onDelete}
+            onCopySuccess={onCopySuccess}
+        />
+    );
+};
+
+const IOSActionSheetContent: React.FC<{
+    onClose: () => void;
+    item: ActionSheetItemData;
+    onEdit?: () => void;
+    onDelete?: () => void;
+    onCopySuccess?: (message: string) => void;
+}> = ({
+    onClose,
+    item,
+    onEdit,
+    onDelete,
+    onCopySuccess,
+}) => {
     const [dragY, setDragY] = useState(0);
     const [isDragging, setIsDragging] = useState(false);
     const startYRef = useRef(0);
     const isDraggingRef = useRef(false);
-
-    useEffect(() => {
-        if (!isOpen) {
-            setDragY(0);
-            setIsDragging(false);
-        }
-    }, [isOpen]);
-
-    if (!isOpen || !item) return null;
 
     const catMeta = getCategoryMeta(item.category || 'General');
 
@@ -100,10 +119,12 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
     };
 
     const handleCopyAmount = async () => {
+        const displayCurr = item.nativeCurrency || item.currency || 'INR';
+        const formatted = formatCurrency(item.amount, displayCurr);
         try {
-            await navigator.clipboard.writeText(`₹${item.amount}`);
+            await navigator.clipboard.writeText(formatted);
             triggerHaptic('success');
-            onCopySuccess?.(`Copied amount: ₹${item.amount.toLocaleString('en-IN')}`);
+            onCopySuccess?.(`Copied amount: ${formatted}`);
             onClose();
         } catch {
             triggerHaptic('warning');
@@ -111,7 +132,8 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
     };
 
     const handleShare = async () => {
-        const text = `${item.description} • ₹${item.amount.toLocaleString('en-IN')} (${item.category || 'General'})`;
+        const displayCurr = item.nativeCurrency || item.currency || 'INR';
+        const text = `${item.description} • ${formatCurrency(item.amount, displayCurr)} (${item.category || 'General'})`;
         try {
             if (typeof navigator.share === 'function') {
                 await navigator.share({
@@ -159,9 +181,9 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
                 <div className="w-10 h-1.5 rounded-full bg-white/40 hover:bg-white/60 mx-auto mb-1.5 shadow-2xs transition-colors" />
 
                 {/* Main Action Group Card */}
-                <div className="bg-surface-container-lowest/98 backdrop-blur-2xl border border-outline-variant/35 rounded-2xl overflow-hidden shadow-2xl divide-y divide-outline-variant/15">
+                <div className="bg-surface-card border border-border-subtle rounded-2xl overflow-hidden shadow-lg divide-y divide-border-subtle">
                     {/* Header info */}
-                    <div className="p-4 flex items-center gap-3.5 bg-surface-container-low/40">
+                    <div className="p-4 flex items-center gap-3.5 bg-surface-canvas">
                         <div
                             className={`w-11 h-11 rounded-xl ${catMeta.bgClass} flex items-center justify-center shrink-0 shadow-2xs`}
                         >
@@ -173,7 +195,7 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
                             </h3>
                             <div className="flex items-center gap-2 mt-1 flex-wrap">
                                 <span className="font-mono font-bold text-sm text-primary shrink-0">
-                                    ₹{item.amount.toLocaleString('en-IN')}
+                                    {formatCurrency(item.amount, item.nativeCurrency || item.currency || 'INR')}
                                 </span>
                                 {item.category && (
                                     <span className="text-[10px] font-semibold text-on-surface-variant px-1.5 py-0.5 rounded-md bg-surface-container shrink-0">
@@ -188,7 +210,7 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
                     <button
                         type="button"
                         onClick={handleCopyDescription}
-                        className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-container/80 active:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer"
+                        className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-card-subtle active:bg-surface-container active:scale-[0.99] transition-colors cursor-pointer"
                     >
                         <div className="flex items-center gap-3">
                             <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -203,7 +225,7 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
                     <button
                         type="button"
                         onClick={handleCopyAmount}
-                        className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-container/80 active:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer"
+                        className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-card-subtle active:bg-surface-container active:scale-[0.99] transition-colors cursor-pointer"
                     >
                         <div className="flex items-center gap-3">
                             <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -218,7 +240,7 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
                     <button
                         type="button"
                         onClick={handleShare}
-                        className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-container/80 active:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer"
+                        className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-card-subtle active:bg-surface-container active:scale-[0.99] transition-colors cursor-pointer"
                     >
                         <div className="flex items-center gap-3">
                             <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -238,7 +260,7 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
                                 onClose();
                                 onEdit();
                             }}
-                            className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-container/80 active:bg-surface-container-high active:scale-[0.99] transition-all cursor-pointer"
+                            className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-on-surface hover:bg-surface-card-subtle active:bg-surface-container active:scale-[0.99] transition-colors cursor-pointer"
                         >
                             <div className="flex items-center gap-3">
                                 <div className="w-7 h-7 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
@@ -255,7 +277,7 @@ export const IOSActionSheet: React.FC<IOSActionSheetProps> = ({
                         <button
                             type="button"
                             onClick={handleDelete}
-                            className="w-full h-12 px-4 flex items-center justify-between text-xs font-bold text-error hover:bg-error/10 active:bg-error/15 active:scale-[0.99] transition-all cursor-pointer"
+                            className="w-full h-12 px-4 flex items-center justify-between text-xs font-semibold text-error hover:bg-error/10 active:bg-error/15 active:scale-[0.99] transition-colors cursor-pointer"
                         >
                             <div className="flex items-center gap-3">
                                 <div className="w-7 h-7 rounded-lg bg-error/15 text-error flex items-center justify-center shrink-0">

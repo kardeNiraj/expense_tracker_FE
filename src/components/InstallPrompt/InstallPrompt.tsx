@@ -78,7 +78,7 @@ export const InstallPrompt: React.FC = () => {
     return (
         <aside
             aria-label="Install SplitNest application"
-            className="w-full mb-4 bg-gradient-to-r from-primary-50 via-surface-container to-secondary-50 border border-primary-200/80 rounded-2xl p-3.5 shadow-sm transition-all animate-in fade-in slide-in-from-top-2 duration-300"
+            className="w-full mb-4 bg-surface-card border border-border-subtle rounded-2xl p-4 shadow-xs"
         >
             <div className="flex items-center gap-3">
                 <img
@@ -131,9 +131,9 @@ export const InstallPrompt: React.FC = () => {
 
             {/* iOS Step-by-Step Instructions */}
             {isIos && showIosGuide && (
-                <div className="mt-3 pt-3 border-t border-primary-200/60 text-xs text-on-surface-variant space-y-2">
-                    <p className="font-semibold text-primary text-[11px] uppercase tracking-wider">
-                        How to install on iPhone / iPad:
+                <div className="mt-3 pt-3 border-t border-border-subtle text-xs text-on-surface-variant space-y-2">
+                    <p className="font-medium text-primary text-xs">
+                        Install on iPhone or iPad
                     </p>
                     <ol className="list-decimal list-inside space-y-1 text-[11px] text-on-surface">
                         <li>

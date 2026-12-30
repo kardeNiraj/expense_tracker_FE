@@ -82,7 +82,7 @@ export const AvatarStack: React.FC<AvatarStackProps> = ({
                         aria-pressed={isActive}
                         aria-label={person}
                         title={person}
-                        className={`group relative inline-flex items-center rounded-full cursor-pointer select-none transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-hidden ${overlapClass} ${
+                        className={`group relative inline-flex items-center rounded-full cursor-pointer select-none transition-[transform,colors,padding,margin,border-color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] focus:outline-hidden ${overlapClass} ${
                             isActive
                                 ? 'z-20 mr-1.5 bg-surface-card-subtle border border-primary/40 ring-2 ring-primary/20 pr-2.5 pl-0.5 py-0.5 gap-1.5 shadow-xs'
                                 : 'z-10 hover:z-20 border border-transparent hover:-translate-y-0.5 active:scale-95'
@@ -91,14 +91,14 @@ export const AvatarStack: React.FC<AvatarStackProps> = ({
                         <Avatar
                             name={person}
                             size={size}
-                            className={`transition-all duration-300 ${
+                            className={`transition-shadow duration-300 ${
                                 isActive
                                     ? 'ring-1 ring-primary/30'
                                     : 'ring-2 ring-surface-card'
                             }`}
                         />
                         <span
-                            className={`text-xs font-semibold text-on-surface whitespace-nowrap overflow-hidden transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                            className={`text-xs font-semibold text-on-surface whitespace-nowrap overflow-hidden transition-[max-width,opacity,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                                 isActive
                                     ? 'max-w-[140px] opacity-100 translate-x-0'
                                     : 'max-w-0 opacity-0 -translate-x-1'
@@ -116,7 +116,7 @@ export const AvatarStack: React.FC<AvatarStackProps> = ({
                     onClick={handleOverflowTap}
                     title={`Show ${overflowCount} more ${overflowCount === 1 ? 'participant' : 'participants'}`}
                     aria-label={`Show ${overflowCount} more participants`}
-                    className={`relative z-10 -ml-2 rounded-full bg-surface-card-subtle hover:bg-surface-container text-on-surface-variant hover:text-primary border border-border-strong ring-2 ring-surface-card font-mono font-bold flex items-center justify-center cursor-pointer transition-all duration-200 hover:z-20 active:scale-95 shrink-0 ${badgeDimensions}`}
+                    className={`relative z-10 -ml-2 rounded-full bg-surface-card-subtle hover:bg-surface-container text-on-surface-variant hover:text-primary border border-border-strong ring-2 ring-surface-card font-mono font-semibold flex items-center justify-center cursor-pointer transition-[transform,colors] duration-200 hover:z-20 active:scale-95 shrink-0 ${badgeDimensions}`}
                 >
                     +{overflowCount}
                 </button>

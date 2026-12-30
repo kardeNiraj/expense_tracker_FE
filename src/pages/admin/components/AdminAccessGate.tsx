@@ -110,7 +110,7 @@ export const AdminAccessGate: React.FC = () => {
                     </div>
                 )}
 
-                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider text-on-surface-variant">
+                <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant">
                     <span className="flex-1 h-px bg-border-subtle" />
                     <span>Or unlock with passcode</span>
                     <span className="flex-1 h-px bg-border-subtle" />

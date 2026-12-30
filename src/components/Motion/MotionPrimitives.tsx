@@ -1,5 +1,6 @@
 import React from 'react';
 import { AnimatePresence, m } from 'motion/react';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { SPRING_SHEET } from './motionPresets';
 
 interface AnimatedSheetProps {
@@ -23,6 +24,8 @@ export const AnimatedSheet: React.FC<AnimatedSheetProps> = ({
     sheetClassName = 'w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-2xl border border-outline-variant/30 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col',
     children,
 }) => {
+    useBodyScrollLock(isOpen);
+
     return (
         <AnimatePresence>
             {isOpen && (
@@ -31,7 +34,7 @@ export const AnimatedSheet: React.FC<AnimatedSheetProps> = ({
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.18 }}
-                    className={`fixed inset-0 ${zIndexClass} flex items-end sm:items-center justify-center p-0 sm:p-4 ${backdropClassName}`}
+                    className={`fixed inset-0 ${zIndexClass} flex items-end sm:items-center justify-center p-0 sm:p-4 overscroll-contain ${backdropClassName}`}
                     onClick={onClose}
                 >
                     <m.div
@@ -39,7 +42,7 @@ export const AnimatedSheet: React.FC<AnimatedSheetProps> = ({
                         animate={{ opacity: 1, y: 0, scale: 1 }}
                         exit={{ opacity: 0, y: 28, scale: 0.97 }}
                         transition={SPRING_SHEET}
-                        className={sheetClassName}
+                        className={`overscroll-contain ${sheetClassName}`}
                         onClick={(e) => e.stopPropagation()}
                     >
                         {children}

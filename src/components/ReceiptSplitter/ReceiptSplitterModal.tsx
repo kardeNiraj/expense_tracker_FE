@@ -1,7 +1,9 @@
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { AppIcon } from '../Icon/AppIcon';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { useOfflineSync } from '../../utils/useOfflineSync';
+import { formatAmountInCurrency, getCurrencyMeta, normalizeCurrency } from '../../utils/currencyUtils';
 import {
     parseReceiptText,
     preprocessReceiptImage,
@@ -21,11 +23,13 @@ export interface ReceiptSplitterModalProps {
     onClose: () => void;
     people: string[];
     activePerson: string;
+    currencyCode?: string;
     onApplySplit: (data: AppliedReceiptSplit) => void;
     onToast: (msg: string, icon?: string) => void;
 }
 
 export const ReceiptSplitterModal: React.FC<ReceiptSplitterModalProps> = (props) => {
+    useBodyScrollLock(props.isOpen);
     if (!props.isOpen) return null;
     return <ReceiptSplitterModalContent {...props} />;
 };
@@ -34,9 +38,13 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
     onClose,
     people,
     activePerson,
+    currencyCode = 'INR',
     onApplySplit,
     onToast,
 }) => {
+    const resolvedCurrency = normalizeCurrency(currencyCode, 'INR');
+    const currencyMeta = getCurrencyMeta(resolvedCurrency);
+    const fmt = (val: number) => formatAmountInCurrency(val, resolvedCurrency);
     const { isOnline } = useOfflineSync();
     const [imagePreview, setImagePreview] = useState<string | null>(null);
     const [rawText, setRawText] = useState('');
@@ -366,7 +374,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
 
         if (unclaimedTotal > 0) {
             onToast(
-                `Please claim remaining ₹${unclaimedTotal.toLocaleString('en-IN')} or tap "Split equally"`,
+                `Please claim remaining ${fmt(unclaimedTotal)} or tap "Split equally"`,
                 'warning'
             );
             return;
@@ -395,7 +403,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
             participants: activeParticipants,
         });
 
-        onToast(`Receipt split of ₹${totalBill} applied to group split!`, 'check_circle');
+        onToast(`Receipt split of ${fmt(totalBill)} applied to group split!`, 'check_circle');
         handleClose();
     };
 
@@ -557,7 +565,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                             </div>
                             <div className="w-full h-1.5 rounded-full bg-primary/15 overflow-hidden">
                                 <div
-                                    className="h-full bg-primary rounded-full transition-all duration-200"
+                                    className="h-full bg-primary rounded-full transition-[width] duration-200"
                                     style={{ width: `${ocrProgress}%` }}
                                 />
                             </div>
@@ -651,7 +659,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                         />
                         <div className="relative w-24 shrink-0">
                             <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-mono font-bold text-on-surface-variant">
-                                ₹
+                                {currencyMeta.symbol}
                             </span>
                             <input
                                 type="number"
@@ -706,7 +714,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                                             </div>
                                             <div className="flex items-center gap-2 shrink-0">
                                                 <span className="font-mono font-bold text-xs text-primary">
-                                                    ₹{item.price}
+                                                    {fmt(item.price)}
                                                 </span>
                                                 <button
                                                     type="button"
@@ -778,7 +786,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                                             </span>
                                             {claimantsCount > 0 && (
                                                 <span className="font-bold text-on-surface">
-                                                    ₹{perPersonPrice} / person
+                                                    {fmt(perPersonPrice)} / person
                                                 </span>
                                             )}
                                         </div>
@@ -793,17 +801,17 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                 <div className="p-3.5 sm:p-4 bg-surface-container-lowest border-t border-outline-variant/20 space-y-2.5 shrink-0 pb-safe">
                     <div className="flex items-center justify-between">
                         <div>
-                            <span className="text-[10px] font-bold text-on-surface-variant font-mono uppercase tracking-wider block">
-                                Calculated Total
+                            <span className="text-xs font-medium text-on-surface-variant block">
+                                Calculated total
                             </span>
                             <span className="text-lg font-mono font-bold text-on-surface">
-                                ₹{totalBill.toLocaleString('en-IN')}
+                                {fmt(totalBill)}
                             </span>
                         </div>
                         {unclaimedTotal > 0 && (
                             <div className="flex items-center gap-1.5 flex-wrap justify-end">
                                 <span className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 rounded-full">
-                                    ₹{unclaimedTotal.toLocaleString('en-IN')} unclaimed
+                                    {fmt(unclaimedTotal)} unclaimed
                                 </span>
                                 <button
                                     type="button"
@@ -831,7 +839,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                                     }`}
                                 >
                                     <span>{person}:</span>
-                                    <span>₹{share.toLocaleString('en-IN')}</span>
+                                    <span>{fmt(share)}</span>
                                 </div>
                             );
                         })}
@@ -844,7 +852,7 @@ const ReceiptSplitterModalContent: React.FC<ReceiptSplitterModalProps> = ({
                         className="w-full h-11 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-[0.99] transition-transform shadow-xs"
                     >
                         <AppIcon name="call_split" className="text-[17px]" />
-                        <span>Apply to Group Split (₹{totalBill.toLocaleString('en-IN')})</span>
+                        <span>Apply to Group Split ({fmt(totalBill)})</span>
                     </button>
                 </div>
             </div>

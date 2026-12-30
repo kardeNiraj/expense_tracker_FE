@@ -2,17 +2,20 @@ import React from 'react';
 import type { AnalyticsMemberStat } from '../../../api/types';
 import { Avatar } from '../../../components';
 import { triggerHaptic } from '../../../utils/haptics';
+import { formatCurrency } from '../../../utils/formatters';
 
 interface MemberLeaderboardCardProps {
     members: AnalyticsMemberStat[];
     canInspectMember: boolean;
     onSelectMember: (person: string) => void;
+    nativeCurrency?: string;
 }
 
 export const MemberLeaderboardCard: React.FC<MemberLeaderboardCardProps> = ({
     members,
     canInspectMember,
     onSelectMember,
+    nativeCurrency = 'INR',
 }) => {
     if (members.length === 0) return null;
 
@@ -67,14 +70,14 @@ export const MemberLeaderboardCard: React.FC<MemberLeaderboardCardProps> = ({
                                             {member.person}
                                         </span>
                                         <span className="text-[11px] text-on-surface-variant block tabular-nums">
-                                            {member.shareOfGroupPct}% of group · Paid ₹
-                                            {member.outOfPocketPaid.toLocaleString('en-IN')}
+                                            {member.shareOfGroupPct}% of group · Paid{' '}
+                                            {formatCurrency(member.outOfPocketPaid, nativeCurrency)}
                                         </span>
                                     </div>
                                 </div>
                                 <div className="text-right shrink-0">
                                     <span className="text-sm font-semibold text-on-surface font-mono tabular-nums block">
-                                        ₹{member.trueSpend.toLocaleString('en-IN')}
+                                        {formatCurrency(member.trueSpend, nativeCurrency)}
                                     </span>
                                     <span className="text-[10px] text-on-surface-variant font-mono">
                                         share

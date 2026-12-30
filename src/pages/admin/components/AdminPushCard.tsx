@@ -208,7 +208,7 @@ export const AdminPushCard: React.FC = () => {
         <section className="bg-surface-card border border-border-subtle rounded-2xl p-3.5 space-y-2.5 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
             <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-start gap-2.5 min-w-0">
-                    <div className="w-8.5 h-8.5 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                         <AppIcon name="notification_important" className="text-[18px]" />
                     </div>
                     <div className="min-w-0">
@@ -234,7 +234,7 @@ export const AdminPushCard: React.FC = () => {
                     type="button"
                     disabled={isBusy || permissionState === 'denied'}
                     onClick={() => void handleEnableOrSync()}
-                    className="w-full h-8.5 px-3.5 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
+                    className="w-full h-9 px-3.5 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-50"
                 >
                     <AppIcon name="notifications_active" className="text-[16px]" />
                     <span>{actionLabel}</span>

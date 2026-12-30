@@ -12,7 +12,10 @@ import {
 import type { LoanDirection, LoanRecord } from '../../api/types';
 import { AmountInputCard, AppIcon, Avatar, DualAmount, SlidingTabs, SplitsSkeleton } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { useOfflineSync } from '../../utils/useOfflineSync';
+import { formatAmountInCurrency, getCurrencyMeta } from '../../utils/currencyUtils';
+import { formatCurrency } from '../../utils/formatters';
 
 type LoanFilter = 'ACTIVE' | 'LENT' | 'BORROWED' | 'SETTLED';
 
@@ -50,6 +53,8 @@ function getDueBadge(dueDate?: string | null, status?: string): {
 
 export function LoansPage() {
     const { user, isAuthenticated, setActiveTab, showToast } = useExpense();
+    const userNativeCurrency = user?.nativeCurrency || 'INR';
+    const userNativeMeta = getCurrencyMeta(userNativeCurrency);
     const { isOnline } = useOfflineSync();
     const { data, isLoading, isFetching, refetch } = useLoans(user?.userId, isAuthenticated);
     const { data: roomPeople = [] } = usePeople();
@@ -82,6 +87,7 @@ export function LoansPage() {
     // Confirm Settle / Delete Modals
     const [settlingLoanId, setSettlingLoanId] = useState<string | null>(null);
     const [deletingLoan, setDeletingLoan] = useState<LoanRecord | null>(null);
+    useBodyScrollLock(Boolean(showLoanFormModal || repayingLoan || deletingLoan));
 
     const loans = useMemo(() => data?.loans || [], [data?.loans]);
     const summary = useMemo(
@@ -169,7 +175,7 @@ export function LoansPage() {
             return;
         }
         if (isNaN(amt) || amt <= 0) {
-            showToast('Enter a valid amount greater than ₹0', 'warning');
+            showToast(`Enter a valid amount greater than ${formatCurrency(0, userNativeCurrency)}`, 'warning');
             return;
         }
 
@@ -198,8 +204,8 @@ export function LoansPage() {
                 triggerHaptic('success');
                 showToast(
                     formDirection === 'BORROWED'
-                        ? `Recorded ₹${amt.toLocaleString('en-IN')} borrowed from ${formCounterparty.trim()}`
-                        : `Recorded ₹${amt.toLocaleString('en-IN')} lent to ${formCounterparty.trim()}`,
+                        ? `Recorded ${formatCurrency(amt, userNativeCurrency)} borrowed from ${formCounterparty.trim()}`
+                        : `Recorded ${formatCurrency(amt, userNativeCurrency)} lent to ${formCounterparty.trim()}`,
                     'check_circle'
                 );
             }
@@ -221,9 +227,10 @@ export function LoansPage() {
             showToast('Enter a valid repayment amount', 'warning');
             return;
         }
+        const repayCurrency = repayingLoan.nativeCurrency || repayingLoan.currency || userNativeCurrency;
         if (amt > repayingLoan.remainingAmount + 0.01) {
             showToast(
-                `Cannot exceed remaining ₹${repayingLoan.remainingAmount.toLocaleString('en-IN')}`,
+                `Cannot exceed remaining ${formatAmountInCurrency(repayingLoan.remainingAmount, repayCurrency)}`,
                 'warning'
             );
             return;
@@ -240,7 +247,7 @@ export function LoansPage() {
             showToast(
                 updated.status === 'SETTLED'
                     ? `${updated.counterparty} settled in full!`
-                    : `Recorded ₹${amt.toLocaleString('en-IN')} returned. Left: ₹${updated.remainingAmount.toLocaleString('en-IN')}`,
+                    : `Recorded ${formatAmountInCurrency(amt, repayCurrency)} returned. Left: ${formatAmountInCurrency(updated.remainingAmount, repayCurrency)}`,
                 'check_circle'
             );
             setRepayingLoan(null);
@@ -258,10 +265,14 @@ export function LoansPage() {
         }
         setSettlingLoanId(loan.loanId);
         triggerHaptic('medium');
+        const settleCurrency = loan.nativeCurrency || loan.currency || userNativeCurrency;
         try {
             await settleLoanMutation.mutateAsync(loan.loanId);
             triggerHaptic('success');
-            showToast(`Marked ₹${loan.remainingAmount.toLocaleString('en-IN')} with ${loan.counterparty} as returned!`, 'verified');
+            showToast(
+                `Marked ${formatAmountInCurrency(loan.remainingAmount, settleCurrency)} with ${loan.counterparty} as returned!`,
+                'verified'
+            );
         } catch (err: unknown) {
             showToast(err instanceof Error ? err.message : 'Failed to settle loan', 'error');
         } finally {
@@ -290,14 +301,15 @@ export function LoansPage() {
         const dateNote = loan.dateYMD ? ` from ${loan.dateYMD}` : '';
         const reasonNote = loan.note ? ` (${loan.note})` : '';
         const upiLine = user?.upiId ? `\n\nYou can UPI me at: ${user.upiId}` : '';
-        const msg = `Hi ${loan.counterparty}, gentle reminder regarding ₹${loan.remainingAmount.toLocaleString('en-IN')} lent${dateNote}${reasonNote}.${upiLine}\n\nThanks!`;
+        const remindCurrency = loan.nativeCurrency || loan.currency || userNativeCurrency;
+        const msg = `Hi ${loan.counterparty}, gentle reminder regarding ${formatAmountInCurrency(loan.remainingAmount, remindCurrency)} lent${dateNote}${reasonNote}.${upiLine}\n\nThanks!`;
         window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
     };
 
     return (
         <div className="flex flex-col w-full pb-12 space-y-4">
             {/* Header */}
-            <div className="flex items-center justify-between gap-2 pt-1">
+            <div data-tour="loans-header" className="flex items-center justify-between gap-2 pt-1">
                 <div className="flex items-center gap-2 min-w-0">
                     <button
                         type="button"
@@ -337,7 +349,7 @@ export function LoansPage() {
                         type="button"
                         disabled={!isOnline}
                         onClick={() => openNewLoanModal('LENT')}
-                        className="h-9 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="h-9 px-3 rounded-xl bg-primary hover:bg-primary-container text-on-primary text-xs font-bold flex items-center gap-1 shadow-2xs cursor-pointer active:scale-95 transition-[transform,colors] disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <AppIcon name="add" className="text-[17px]" />
                         <span>Lend</span>
@@ -352,52 +364,51 @@ export function LoansPage() {
                 </div>
             )}
 
-            {/* Executive Hero Summary Card */}
-            <div className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#004532] via-[#065f46] to-[#0f766e] text-white shadow-md">
-                <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-white/10 pointer-events-none" />
-                <div className="flex items-start justify-between gap-3 relative z-10">
+            {/* Ledger Hero Summary Card */}
+            <div data-tour="loans-hero" className="rounded-2xl p-5 bg-surface-card border border-border-subtle shadow-2xs">
+                <div className="flex items-start justify-between gap-3">
                     <div>
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-100/80 font-mono block">
-                            Money Lent Out (To Recover)
+                        <span className="text-xs font-medium text-on-surface-variant block">
+                            Money lent out (to recover)
                         </span>
-                        <div className="text-3xl font-extrabold tracking-tight font-mono mt-1">
-                            ₹{summary.totalLentOutstanding.toLocaleString('en-IN')}
+                        <div className="text-3xl font-semibold tracking-tight font-mono tabular-nums text-primary mt-1">
+                            {formatCurrency(summary.totalLentOutstanding, userNativeCurrency)}
                         </div>
-                        <p className="text-[11px] text-emerald-100/85 mt-1">
+                        <p className="text-xs text-on-surface-variant mt-1">
                             {summary.activeLentCount}{' '}
                             {summary.activeLentCount === 1 ? 'active loan' : 'active loans'}
-                            {summary.overdueCount > 0 ? ` • ${summary.overdueCount} overdue` : ''}
+                            {summary.overdueCount > 0 ? ` · ${summary.overdueCount} overdue` : ''}
                         </p>
                     </div>
-                    <div className="w-11 h-11 rounded-2xl bg-white/15 backdrop-blur-xs flex items-center justify-center shrink-0">
-                        <AppIcon name="handshake" className="text-[24px] text-white" />
+                    <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                        <AppIcon name="handshake" className="text-[22px]" />
                     </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-white/15 relative z-10 text-center">
-                    <div className="bg-white/10 rounded-xl py-2 px-1.5">
-                        <span className="text-[9px] uppercase tracking-wider text-emerald-100/80 block font-mono">
+                <div className="grid grid-cols-3 gap-2 mt-4 pt-3.5 border-t border-border-subtle text-center">
+                    <div className="bg-surface-container-low rounded-xl border border-border-subtle/70 py-2 px-2">
+                        <span className="text-[11px] font-medium text-on-surface-variant block">
                             Borrowed
                         </span>
-                        <span className="text-xs font-bold font-mono mt-0.5 block">
-                            ₹{summary.totalBorrowedOutstanding.toLocaleString('en-IN')}
+                        <span className="text-xs font-semibold font-mono tabular-nums text-on-surface mt-0.5 block">
+                            {formatCurrency(summary.totalBorrowedOutstanding, userNativeCurrency)}
                         </span>
                     </div>
-                    <div className="bg-white/10 rounded-xl py-2 px-1.5">
-                        <span className="text-[9px] uppercase tracking-wider text-emerald-100/80 block font-mono">
-                            Net Standing
+                    <div className="bg-surface-container-low rounded-xl border border-border-subtle/70 py-2 px-2">
+                        <span className="text-[11px] font-medium text-on-surface-variant block">
+                            Net standing
                         </span>
-                        <span className="text-xs font-bold font-mono mt-0.5 block">
-                            {summary.netStanding >= 0 ? '+' : '-'}₹
-                            {Math.abs(summary.netStanding).toLocaleString('en-IN')}
+                        <span className="text-xs font-semibold font-mono tabular-nums text-primary mt-0.5 block">
+                            {summary.netStanding >= 0 ? '+' : '-'}
+                            {formatCurrency(Math.abs(summary.netStanding), userNativeCurrency)}
                         </span>
                     </div>
-                    <div className="bg-white/10 rounded-xl py-2 px-1.5">
-                        <span className="text-[9px] uppercase tracking-wider text-emerald-100/80 block font-mono">
+                    <div className="bg-surface-container-low rounded-xl border border-border-subtle/70 py-2 px-2">
+                        <span className="text-[11px] font-medium text-on-surface-variant block">
                             Recovered
                         </span>
-                        <span className="text-xs font-bold font-mono mt-0.5 block">
-                            ₹{summary.totalRecoveredAllTime.toLocaleString('en-IN')}
+                        <span className="text-xs font-semibold font-mono tabular-nums text-on-surface mt-0.5 block">
+                            {formatCurrency(summary.totalRecoveredAllTime, userNativeCurrency)}
                         </span>
                     </div>
                 </div>
@@ -407,14 +418,14 @@ export function LoansPage() {
             {summary.byPerson.length > 0 && (
                 <div className="space-y-1.5">
                     <div className="flex items-center justify-between px-1">
-                        <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                            By Person ({summary.byPerson.length})
+                        <span className="text-xs font-semibold text-on-surface-variant">
+                            By person ({summary.byPerson.length})
                         </span>
                         {selectedPerson !== 'ALL' && (
                             <button
                                 type="button"
                                 onClick={() => setSelectedPerson('ALL')}
-                                className="text-[11px] font-semibold text-primary hover:underline cursor-pointer"
+                                className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                             >
                                 Clear filter
                             </button>
@@ -432,9 +443,9 @@ export function LoansPage() {
                                         triggerHaptic('selection');
                                         setSelectedPerson(isSelected ? 'ALL' : person.counterparty);
                                     }}
-                                    className={`px-3 py-2 rounded-2xl border flex items-center gap-2 shrink-0 cursor-pointer transition-all ${
+                                    className={`px-3 py-2 rounded-2xl border flex items-center gap-2 shrink-0 cursor-pointer transition-colors ${
                                         isSelected
-                                            ? 'bg-primary text-on-primary border-primary shadow-sm'
+                                            ? 'bg-primary text-on-primary border-primary shadow-2xs'
                                             : 'bg-surface-container-lowest border-outline-variant/30 hover:border-primary/40 text-on-surface'
                                     }`}
                                 >
@@ -452,8 +463,8 @@ export function LoansPage() {
                                                       : 'text-error'
                                             }`}
                                         >
-                                            {person.netOwedToYou >= 0 ? 'Owes ' : 'You owe '}₹
-                                            {Math.abs(person.netOwedToYou).toLocaleString('en-IN')}
+                                            {person.netOwedToYou >= 0 ? 'Owes ' : 'You owe '}
+                                            {formatCurrency(Math.abs(person.netOwedToYou), userNativeCurrency)}
                                         </span>
                                     </div>
                                 </button>
@@ -526,9 +537,9 @@ export function LoansPage() {
                         return (
                             <div
                                 key={loan.loanId}
-                                className={`bg-surface-container-lowest p-4 rounded-2xl border shadow-xs space-y-3 transition-all ${
+                                className={`bg-surface-container-lowest p-4 rounded-2xl border shadow-2xs space-y-3 transition-colors ${
                                     dueBadge?.tone === 'overdue' && !isSettled
-                                        ? 'border-error/45 ring-1 ring-error/15'
+                                        ? 'border-error/45'
                                         : 'border-outline-variant/30'
                                 }`}
                             >
@@ -538,11 +549,11 @@ export function LoansPage() {
                                         <Avatar name={loan.counterparty} size="md" />
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-center gap-1.5 flex-wrap">
-                                                <h3 className="font-bold text-sm text-on-surface truncate">
+                                                <h3 className="font-semibold text-sm text-on-surface truncate">
                                                     {loan.counterparty}
                                                 </h3>
                                                 <span
-                                                    className={`text-[9px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shrink-0 ${
+                                                    className={`text-[11px] font-medium px-2 py-0.5 rounded-full shrink-0 ${
                                                         isSettled
                                                             ? 'bg-secondary/15 text-secondary'
                                                             : isLent
@@ -553,7 +564,7 @@ export function LoansPage() {
                                                     {isSettled
                                                         ? 'Settled'
                                                         : isLent
-                                                          ? 'You Lent'
+                                                          ? 'You lent'
                                                           : 'Borrowed'}
                                                 </span>
                                             </div>
@@ -562,11 +573,11 @@ export function LoansPage() {
                                                     {loan.note}
                                                 </p>
                                             ) : null}
-                                            <div className="flex items-center gap-2 flex-wrap mt-1 text-[10px] text-on-surface-variant font-mono">
+                                            <div className="flex items-center gap-2 flex-wrap mt-1 text-[11px] text-on-surface-variant font-mono">
                                                 <span>{loan.dateYMD}</span>
                                                 {dueBadge && (
                                                     <span
-                                                        className={`px-1.5 py-0.2 rounded-full font-semibold ${
+                                                        className={`px-1.5 py-0.5 rounded-full font-medium ${
                                                             dueBadge.tone === 'overdue'
                                                                 ? 'bg-error-container text-error'
                                                                 : dueBadge.tone === 'soon'
@@ -602,18 +613,18 @@ export function LoansPage() {
                                             }
                                             currency={loan.currency}
                                             nativeCurrency={loan.nativeCurrency}
-                                            primaryClassName={`text-lg font-extrabold font-mono leading-tight ${
+                                            primaryClassName={`text-lg font-semibold font-mono tabular-nums leading-tight ${
                                                 isSettled
                                                     ? 'text-secondary line-through opacity-70'
                                                     : isLent
                                                       ? 'text-primary'
                                                       : 'text-error'
                                             }`}
-                                            secondaryClassName="text-[10px] font-mono text-on-surface-variant"
+                                            secondaryClassName="text-[11px] font-mono text-on-surface-variant"
                                         />
                                         {loan.repaidAmount > 0 && !isSettled && (
-                                            <span className="text-[10px] text-on-surface-variant font-mono block">
-                                                of ₹{loan.principalAmount.toLocaleString('en-IN')}
+                                            <span className="text-[11px] text-on-surface-variant font-mono block">
+                                                of {formatAmountInCurrency(loan.principalAmount, loan.nativeCurrency || userNativeCurrency)}
                                             </span>
                                         )}
                                     </div>
@@ -622,15 +633,15 @@ export function LoansPage() {
                                 {/* Partial Repayment Progress Bar */}
                                 {loan.repaidAmount > 0 && !isSettled && (
                                     <div className="space-y-1">
-                                        <div className="flex items-center justify-between text-[10px] font-mono text-on-surface-variant">
+                                        <div className="flex items-center justify-between text-[11px] font-mono text-on-surface-variant">
                                             <span>
-                                                ₹{loan.repaidAmount.toLocaleString('en-IN')} returned
+                                                {formatAmountInCurrency(loan.repaidAmount, loan.nativeCurrency || userNativeCurrency)} returned
                                             </span>
-                                            <span className="font-bold text-primary">{progressPct}%</span>
+                                            <span className="font-semibold text-primary">{progressPct}%</span>
                                         </div>
                                         <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
                                             <div
-                                                className="h-full bg-primary rounded-full transition-all"
+                                                className="h-full bg-primary rounded-full transition-[width] duration-200 ease-out"
                                                 style={{ width: `${progressPct}%` }}
                                             />
                                         </div>
@@ -675,7 +686,7 @@ export function LoansPage() {
                                                             </span>
                                                         </span>
                                                         <span className="font-mono font-bold text-primary shrink-0">
-                                                            +₹{rep.amount.toLocaleString('en-IN')}
+                                                            +{formatAmountInCurrency(rep.amount, loan.nativeCurrency || userNativeCurrency)}
                                                         </span>
                                                     </div>
                                                 ))}
@@ -773,7 +784,7 @@ export function LoansPage() {
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/30 max-h-[92vh] overflow-y-auto p-5 shadow-2xl space-y-4 animate-card-enter pb-safe"
+                        className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/30 max-h-[92vh] overflow-y-auto overscroll-contain p-5 shadow-2xl space-y-4 animate-card-enter pb-safe"
                     >
                         <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
                             <div className="flex items-center gap-2">
@@ -809,7 +820,8 @@ export function LoansPage() {
 
                             {/* Amount */}
                             <AmountInputCard
-                                label="Amount (₹) *"
+                                label={`Amount (${userNativeMeta.symbol}) *`}
+                                currencyCode={userNativeCurrency}
                                 value={formAmount}
                                 onChangeValue={setFormAmount}
                                 placeholder="2500"
@@ -819,8 +831,8 @@ export function LoansPage() {
 
                             {/* Person Name + Suggestions */}
                             <div>
-                                <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono block mb-1">
-                                    {formDirection === 'LENT' ? 'Lent To (Name) *' : 'Borrowed From (Name) *'}
+                                <label className="text-xs font-medium text-on-surface-variant block mb-1">
+                                    {formDirection === 'LENT' ? 'Lent to (name) *' : 'Borrowed from (name) *'}
                                 </label>
                                 <input
                                     type="text"
@@ -852,8 +864,8 @@ export function LoansPage() {
 
                             {/* Reason / Note */}
                             <div>
-                                <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono block mb-1">
-                                    Reason / Note
+                                <label className="text-xs font-medium text-on-surface-variant block mb-1">
+                                    Reason / note
                                 </label>
                                 <input
                                     type="text"
@@ -867,8 +879,8 @@ export function LoansPage() {
                             {/* Due Date & Optional UPI */}
                             <div className="grid grid-cols-2 gap-2.5">
                                 <div>
-                                    <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono block mb-1">
-                                        Return By (Optional)
+                                    <label className="text-xs font-medium text-on-surface-variant block mb-1">
+                                        Return by (optional)
                                     </label>
                                     <input
                                         type="date"
@@ -878,8 +890,8 @@ export function LoansPage() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono block mb-1">
-                                        Their UPI (Optional)
+                                    <label className="text-xs font-medium text-on-surface-variant block mb-1">
+                                        Their UPI (optional)
                                     </label>
                                     <input
                                         type="text"
@@ -927,8 +939,11 @@ export function LoansPage() {
                                     Record Repayment
                                 </h3>
                                 <p className="text-xs text-on-surface-variant">
-                                    {repayingLoan.counterparty} • Balance: ₹
-                                    {repayingLoan.remainingAmount.toLocaleString('en-IN')}
+                                    {repayingLoan.counterparty} • Balance:{' '}
+                                    {formatAmountInCurrency(
+                                        repayingLoan.remainingAmount,
+                                        repayingLoan.nativeCurrency || userNativeCurrency
+                                    )}
                                 </p>
                             </div>
                             <button
@@ -943,10 +958,11 @@ export function LoansPage() {
                         <form onSubmit={handleRecordRepayment} className="space-y-3">
                             <div>
                                 <AmountInputCard
-                                    label="Amount Returned (₹)"
+                                    label={`Amount Returned (${getCurrencyMeta(repayingLoan.nativeCurrency || userNativeCurrency).symbol})`}
+                                    currencyCode={repayingLoan.nativeCurrency || userNativeCurrency}
                                     value={repayAmount}
                                     onChangeValue={setRepayAmount}
-                                    placeholder={`Up to ₹${repayingLoan.remainingAmount}`}
+                                    placeholder={`Up to ${formatAmountInCurrency(repayingLoan.remainingAmount, repayingLoan.nativeCurrency || userNativeCurrency)}`}
                                     compact
                                     increments={[]}
                                 />
@@ -977,15 +993,15 @@ export function LoansPage() {
                                             onClick={() => setRepayAmount(String(chip.val))}
                                             className="px-2.5 py-1 rounded-full bg-surface-container hover:bg-primary/10 text-[11px] font-semibold text-on-surface-variant hover:text-primary border border-outline-variant/30 cursor-pointer"
                                         >
-                                            {chip.label} (₹{chip.val.toLocaleString('en-IN')})
+                                            {chip.label} ({formatAmountInCurrency(chip.val, repayingLoan.nativeCurrency || userNativeCurrency)})
                                         </button>
                                     ))}
                                 </div>
                             </div>
 
                             <div>
-                                <label className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono block mb-1">
-                                    Note (Optional)
+                                <label className="text-xs font-medium text-on-surface-variant block mb-1">
+                                    Note (optional)
                                 </label>
                                 <input
                                     type="text"
@@ -1023,7 +1039,11 @@ export function LoansPage() {
                                 Delete Loan Entry?
                             </h3>
                             <p className="text-xs text-on-surface-variant leading-relaxed">
-                                Remove the ₹{deletingLoan.principalAmount.toLocaleString('en-IN')}{' '}
+                                Remove the{' '}
+                                {formatAmountInCurrency(
+                                    deletingLoan.principalAmount,
+                                    deletingLoan.nativeCurrency || userNativeCurrency
+                                )}{' '}
                                 {deletingLoan.direction === 'LENT' ? 'lent to' : 'borrowed from'}{' '}
                                 <strong>{deletingLoan.counterparty}</strong>?
                             </p>

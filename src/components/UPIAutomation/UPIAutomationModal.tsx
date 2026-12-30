@@ -3,6 +3,7 @@ import { AppIcon } from '../Icon/AppIcon';
 import { Avatar } from '../Avatar';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { useExpense } from '../../context';
 import {
     useCategories,
@@ -23,6 +24,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
     isOpen,
     onClose,
 }) => {
+    useBodyScrollLock(isOpen);
     const { activeGroup, claimedPerson, activePerson, showToast } = useExpense();
     const currentMemberName = claimedPerson || activePerson || 'User';
 
@@ -290,7 +292,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                 {/* Modal Header */}
                 <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-8.5 h-8.5 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
                             <AppIcon name="bolt" className="text-[20px]" />
                         </div>
                         <div className="min-w-0">
@@ -313,7 +315,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                 </div>
 
                 {/* Scrollable Content */}
-                <div className="overflow-y-auto p-4 sm:p-5 space-y-4">
+                <div className="overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4">
                     {/* Active Context Attribution Ribbon */}
                     <div className="px-3 py-2 rounded-xl bg-surface-card-subtle border border-border-subtle flex items-center justify-between gap-2.5 text-xs">
                         <div className="flex items-center gap-2 min-w-0">
@@ -329,21 +331,21 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                         </div>
 
                         {isConfigured ? (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-status-settled-bg text-status-settled-text shrink-0">
-                                <span className="w-1.5 h-1.5 rounded-full bg-status-settled-text animate-pulse" />
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium font-mono bg-status-settled-bg text-status-settled-text shrink-0">
+                                <span className="w-1.5 h-1.5 rounded-full bg-status-settled-text" />
                                 Active
                             </span>
                         ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] font-semibold bg-surface-card text-on-surface-variant border border-border-subtle shrink-0">
-                                Not Configured
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-surface-card text-on-surface-variant border border-border-subtle shrink-0">
+                                Not configured
                             </span>
                         )}
                     </div>
 
                     {/* Webhook Configuration Section */}
                     {isLoading ? (
-                        <div className="py-8 text-center text-xs text-on-surface-variant animate-pulse">
-                            Loading integration keys...
+                        <div className="py-8 text-center text-xs text-on-surface-variant">
+                            Loading integration keys
                         </div>
                     ) : !isConfigured ? (
                         /* Empty State: Clean Onboarding Card */
@@ -379,13 +381,13 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
 
                             {/* Default Category Picker */}
                             <div className="max-w-xs mx-auto text-left pt-1">
-                                <label className="block text-[10px] font-bold text-on-surface-variant uppercase tracking-wider mb-1">
-                                    Default Category for Unknown Spends
+                                <label className="block text-xs font-medium text-on-surface-variant mb-1">
+                                    Default category for unknown spends
                                 </label>
                                 <select
                                     value={activeDefaultCategory}
                                     onChange={(e) => setSelectedCategoryOverride(e.target.value)}
-                                    className="w-full h-8.5 px-3 rounded-xl bg-surface-card border border-border-strong text-xs text-on-surface focus:outline-hidden focus:ring-1 focus:ring-primary font-medium"
+                                    className="w-full h-9 px-3 rounded-xl bg-surface-card border border-border-strong text-xs text-on-surface focus:outline-hidden focus:ring-1 focus:ring-primary font-medium"
                                 >
                                     {availableCategories.map((cat) => (
                                         <option key={cat} value={cat}>
@@ -399,7 +401,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                 type="button"
                                 onClick={handleGenerate}
                                 disabled={generateMutation.isPending}
-                                className="h-9 px-5 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold transition-all shadow-xs active:scale-95 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                                className="h-9 px-5 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold transition-[transform,colors] shadow-2xs active:scale-95 cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
                             >
                                 <AppIcon name={generateMutation.isPending ? 'sync' : 'bolt'} className={`text-[15px] ${generateMutation.isPending ? 'animate-spin' : ''}`} />
                                 <span>{generateMutation.isPending ? 'Generating Key...' : 'Enable UPI Automation'}</span>
@@ -411,8 +413,8 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                             {/* Ingest Token Row */}
                             <div>
                                 <div className="flex items-center justify-between mb-1">
-                                    <span className="text-[10px] font-bold font-mono text-on-surface-variant uppercase tracking-wider">
-                                        Personal Secret Token
+                                    <span className="text-xs font-medium text-on-surface-variant">
+                                        Personal secret token
                                     </span>
                                     <div className="flex items-center gap-2">
                                         <button
@@ -444,7 +446,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                     type="button"
                                     onClick={handleSendTest}
                                     disabled={testMutation.isPending}
-                                    className="h-7.5 px-3 rounded-lg bg-status-settled-bg hover:opacity-90 text-status-settled-text text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors active:scale-95 disabled:opacity-50 shadow-2xs"
+                                    className="h-8 px-3 rounded-lg bg-status-settled-bg hover:opacity-90 text-status-settled-text text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors active:scale-95 disabled:opacity-50 shadow-2xs"
                                     title="Dispatches a test expense of ₹10 to verify your webhook"
                                 >
                                     <AppIcon name={testMutation.isPending ? 'sync' : 'send'} className={`text-[13px] ${testMutation.isPending ? 'animate-spin' : ''}`} />
@@ -456,7 +458,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                         type="button"
                                         onClick={handleRotate}
                                         disabled={rotateMutation.isPending}
-                                        className="h-7.5 px-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-card-subtle text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                                        className="h-8 px-2 rounded-lg text-on-surface-variant hover:text-on-surface hover:bg-surface-card-subtle text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
                                         title="Generates a fresh key and invalidates the previous one"
                                     >
                                         <AppIcon name="autorenew" className="text-[14px]" />
@@ -466,7 +468,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                         type="button"
                                         onClick={handleRevoke}
                                         disabled={revokeMutation.isPending}
-                                        className="h-7.5 px-2 rounded-lg text-negative hover:bg-negative/10 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
+                                        className="h-8 px-2 rounded-lg text-negative hover:bg-negative/10 text-xs font-medium flex items-center gap-1 cursor-pointer transition-colors"
                                         title="Revokes this webhook key completely"
                                     >
                                         <AppIcon name="delete" className="text-[14px]" />
@@ -536,7 +538,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                         href={iosShortcutUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="w-full h-8.5 px-3 rounded-xl bg-primary hover:bg-primary-dark text-on-primary font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs active:scale-98 cursor-pointer"
+                                        className="w-full h-9 px-3 rounded-xl bg-primary hover:bg-primary-dark text-on-primary font-bold text-xs flex items-center justify-center gap-2 transition-[transform,colors] shadow-2xs active:scale-98 cursor-pointer"
                                     >
                                         <AppIcon name="phone_iphone" className="text-[16px]" />
                                         <span>Install Shortcut (iCloud Link)</span>
@@ -593,7 +595,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                                     <AppIcon name="document_scanner" className="text-[13px]" />
                                                     Screen OCR Mode (Payment Detected)
                                                 </span>
-                                                <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-primary/10 text-primary">Live OCR</span>
+                                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">Live OCR</span>
                                             </div>
                                             <div className="p-1.5 rounded-lg bg-surface-card border border-primary/25 font-semibold text-primary flex items-center justify-between text-[11px]">
                                                 <span>✓ Confirm: ₹350 (Food &amp; Dining)</span>
@@ -689,7 +691,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                         <a
                                             href={androidFlowPath}
                                             download="SplitNest Quick Expense Logger.flo"
-                                            className="h-8.5 px-3 rounded-xl bg-primary hover:bg-primary-dark text-on-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-xs active:scale-98 cursor-pointer"
+                                            className="h-9 px-3 rounded-xl bg-primary hover:bg-primary-dark text-on-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-[transform,colors] shadow-2xs active:scale-98 cursor-pointer"
                                         >
                                             <AppIcon name="download" className="text-[16px]" />
                                             <span>Download Flow (.flo)</span>
@@ -698,7 +700,7 @@ export const UPIAutomationModal: React.FC<UPIAutomationModalProps> = ({
                                             href="https://play.google.com/store/apps/details?id=com.llamalab.automate"
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="h-8.5 px-3 rounded-xl bg-surface-card hover:bg-surface-card-subtle text-on-surface border border-border-strong font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                            className="h-9 px-3 rounded-xl bg-surface-card hover:bg-surface-card-subtle text-on-surface border border-border-strong font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                         >
                                             <AppIcon name="phone_android" className="text-[15px] text-primary" />
                                             <span>Get Automate App</span>

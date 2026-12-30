@@ -54,7 +54,7 @@
     --color-brand-crimson-rose: #be123c;
     --color-brand-dark-slate: #1e293b;
 
-    /* Surface & Neutral Scale (DESIGN.md Section 2.2) */
+    /* Surface & Neutral Scale (Paper Pocket Ledger Daylight Tokens) */
     --color-surface-canvas: #f8fafc;
     --color-surface-card: #ffffff;
     --color-surface-card-subtle: #f1f5f9;
@@ -62,22 +62,22 @@
     --color-border-strong: #cbd5e1;
 
     --color-surface: #f8fafc;
-    --color-surface-bright: #f9f9ff;
-    --color-surface-dim: #cfdaf2;
-    --color-surface-variant: #d8e3fb;
+    --color-surface-bright: #ffffff;
+    --color-surface-dim: #e2e8f0;
+    --color-surface-variant: #e2e8f0;
     --color-surface-container-lowest: #ffffff;
-    --color-surface-container-low: #f0f3ff;
-    --color-surface-container: #e7eeff;
-    --color-surface-container-high: #dee8ff;
-    --color-surface-container-highest: #d8e3fb;
-    --color-surface-tint: #1b6b51;
+    --color-surface-container-low: #f8fafc;
+    --color-surface-container: #f1f5f9;
+    --color-surface-container-high: #e2e8f0;
+    --color-surface-container-highest: #cbd5e1;
+    --color-surface-tint: #065f46;
 
-    --color-on-surface: #111c2d;
-    --color-on-surface-variant: #3f4944;
-    --color-inverse-surface: #263143;
-    --color-inverse-on-surface: #ecf1ff;
-    --color-outline: #6f7973;
-    --color-outline-variant: #bec9c2;
+    --color-on-surface: #0f172a;
+    --color-on-surface-variant: #475569;
+    --color-inverse-surface: #1e293b;
+    --color-inverse-on-surface: #f8fafc;
+    --color-outline: #64748b;
+    --color-outline-variant: #cbd5e1;
 
     /* Status Indicator Palette (DESIGN.md Section 2.3 & 8) */
     --color-status-pending-bg: #fef3c7;
@@ -195,7 +195,7 @@
         padding: 0;
         background-color: #f8fafc;
         font-family: 'Hanken Grotesk', -apple-system, sans-serif;
-        color: #111c2d;
+        color: #0f172a;
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         overscroll-behavior-y: contain;
@@ -243,14 +243,14 @@
 .display-currency {
     font-family: 'Space Grotesk', -apple-system, sans-serif;
     font-size: 36px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 44px;
 }
 
 .display-currency-mobile {
     font-family: 'Space Grotesk', -apple-system, sans-serif;
     font-size: 28px;
-    font-weight: 700;
+    font-weight: 600;
     line-height: 36px;
 }
 
@@ -271,16 +271,16 @@
 .label-currency {
     font-family: 'JetBrains Mono', monospace;
     font-size: 14px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 20px;
 }
 
 .label-pill {
     font-family: 'JetBrains Mono', monospace;
     font-size: 11px;
-    font-weight: 600;
+    font-weight: 500;
     line-height: 14px;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.01em;
 }
 
 /* Hide scrollbar for clean horizontal pill row */
@@ -327,29 +327,29 @@
 }
 
 .animate-card-enter {
-    animation: cardEnter 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: cardEnter 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-card-soft {
-    animation: cardEnterSoft 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: cardEnterSoft 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-row-enter {
-    animation: rowEnter 0.26s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation: rowEnter 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-/* Damped-spring tab selection indicator (~stiffness 400, damping 30, mass 0.8) */
+/* Understated ease-out tab selection indicator */
 .spring-tab-indicator {
     transition-property: transform, width, height, opacity, background-color, border-color, box-shadow;
-    transition-duration: 380ms, 380ms, 380ms, 180ms, 260ms, 260ms, 260ms;
+    transition-duration: 280ms, 280ms, 280ms, 160ms, 200ms, 200ms, 200ms;
     transition-timing-function:
-        cubic-bezier(0.2, 1.12, 0.32, 1),
-        cubic-bezier(0.2, 1.12, 0.32, 1),
-        cubic-bezier(0.2, 1.12, 0.32, 1),
-        ease-out,
-        ease-out,
-        ease-out,
-        ease-out;
+        cubic-bezier(0.22, 1, 0.36, 1),
+        cubic-bezier(0.22, 1, 0.36, 1),
+        cubic-bezier(0.22, 1, 0.36, 1),
+        cubic-bezier(0.22, 1, 0.36, 1),
+        cubic-bezier(0.22, 1, 0.36, 1),
+        cubic-bezier(0.22, 1, 0.36, 1),
+        cubic-bezier(0.22, 1, 0.36, 1);
     will-change: transform, width;
     backface-visibility: hidden;
 }

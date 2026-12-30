@@ -95,6 +95,9 @@ export interface ExpenseContextType {
     isTourGuideOpen: boolean;
     openTourGuide: () => void;
     closeTourGuide: () => void;
+    isWhatsNewOpen: boolean;
+    openWhatsNewModal: () => void;
+    closeWhatsNewModal: () => void;
     startTour: (sectionId: TourSectionId) => void;
     finishTour: (sectionId: TourSectionId) => void;
 }

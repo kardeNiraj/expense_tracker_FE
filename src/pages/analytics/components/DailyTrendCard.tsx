@@ -1,17 +1,20 @@
 import React, { useState, useMemo } from 'react';
 import type { AnalyticsDailyPoint } from '../../../api/types';
 import { SlidingTabs } from '../../../components';
+import { formatCurrency } from '../../../utils/formatters';
 import { DailyBarsSvg, CumulativeAreaSvg } from './DailyTrendSvgCharts';
 import { buildCumulativePath, buildDailyAxisLabels } from './dailyTrendUtils';
 
 interface DailyTrendCardProps {
     dailyTrend: AnalyticsDailyPoint[];
     avgDailySpend: number;
+    nativeCurrency?: string;
 }
 
 export const DailyTrendCard: React.FC<DailyTrendCardProps> = ({
     dailyTrend,
     avgDailySpend,
+    nativeCurrency = 'INR',
 }) => {
     const [mode, setMode] = useState<'daily' | 'cumulative'>('daily');
     const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -91,30 +94,31 @@ export const DailyTrendCard: React.FC<DailyTrendCardProps> = ({
                                     </span>
                                     {peakPoint?.date === activePoint.date &&
                                         activePoint.amount > 0 && (
-                                            <span className="px-1.5 py-0.2 rounded-sm bg-status-pending-bg text-status-pending-text text-[10px] font-semibold uppercase tracking-[0.05em] font-mono">
+                                            <span className="px-1.5 py-0.5 rounded-sm bg-status-pending-bg text-status-pending-text text-[11px] font-medium">
                                                 Peak
                                             </span>
                                         )}
                                 </div>
                                 <span className="text-[11px] text-on-surface-variant block truncate tabular-nums">
-                                    {activePoint.count} {activePoint.count === 1 ? 'tx' : 'txs'} ·
-                                    Direct ₹{activePoint.directAmount.toLocaleString('en-IN')} ·
-                                    Split ₹{activePoint.splitAmount.toLocaleString('en-IN')}
+                                    {activePoint.count} {activePoint.count === 1 ? 'tx' : 'txs'} ·{' '}
+                                    Direct {formatCurrency(activePoint.directAmount, nativeCurrency)} ·{' '}
+                                    Split {formatCurrency(activePoint.splitAmount, nativeCurrency)}
                                 </span>
                             </div>
 
                             <div className="text-right shrink-0">
                                 <span className="font-semibold text-primary font-mono tabular-nums text-sm block">
-                                    ₹
-                                    {(mode === 'daily'
-                                        ? activePoint.amount
-                                        : activePoint.cumulativeAmount
-                                    ).toLocaleString('en-IN')}
+                                    {formatCurrency(
+                                        mode === 'daily'
+                                            ? activePoint.amount
+                                            : activePoint.cumulativeAmount,
+                                        nativeCurrency
+                                    )}
                                 </span>
                                 <span className="text-[11px] text-on-surface-variant font-mono tabular-nums">
                                     {mode === 'daily'
-                                        ? `Cum. ₹${activePoint.cumulativeAmount.toLocaleString('en-IN')}`
-                                        : `Day ₹${activePoint.amount.toLocaleString('en-IN')}`}
+                                        ? `Cum. ${formatCurrency(activePoint.cumulativeAmount, nativeCurrency)}`
+                                        : `Day ${formatCurrency(activePoint.amount, nativeCurrency)}`}
                                 </span>
                             </div>
                         </div>
@@ -130,6 +134,7 @@ export const DailyTrendCard: React.FC<DailyTrendCardProps> = ({
                                 activeDate={activePoint?.date}
                                 axisLabels={axisLabels}
                                 onSelectDate={setSelectedDate}
+                                nativeCurrency={nativeCurrency}
                             />
                         ) : (
                             <CumulativeAreaSvg

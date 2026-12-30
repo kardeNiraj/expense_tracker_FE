@@ -98,7 +98,7 @@ export const AppShellSkeleton: React.FC<AppShellSkeletonProps> = ({ syncLabel })
                 {syncLabel && (
                     <div className="flex items-center justify-center">
                         <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-[11px] font-semibold text-primary">
-                            <span className="w-2 h-2 rounded-full bg-primary animate-ping" />
+                            <span className="w-2 h-2 rounded-full bg-primary" />
                             <span>{syncLabel}</span>
                         </span>
                     </div>

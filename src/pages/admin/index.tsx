@@ -12,9 +12,12 @@ import {
 import type { AdminRoomSummary, AdminUpdateDevicePayload } from '../../api';
 import { useExpense } from '../../context';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
+import { formatCurrency } from '../../utils/formatters';
 import { AdminAccessGate } from './components/AdminAccessGate';
 import { AdminHeroSummary } from './components/AdminHeroSummary';
 import { AdminPushCard } from './components/AdminPushCard';
+import { AdminBroadcastCard } from './components/AdminBroadcastCard';
 import { PendingApprovalsCard } from './components/PendingApprovalsCard';
 import { RoomRegistryCard } from './components/RoomRegistryCard';
 import { PersonClaimsOverviewCard } from './components/PersonClaimsOverviewCard';
@@ -26,6 +29,7 @@ type AdminSectionTab = 'rooms' | 'members' | 'devices' | 'audit';
 
 export const AdminPage: React.FC = () => {
     const {
+        user,
         isAdminConsoleUnlocked,
         currentDeviceId,
         activeGroupId,
@@ -42,6 +46,7 @@ export const AdminPage: React.FC = () => {
     const [roomToDelete, setRoomToDelete] = useState<AdminRoomSummary | null>(null);
     const [deleteConfirmInput, setDeleteConfirmInput] = useState('');
     const [isDeletingRoom, setIsDeletingRoom] = useState(false);
+    useBodyScrollLock(Boolean(roomToDelete));
 
     const { data: people = [] } = usePeople(
         false,
@@ -305,6 +310,16 @@ export const AdminPage: React.FC = () => {
 
             <AdminPushCard />
 
+            <AdminBroadcastCard
+                selectedScope={selectedScope}
+                scopeRoomName={
+                    dashboard.rooms?.find((r) => r.groupId === selectedScope)?.name ||
+                    dashboard.summary?.scope?.groupName ||
+                    undefined
+                }
+                isGlobalAdmin={dashboard.summary?.isGlobalAdmin ?? true}
+            />
+
             {/* Organized Admin Sections */}
             <SlidingTabs
                 ariaLabel="Admin console sections"
@@ -337,6 +352,7 @@ export const AdminPage: React.FC = () => {
                     currentDeviceId={currentDeviceId}
                     busyPerson={busyPerson}
                     busyDeviceId={busyDeviceId}
+                    nativeCurrency={user?.nativeCurrency || 'INR'}
                     onToggleLock={(person, locked) => void handleToggleLock(person, locked)}
                     onUpdateDevice={(id, updates) => void handleUpdateDevice(id, updates)}
                 />
@@ -384,10 +400,10 @@ export const AdminPage: React.FC = () => {
 
                         <div className="p-3 rounded-xl bg-error-container/35 border border-negative/25 text-[11px] font-mono text-on-surface space-y-0.5">
                             <div>Members: {roomToDelete.memberCount}</div>
-                            <div>Total Spend: ₹{roomToDelete.totalSpend.toLocaleString('en-IN')}</div>
+                            <div>Total Spend: {formatCurrency(roomToDelete.totalSpend, user?.nativeCurrency || 'INR')}</div>
                             {roomToDelete.pendingSettlementsAmount > 0 && (
                                 <div className="text-negative font-bold">
-                                    Unsettled Debt: ₹{roomToDelete.pendingSettlementsAmount.toLocaleString('en-IN')}
+                                    Unsettled Debt: {formatCurrency(roomToDelete.pendingSettlementsAmount, user?.nativeCurrency || 'INR')}
                                 </div>
                             )}
                         </div>

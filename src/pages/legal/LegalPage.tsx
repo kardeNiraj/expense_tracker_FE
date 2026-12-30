@@ -36,7 +36,7 @@ const SectionHeading: React.FC<SectionHeadingProps> = ({ index, icon, title }) =
             <AppIcon name={icon} className="text-[17px]" />
         </div>
         <div className="min-w-0">
-            <span className="label-pill font-mono uppercase text-on-surface-variant block leading-none mb-0.5">
+            <span className="text-[11px] font-medium text-on-surface-variant block leading-none mb-0.5">
                 Section {index}
             </span>
             <h2 className="font-headline text-sm font-bold text-on-surface leading-snug">
@@ -72,7 +72,7 @@ export const LegalPage: React.FC<LegalPageProps> = ({ initialMode }) => {
     };
 
     return (
-        <div className="w-full max-w-2xl mx-auto px-4 pt-4 pb-20 text-on-surface space-y-5">
+        <div className="w-full pb-8 text-on-surface space-y-5">
             {/* Top Bar (DESIGN.md Level 1 surface-card pill) */}
             <div className="flex items-center justify-between gap-3">
                 <button
@@ -85,34 +85,30 @@ export const LegalPage: React.FC<LegalPageProps> = ({ initialMode }) => {
                     <span>Back</span>
                 </button>
 
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary label-pill font-mono uppercase tracking-wide">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium">
                     <AppIcon name="verified_user" className="text-[13px]" />
                     <span>SplitNest Legal</span>
                 </span>
             </div>
 
-            {/* Emerald FinTech Hero Card */}
-            <section className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#004532] via-[#065f46] to-[#0f766e] text-white shadow-md">
-                <div className="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-                <div className="absolute -left-8 -bottom-10 w-32 h-32 rounded-full bg-[#99efe5]/15 blur-2xl pointer-events-none" />
-                <div className="relative z-10 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                        <span className="label-pill font-mono uppercase text-white/85">
-                            {mode === 'privacy' ? 'Privacy & Data Protection' : 'Usage Agreement'}
-                        </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-white label-pill font-mono">
-                            EFFECTIVE DEC 2026
-                        </span>
-                    </div>
-                    <h1 className="font-headline text-2xl sm:text-[28px] font-bold tracking-tight text-white">
-                        {mode === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
-                    </h1>
-                    <p className="text-xs text-white/85 leading-relaxed max-w-lg">
-                        {mode === 'privacy'
-                            ? 'Built on financial transparency: zero bank credential storage, zero GPS persistence, and strict room isolation.'
-                            : 'Clear expectations for group expense ledgers, multi-currency estimates, and external UPI settlements.'}
-                    </p>
+            {/* Legal Header Card */}
+            <section className="rounded-2xl p-5 bg-surface-card border border-border-subtle shadow-2xs space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="text-xs font-medium text-on-surface-variant">
+                        {mode === 'privacy' ? 'Privacy & Data Protection' : 'Usage Agreement'}
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low border border-border-subtle text-on-surface-variant text-[11px] font-mono">
+                        Effective Dec 2026
+                    </span>
                 </div>
+                <h1 className="font-headline text-2xl sm:text-[28px] font-semibold tracking-tight text-on-surface">
+                    {mode === 'privacy' ? 'Privacy Policy' : 'Terms of Service'}
+                </h1>
+                <p className="text-xs text-on-surface-variant leading-relaxed max-w-lg">
+                    {mode === 'privacy'
+                        ? 'Built on financial transparency: zero bank credential storage, zero GPS persistence, and strict room isolation.'
+                        : 'Clear expectations for group expense ledgers, multi-currency estimates, and external UPI settlements.'}
+                </p>
             </section>
 
             {/* Mode Switcher */}
@@ -341,8 +337,8 @@ export const LegalPage: React.FC<LegalPageProps> = ({ initialMode }) => {
             <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div>
-                        <span className="label-pill font-mono uppercase text-on-surface-variant block">
-                            Questions &amp; Data Requests
+                        <span className="text-xs font-medium text-on-surface-variant block">
+                            Questions &amp; data requests
                         </span>
                         <span className="text-sm font-bold text-on-surface font-headline">
                             Contact SplitNest Support

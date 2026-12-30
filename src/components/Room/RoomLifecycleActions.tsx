@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useUpdateGroupStatusMutation } from '../../api/groupApi';
 import type { GroupSummary } from '../../api/types';
 import { useExpense } from '../../context';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { AppIcon } from '../Icon/AppIcon';
 
 export interface RoomLifecycleActionsProps {
@@ -20,6 +21,7 @@ export const RoomLifecycleActions: React.FC<RoomLifecycleActionsProps> = ({
         null
     );
     const [actionError, setActionError] = useState<string | null>(null);
+    useBodyScrollLock(Boolean(pendingAction));
 
     const roomStatus = (group.status || 'ACTIVE').toUpperCase();
     const isOwner = Boolean(group.isOwner);
@@ -134,7 +136,7 @@ export const RoomLifecycleActions: React.FC<RoomLifecycleActionsProps> = ({
                                     setActionError(null);
                                     setPendingAction('ARCHIVE');
                                 }}
-                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-tertiary/10 text-tertiary border border-tertiary/25 hover:bg-tertiary/15 transition-all flex items-center gap-1.5 cursor-pointer"
+                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-tertiary/10 text-tertiary border border-tertiary/25 hover:bg-tertiary/15 transition-colors flex items-center gap-1.5 cursor-pointer"
                             >
                                 <AppIcon name="inventory_2" className="text-sm" />
                                 Archive Room
@@ -146,7 +148,7 @@ export const RoomLifecycleActions: React.FC<RoomLifecycleActionsProps> = ({
                                     setActionError(null);
                                     setPendingAction('CLOSE');
                                 }}
-                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/30 transition-all flex items-center gap-1.5 cursor-pointer"
+                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/30 transition-colors flex items-center gap-1.5 cursor-pointer"
                             >
                                 <AppIcon name="lock" className="text-sm" />
                                 Close Room
@@ -162,7 +164,7 @@ export const RoomLifecycleActions: React.FC<RoomLifecycleActionsProps> = ({
                                     setActionError(null);
                                     setPendingAction('REACTIVATE');
                                 }}
-                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-primary/10 text-primary border border-primary/30 hover:bg-primary/20 transition-colors flex items-center gap-1.5 cursor-pointer"
                             >
                                 <AppIcon name="refresh" className="text-sm" />
                                 Reactivate Room
@@ -174,7 +176,7 @@ export const RoomLifecycleActions: React.FC<RoomLifecycleActionsProps> = ({
                                     setActionError(null);
                                     setPendingAction('CLOSE');
                                 }}
-                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/30 transition-all flex items-center gap-1.5 cursor-pointer"
+                                className="px-3.5 py-2 text-xs font-semibold rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface border border-outline-variant/30 transition-colors flex items-center gap-1.5 cursor-pointer"
                             >
                                 <AppIcon name="lock" className="text-sm" />
                                 Close Room Permanently

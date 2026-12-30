@@ -3,13 +3,15 @@ import type { AppTab } from '../../context/ExpenseContextDef';
 
 export type TourSectionId =
     | 'full'
+    | 'whats_new'
     | 'dashboard'
     | 'splits'
     | 'add'
     | 'analytics'
     | 'people'
     | 'groups'
-    | 'personal';
+    | 'personal'
+    | 'loans';
 
 export interface TourSectionMeta {
     id: TourSectionId;
@@ -24,52 +26,59 @@ export const TOUR_STORAGE_KEY = 'splitnest_tour_completed_v1';
 export const TOUR_SECTIONS: TourSectionMeta[] = [
     {
         id: 'dashboard',
-        title: 'Overview & Balances',
-        subtitle: 'Net standing, pending actions & recent spendings',
+        title: 'Overview & Room Summary',
+        subtitle: 'Total room spend, net badge, your spend & pending actions',
         icon: 'dashboard',
         targetTab: 'dashboard',
     },
     {
         id: 'splits',
         title: 'Splits & Settlements',
-        subtitle: 'Filter active splits, mark payments & verify settlements',
+        subtitle: 'Status filters, avatar shares, Mark Paid & settlement verify',
         icon: 'call_split',
         targetTab: 'splits',
     },
     {
         id: 'add',
-        title: 'Add Expense (Voice & OCR)',
-        subtitle: 'Group splits, single expenses, Lent/IOUs, Voice Log & Receipt scan',
+        title: 'Add Expense, Voice & OCR',
+        subtitle: 'Splits, single spend, IOUs, auto travel FX, Voice & Receipt OCR',
         icon: 'add_circle',
         targetTab: 'add',
     },
     {
         id: 'analytics',
         title: 'Analytics & Budgets',
-        subtitle: 'Category donut, spending trends, budgets & PDF reports',
+        subtitle: 'True spend bento, category donut, trends & PDF export',
         icon: 'analytics',
         targetTab: 'analytics',
     },
     {
         id: 'people',
-        title: 'Members & UPI',
-        subtitle: 'Room members, 1-tap UPI copy & member balances',
+        title: 'Members & UPI Directory',
+        subtitle: '1-tap UPI ID copy and member payment handles',
         icon: 'group',
         targetTab: 'people',
     },
     {
         id: 'groups',
-        title: 'Rooms & Invites',
-        subtitle: 'Create rooms, join via SN-XXXX code or QR & manage members',
+        title: 'Rooms & Invite Links',
+        subtitle: 'Create rooms, join via SN-XXXX or QR & manage archives',
         icon: 'meeting_room',
         targetTab: 'groups',
     },
     {
         id: 'personal',
         title: 'Personal Ledger',
-        subtitle: 'Cross-room spending, custom categories & auto-categorization',
+        subtitle: 'Cross-room native totals, custom categories & auto-tags',
         icon: 'account_balance_wallet',
         targetTab: 'personal',
+    },
+    {
+        id: 'loans',
+        title: 'Lending & IOUs',
+        subtitle: 'Track money lent or borrowed, due dates & partial repayments',
+        icon: 'handshake',
+        targetTab: 'loans',
     },
 ];
 
@@ -101,55 +110,91 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     skipBeacon: true,
                     title: 'Welcome to SplitNest',
                     content:
-                        'Track shared room expenses, split bills fairly, log IOUs, and settle up in seconds. Let’s take a quick 30-second tour!',
+                        'Track shared room expenses, split bills with custom shares or travel currency, manage IOUs, and settle via UPI.',
                 },
                 {
                     target: '[data-tour="header-room-switcher"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Room Switcher & QR Invites',
+                    title: 'Room Switcher, Status & QR',
                     content:
-                        'Tap here anytime to switch rooms, share your invite QR code, or scan a QR to join or pay.',
+                        'Tap here anytime to switch rooms, inspect archive status, share invite QRs, or scan a join/payment QR.',
                 },
                 {
                     target: '[data-tour="header-profile-btn"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Profile, Settings & Guides',
+                    title: 'Profile, Currency & Guides',
                     content:
-                        'Open Profile & Settings for your Personal Ledger, UPI shortcuts, Offline Sync Queue, Admin Console, and Section Guides.',
+                        'Open Profile & Settings for native currency, travel location settings, Personal Ledger, Lending & IOUs, UPI shortcuts, Offline Sync, and Section Guides.',
                 },
                 {
                     target: '[data-tour="nav-tab-add"]',
                     placement: 'top',
                     skipBeacon: true,
-                    title: 'Quick Add & Smart Shortcuts',
+                    title: 'Quick Add, Voice & Receipt OCR',
                     content:
-                        'Tap + to log a split, expense, or Lent/IOU. Press & hold + for quick shortcuts like Voice Log and Receipt OCR.',
+                        'Tap + to log a Group Split, Single expense, or Lent/IOU with auto travel currency. Press & hold + for Voice Log or Receipt OCR.',
                 },
                 {
                     target: '[data-tour="nav-tab-splits"]',
                     placement: 'top',
                     skipBeacon: true,
-                    title: 'Splits & Settlements',
+                    title: 'Splits & Settlement Flow',
                     content:
-                        'See who owes whom, mark your payment as sent, and verify settlements with instant WhatsApp or push reminders.',
+                        'Filter active splits, tap Mark Paid as a debtor, verify incoming payments, or share Collect QRs on WhatsApp.',
                 },
                 {
                     target: '[data-tour="nav-tab-analytics"]',
                     placement: 'top',
                     skipBeacon: true,
-                    title: 'Analytics & Reports',
+                    title: 'Analytics, Budgets & PDF Export',
                     content:
-                        'Explore category breakdowns, daily/monthly trends, room budgets, and export clean PDF summaries.',
+                        'Explore true personal spend, spending habits, interactive category breakdowns, and printable PDF reports.',
                 },
                 {
                     target: '[data-tour="header-profile-btn"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Re-run Guides Anytime',
+                    title: 'Replay Guides Anytime',
                     content:
-                        'Need a refresher on any screen? Open Profile & Settings → App Guide & Section Tours anytime.',
+                        'Need a refresher or want to check What’s New? Open Profile & Settings → Guides & App Info anytime.',
+                },
+            ];
+
+        case 'whats_new':
+            return [
+                {
+                    target: '[data-tour="home-net-standing"]',
+                    placement: 'bottom',
+                    skipBeacon: true,
+                    title: 'Updated Overview Hero',
+                    content:
+                        'Total room spend and active splits now anchor the room card, paired with a compact Net badge top-right and To receive / You owe columns below.',
+                },
+                {
+                    target: '[data-tour="header-room-switcher"]',
+                    placement: 'bottom',
+                    skipBeacon: true,
+                    title: 'Focused Header & Room Switcher',
+                    content:
+                        'Switch rooms, check archive status, or scan join QR codes cleanly from one compact header menu.',
+                },
+                {
+                    target: '[data-tour="nav-tab-analytics"]',
+                    placement: 'top',
+                    skipBeacon: true,
+                    title: 'Refreshed Paper-Ledger Sections',
+                    content:
+                        'Analytics, Personal Ledger, and Loans now share calm paper-card summaries with crisp tabular financial figures.',
+                },
+                {
+                    target: '[data-tour="header-profile-btn"]',
+                    placement: 'bottom',
+                    skipBeacon: true,
+                    title: 'Dedicated Profile & Release Guide',
+                    content:
+                        'Open Profile & Settings anytime to customize categories, manage sync, or revisit What’s New and section guides.',
                 },
             ];
 
@@ -159,9 +204,17 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     target: '[data-tour="home-net-standing"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Your Net Standing',
+                    title: 'Room Spend & Net Position',
                     content:
-                        'See at a glance whether you are owed money overall or owe others in the active room.',
+                        'See total room spend and active splits upfront, with your net position badge top-right and To receive vs. You owe clearly separated below.',
+                },
+                {
+                    target: '[data-tour="home-spend-bento"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: 'Your Spend & Month History',
+                    content:
+                        'Track your personal share and today’s spend. Tap Your spend anytime to open your month-by-month Spend History.',
                 },
                 {
                     target: '[data-tour="header-room-switcher"]',
@@ -177,7 +230,7 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     skipBeacon: true,
                     title: 'Log or Settle Fast',
                     content:
-                        'Tap + to record a new expense or hold + to jump straight to Voice Log or Receipt Scanner.',
+                        'Tap + to record a new expense, split, or IOU, or hold + to jump straight to Voice Log or Receipt Scanner.',
                 },
             ];
 
@@ -189,15 +242,23 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     skipBeacon: true,
                     title: 'Money Splitter',
                     content:
-                        'Every shared split in this room appears here with pairwise settlement tracking and upfront contributions.',
+                        'Every shared split in this room appears here with custom shares, dual-currency settlement amounts, and upfront contributions.',
                 },
                 {
                     target: '[data-tour="splits-filter-tabs"]',
-                    placement: 'bottom',
+                    placement: 'auto',
                     skipBeacon: true,
-                    title: 'Filter by Status',
+                    title: 'Status Filters & Avatar Shares',
                     content:
-                        'Switch between All, Active (pending settlements), and Settled splits. Tap a participant avatar on any card to inspect their share.',
+                        'Switch between All, Active, and Settled splits. Tap participant avatars to inspect individual shares or expand to Mark Paid, Remind, or Verify.',
+                },
+                {
+                    target: '[data-tour="splits-share-bar"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: 'WhatsApp Debt Summary & Collect QRs',
+                    content:
+                        'Share the room debt summary to WhatsApp or generate shareable Collect QRs for members who owe you.',
                 },
             ];
 
@@ -207,25 +268,33 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     target: '[data-tour="add-mode-tabs"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Choose Record Type',
+                    title: 'Split, Single, or Lent / IOU',
                     content:
-                        'Log a Group Split (equal or custom shares), a Single personal expense, or a Lent / IOU record.',
+                        'Log a Group Split (equal, custom weights, or itemized receipt), a Single personal expense, or a Lent / IOU record.',
                 },
                 {
                     target: '[data-tour="add-smart-fill"]',
-                    placement: 'bottom',
+                    placement: 'auto',
                     skipBeacon: true,
                     title: 'Voice Log & Receipt OCR',
                     content:
-                        'Speak naturally (e.g. "Paid 450 for dinner with Rahul") or snap a receipt photo to auto-populate items and amounts.',
+                        'Speak naturally (e.g. "Paid 450 for dinner with Rahul") or snap a receipt photo to extract items and assign shares.',
+                },
+                {
+                    target: '[data-tour="add-currency-bar"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: 'Auto Travel Currency & FX Rate',
+                    content:
+                        'Auto-detects your local country currency via GPS/IP while travelling, shows live FX conversion to your native currency, and lets you fine-tune rates.',
                 },
                 {
                     target: '[data-tour="add-amount"]',
-                    placement: 'bottom',
+                    placement: 'auto',
                     skipBeacon: true,
                     title: 'Built-in Calculator & Amount',
                     content:
-                        'Enter amounts directly or use the built-in calculator for discounts, taxes, or quick math before saving.',
+                        'Enter amounts directly, open the built-in calculator for discounts or tax math, and set exact payment dates below.',
                 },
             ];
 
@@ -235,17 +304,25 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     target: '[data-tour="analytics-header"]',
                     placement: 'bottom',
                     skipBeacon: true,
-                    title: 'Analytics Scope & Filters',
+                    title: 'Scope, Filters & PDF Report',
                     content:
-                        'Toggle between your personal share and the full room view, pick a time range or month, and export PDF reports.',
+                        'Toggle between your personal view and full room analytics, filter by range or month, and export a printable PDF report.',
+                },
+                {
+                    target: '[data-tour="analytics-hero"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: 'True Spend & Monthly Pace',
+                    content:
+                        'Compare true spend vs. paid upfront alongside daily burn rate, monthly projections, and multi-currency totals.',
                 },
                 {
                     target: '[data-tour="analytics-categories"]',
-                    placement: 'top',
+                    placement: 'auto',
                     skipBeacon: true,
-                    title: 'Interactive Category Breakdown',
+                    title: 'Interactive Category Donut',
                     content:
-                        'Tap any category slice or bar to filter the breakdown ledger below to just those transactions.',
+                        'Tap any category slice or bar to filter the Breakdown Ledger below to matching expenses.',
                 },
             ];
 
@@ -257,7 +334,15 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     skipBeacon: true,
                     title: 'Members & UPI Directory',
                     content:
-                        'View everyone in the room, tap a member card to copy their UPI ID, or update your own UPI handle for fast settlements.',
+                        'View everyone in the active room and refresh member UPI details directly from the server.',
+                },
+                {
+                    target: '[data-tour="people-first-card"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: '1-Tap UPI Copy & Edit',
+                    content:
+                        'Tap any member card to copy their UPI ID for fast settlements, or update your own UPI handle right from your card.',
                 },
             ];
 
@@ -269,7 +354,15 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     skipBeacon: true,
                     title: 'Create or Join Rooms',
                     content:
-                        'Start a new trip/house room with a target budget, or join an existing room using an SN-XXXX code or QR scan.',
+                        'Start a new trip or house room with a custom icon and target budget, or join an existing room using an SN-XXXX code or QR scan.',
+                },
+                {
+                    target: '[data-tour="groups-list-header"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: 'Room Lifecycles & Invites',
+                    content:
+                        'Filter Active, Archived, or Closed rooms, issue revocable invite links, or view retained read-only history from past rooms.',
                 },
             ];
 
@@ -281,7 +374,35 @@ export function getTourSteps(sectionId: TourSectionId): Step[] {
                     skipBeacon: true,
                     title: 'Cross-Room Personal Ledger',
                     content:
-                        'Track your total personal spend across all joined rooms, customize category icons/colors, and sync auto-categorization keywords.',
+                        'View your total direct spend and split shares across all active and past rooms in your configured native currency.',
+                },
+                {
+                    target: '[data-tour="personal-breakdown-header"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: 'Categories, Colors & Auto-Tags',
+                    content:
+                        'Switch between By Category and By Room, manage custom icons and colors, or bulk-tag transactions with learned keywords.',
+                },
+            ];
+
+        case 'loans':
+            return [
+                {
+                    target: '[data-tour="loans-header"]',
+                    placement: 'bottom',
+                    skipBeacon: true,
+                    title: 'Lending & IOUs',
+                    content:
+                        'Keep a personal ledger across contacts for money lent out or borrowed, complete with return-by dates and WhatsApp reminders.',
+                },
+                {
+                    target: '[data-tour="loans-hero"]',
+                    placement: 'auto',
+                    skipBeacon: true,
+                    title: 'Recovery Summary & Partial Payments',
+                    content:
+                        'Monitor total lent outstanding, net standing, and recovered totals, then record partial or full repayments on any IOU card.',
                 },
             ];
 

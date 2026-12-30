@@ -6,6 +6,7 @@ import type {
     PersonDetail,
 } from '../api/types';
 import { triggerHaptic } from './haptics';
+import { formatAmountInCurrency } from './currencyUtils';
 
 export interface TriggerMarkPaymentSentOptions {
     mutateAsync: (payload: NotifyPaymentSentPayload) => Promise<NotifyPaymentSentResponse>;
@@ -243,6 +244,7 @@ export function openDebtorWhatsAppMessage({
     from,
     to,
     amount,
+    currency = 'INR',
     description,
     toUpiId,
     isPaymentSent = false,
@@ -250,12 +252,13 @@ export function openDebtorWhatsAppMessage({
     from: string;
     to: string;
     amount: number;
+    currency?: string;
     description?: string;
     toUpiId?: string | null;
     isPaymentSent?: boolean;
 }) {
     triggerHaptic('light');
-    const cleanAmt = `₹${amount.toLocaleString('en-IN')}`;
+    const cleanAmt = formatAmountInCurrency(amount, currency);
     const descPart = description ? ` for "${description}"` : '';
     const text = isPaymentSent
         ? `Hey ${to}, I (${from}) paid ${cleanAmt}${descPart}. Please confirm receipt in SplitNest!`

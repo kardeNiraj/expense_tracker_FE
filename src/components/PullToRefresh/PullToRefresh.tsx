@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { isBodyScrollLocked } from '../../utils/scrollLock';
 import { AppIcon } from '../Icon/AppIcon';
 
 export interface PullToRefreshProps {
@@ -34,6 +35,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
     };
 
     const shouldBlockPullFromTarget = (target: EventTarget | null): boolean => {
+        if (isBodyScrollLocked()) return true;
         if (!(target instanceof Element)) return false;
 
         let el: Element | null = target;
@@ -103,7 +105,7 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
 
     const handleTouchMove = useCallback(
         (e: TouchEvent) => {
-            if (!canPullRef.current || disabled || isRefreshing || e.touches.length !== 1) return;
+            if (!canPullRef.current || disabled || isRefreshing || isBodyScrollLocked() || e.touches.length !== 1) return;
 
             const currentY = e.touches[0].clientY;
             const currentX = e.touches[0].clientX;
@@ -216,11 +218,13 @@ export const PullToRefresh: React.FC<PullToRefreshProps> = ({
         <div ref={containerRef} className="relative w-full min-h-full">
             {/* Pull Indicator Pill */}
             <div
-                className="fixed top-18 inset-x-0 flex justify-center z-30 pointer-events-none transition-all duration-200"
+                className="fixed top-18 inset-x-0 flex justify-center z-30 pointer-events-none"
                 style={{
                     transform: `translateY(${pullY > 0 || isRefreshing ? Math.min(pullY, 48) : -60}px)`,
                     opacity: pullY > 8 || isRefreshing ? 1 : 0,
-                    transition: isPulling ? 'none' : 'transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s',
+                    transition: isPulling
+                        ? 'none'
+                        : 'transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease',
                 }}
             >
                 <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-container-highest/95 backdrop-blur-md border border-outline-variant/40 shadow-xl text-xs font-semibold text-on-surface">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppIcon } from '../Icon/AppIcon';
 import { triggerHaptic } from '../../utils/haptics';
+import { formatCurrency } from '../../utils/formatters';
 
 export interface AmbientBudgetCardProps {
     targetBudget?: number | null;
@@ -8,6 +9,7 @@ export interface AmbientBudgetCardProps {
     roomName?: string;
     isOwner?: boolean;
     onSetBudget?: () => void;
+    nativeCurrency?: string;
 }
 
 export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
@@ -16,6 +18,7 @@ export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
     roomName = 'Room',
     isOwner = false,
     onSetBudget,
+    nativeCurrency = 'INR',
 }) => {
     // Calendar days left in the current month
     const now = new Date();
@@ -119,7 +122,7 @@ export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
                             cy={center}
                             r={radius}
                             fill="none"
-                            className={`${ringStroke} transition-all duration-700 ease-out`}
+                            className={`${ringStroke} transition-[stroke-dashoffset,stroke] duration-500 ease-out`}
                             strokeWidth={strokeWidth}
                             strokeDasharray={circumference}
                             strokeDashoffset={dashoffset}
@@ -127,11 +130,11 @@ export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
                         />
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                        <span className={`text-xs font-mono font-extrabold ${colorClass}`}>
+                        <span className={`text-xs font-mono font-semibold tabular-nums ${colorClass}`}>
                             {actualPercent}%
                         </span>
-                        <span className="text-[9px] font-medium text-on-surface-variant/75 uppercase tracking-tighter">
-                            USED
+                        <span className="text-[10px] font-medium text-on-surface-variant">
+                            used
                         </span>
                     </div>
                 </div>
@@ -140,8 +143,8 @@ export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
                 <div className="min-w-0 flex-1 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">
-                            <span className="text-[10px] font-bold text-on-surface-variant font-mono uppercase tracking-wider truncate">
-                                {roomName} Budget
+                            <span className="text-xs font-medium text-on-surface-variant font-mono truncate">
+                                {roomName} budget
                             </span>
                             {isOwner && onSetBudget && (
                                 <button
@@ -166,22 +169,22 @@ export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
 
                     <div className="flex items-baseline gap-1.5 flex-wrap">
                         <span className="text-lg font-bold font-mono text-on-surface">
-                            ₹{Math.round(totalSpend).toLocaleString('en-IN')}
+                            {formatCurrency(Math.round(totalSpend), nativeCurrency)}
                         </span>
                         <span className="text-xs font-mono text-on-surface-variant">
-                            / ₹{targetBudget.toLocaleString('en-IN')}
+                            / {formatCurrency(targetBudget, nativeCurrency)}
                         </span>
                     </div>
 
                     <p className="text-[11px] text-on-surface-variant truncate">
                         {isOverBudget ? (
                             <span className="text-error font-semibold">
-                                Exceeded by ₹{Math.round(overAmount).toLocaleString('en-IN')}
+                                Exceeded by {formatCurrency(Math.round(overAmount), nativeCurrency)}
                             </span>
                         ) : (
                             <span>
                                 <strong className="text-on-surface font-semibold font-mono">
-                                    ₹{Math.round(remaining).toLocaleString('en-IN')}
+                                    {formatCurrency(Math.round(remaining), nativeCurrency)}
                                 </strong>{' '}
                                 remaining
                             </span>
@@ -203,7 +206,7 @@ export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
                             <>
                                 Safe pace:{' '}
                                 <strong className="text-on-surface font-mono font-bold">
-                                    ₹{dailyBurnRate.toLocaleString('en-IN')}/day
+                                    {formatCurrency(dailyBurnRate, nativeCurrency)}/day
                                 </strong>
                             </>
                         )}

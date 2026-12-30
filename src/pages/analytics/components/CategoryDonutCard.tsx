@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import type { AnalyticsCategoryStat } from '../../../api/types';
-import { getCategoryMeta } from '../../../utils/formatters';
+import { getCategoryMeta, formatCurrency } from '../../../utils/formatters';
 import { triggerHaptic } from '../../../utils/haptics';
 import { AppIcon, SlidingTabs } from '../../../components';
 
@@ -21,6 +21,7 @@ interface CategoryDonutCardProps {
     selectedCategory: string | null;
     onSelectCategory: (category: string | null) => void;
     isGroupView: boolean;
+    nativeCurrency?: string;
 }
 
 export const CategoryDonutCard: React.FC<CategoryDonutCardProps> = ({
@@ -28,6 +29,7 @@ export const CategoryDonutCard: React.FC<CategoryDonutCardProps> = ({
     selectedCategory,
     onSelectCategory,
     isGroupView,
+    nativeCurrency = 'INR',
 }) => {
     const [metricMode, setMetricMode] = useState<'share' | 'upfront'>('share');
 
@@ -177,14 +179,14 @@ export const CategoryDonutCard: React.FC<CategoryDonutCardProps> = ({
                                 className="absolute inset-8 rounded-full flex flex-col items-center justify-center text-center px-2 cursor-pointer"
                                 title={selectedCategory ? 'Tap to clear filter' : undefined}
                             >
-                                <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-on-surface-variant font-mono truncate max-w-full">
+                                <span className="text-xs font-medium text-on-surface-variant truncate max-w-full">
                                     {activeItem ? activeItem.category : 'Total'}
                                 </span>
                                 <span className="text-lg font-bold text-on-surface font-mono tabular-nums tracking-tight leading-tight mt-0.5">
-                                    ₹
-                                    {Math.round(
-                                        activeItem ? activeItem.value : totalAmount
-                                    ).toLocaleString('en-IN')}
+                                    {formatCurrency(
+                                        Math.round(activeItem ? activeItem.value : totalAmount),
+                                        nativeCurrency
+                                    )}
                                 </span>
                                 <span className="text-[11px] font-semibold text-primary mt-0.5 tabular-nums">
                                     {activeItem
@@ -235,15 +237,15 @@ export const CategoryDonutCard: React.FC<CategoryDonutCardProps> = ({
                                                     </span>
                                                 </div>
                                                 <span className="text-[11px] text-on-surface-variant block tabular-nums">
-                                                    {item.count} {item.count === 1 ? 'item' : 'items'} ·
-                                                    avg ₹{Math.round(item.avgAmount).toLocaleString('en-IN')}
+                                                    {item.count} {item.count === 1 ? 'item' : 'items'} ·{' '}
+                                                    avg {formatCurrency(Math.round(item.avgAmount), nativeCurrency)}
                                                 </span>
                                             </div>
                                         </div>
 
                                         <div className="text-right shrink-0">
                                             <span className="text-sm font-semibold text-on-surface font-mono tabular-nums block">
-                                                ₹{item.value.toLocaleString('en-IN')}
+                                                {formatCurrency(item.value, nativeCurrency)}
                                             </span>
                                             <span className="text-[11px] font-semibold font-mono tabular-nums text-primary">
                                                 {item.pct}%

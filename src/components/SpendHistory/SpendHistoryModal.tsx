@@ -10,11 +10,13 @@ import {
 import { useExpense } from '../../context';
 import { Avatar } from '../Avatar';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import {
     parseCustomDate,
     formatPurchaseTime,
     getCategoryMeta,
     formatMonthYear,
+    formatCurrency,
 } from '../../utils/formatters';
 import type { ExpenseRecord } from '../../api/types';
 import { AppIcon } from '../Icon/AppIcon';
@@ -46,6 +48,9 @@ export interface UnifiedTransactionItem {
     description: string;
     category: string;
     amount: number;
+    originalAmount?: number;
+    currency?: string;
+    nativeCurrency?: string;
     timestamp?: string;
     month: string;
     paidBy: string;
@@ -61,6 +66,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
     claimedPerson: propClaimedPerson,
 }) => {
     const {
+        user,
         activePerson,
         activeGroup,
         claimedPerson: contextClaimed,
@@ -69,6 +75,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
         isRoomReadOnly,
         showToast,
     } = useExpense();
+    const userNativeCurrency = user?.nativeCurrency || 'INR';
     const effectiveClaimed = propClaimedPerson || contextClaimed || activePerson;
     // Strict privacy: regular users can ONLY see their claimed profile expenses
     const defaultPerson = isSwitcherUnlocked
@@ -96,10 +103,9 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
     const [actionSheetItem, setActionSheetItem] = useState<ActionSheetItemData | null>(null);
     const [expenseToEdit, setExpenseToEdit] = useState<EditExpenseItem | null>(null);
 
-    // Reset animation sanity & category filter on person switch so fresh views cascade smoothly
+    // Reset animation sanity on person switch so fresh views cascade smoothly
     useEffect(() => {
         resetAnimationSanityRegistry();
-        setSelectedCategory('ALL');
     }, [selectedPerson]);
 
     const canDeleteThisProfile =
@@ -157,6 +163,9 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                     description: exp.description || 'Personal Expense',
                     category: exp.category || 'General',
                     amount: exp.amount || 0,
+                    originalAmount: exp.originalAmount,
+                    currency: exp.currency,
+                    nativeCurrency: exp.nativeCurrency,
                     timestamp: exp.timestamp,
                     month,
                     paidBy: exp.payee || selectedPerson,
@@ -215,6 +224,8 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                     description: split.description || 'Split Expense',
                     category: split.category || 'General',
                     amount: myShare,
+                    currency: split.currency,
+                    nativeCurrency: split.nativeCurrency,
                     timestamp: split.timestamp,
                     month,
                     paidBy: split.paidBy,
@@ -335,6 +346,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
             roomName,
             activePerson: selectedPerson,
             items: filteredTransactions,
+            nativeCurrency: userNativeCurrency,
         });
         showToast('CSV ledger downloaded!', 'download');
     };
@@ -350,6 +362,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                 (s) => (s.status || 'ACTIVE').toUpperCase() !== 'DELETED'
             ),
             pairwiseBalances,
+            nativeCurrency: userNativeCurrency,
         });
         showToast('PDF ledger statement downloaded!', 'download');
     };
@@ -533,10 +546,11 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                         onClick={() => {
                                             triggerHaptic('selection');
                                             setSelectedPerson(person);
+                                            setSelectedCategory('ALL');
                                         }}
-                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                                             isSelected
-                                                ? 'bg-primary text-on-primary shadow-xs ring-2 ring-primary/20 scale-[1.02]'
+                                                ? 'bg-primary text-on-primary shadow-2xs ring-1 ring-primary/30'
                                                 : 'bg-surface-container hover:bg-surface-container-high text-on-surface-variant'
                                         }`}
                                     >
@@ -572,24 +586,24 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
             {/* Scrollable Content Container */}
             <main className="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-16 overflow-y-auto overscroll-contain space-y-4 pb-safe">
                 {/* Grand Total Hero Card for selectedPerson */}
-                <div className="p-4 rounded-3xl bg-linear-to-br from-primary/10 via-surface-container-lowest to-surface-container border border-primary/20 shadow-xs relative overflow-hidden">
+                <div className="p-4 rounded-2xl bg-surface-card border border-border-subtle shadow-2xs relative overflow-hidden">
                     <div className="flex items-start justify-between gap-3 relative z-10">
                         <div className="space-y-1">
                             <div className="flex items-center gap-2">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-primary">
-                                    Total Spend by {selectedPerson}
+                                <span className="text-xs font-medium text-on-surface-variant">
+                                    Total spend by {selectedPerson}
                                 </span>
                                 {effectiveClaimed?.toLowerCase() === selectedPerson.toLowerCase() && (
-                                    <span className="text-[10px] bg-primary text-on-primary font-bold px-1.5 py-0.2 rounded-full">
-                                        Your Profile
+                                    <span className="text-[10px] bg-primary text-on-primary font-semibold px-2 py-0.5 rounded-full">
+                                        Your profile
                                     </span>
                                 )}
                             </div>
                             {isLoading ? (
                                 <div className="h-9 w-36 rounded-xl bg-outline-variant/25 animate-pulse my-0.5" />
                             ) : (
-                                <div className="text-3xl font-extrabold text-on-surface font-mono tracking-tight">
-                                    ₹{grandTotalSpend.toLocaleString('en-IN')}
+                                <div className="text-3xl font-semibold text-primary font-mono tabular-nums tracking-tight">
+                                    {formatCurrency(grandTotalSpend, userNativeCurrency)}
                                 </div>
                             )}
                             <p className="text-[11px] text-on-surface-variant">
@@ -614,7 +628,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                 <div className="h-5 w-20 rounded-md bg-outline-variant/25 animate-pulse mt-1" />
                             ) : (
                                 <div className="text-sm font-mono font-bold text-on-surface mt-0.5">
-                                    ₹{directTotalSum.toLocaleString('en-IN')}
+                                    {formatCurrency(directTotalSum, userNativeCurrency)}
                                 </div>
                             )}
                             <div className="text-[10px] text-on-surface-variant font-mono">
@@ -631,7 +645,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                 <div className="h-5 w-20 rounded-md bg-outline-variant/25 animate-pulse mt-1" />
                             ) : (
                                 <div className="text-sm font-mono font-bold text-on-surface mt-0.5">
-                                    ₹{splitSharesSum.toLocaleString('en-IN')}
+                                    {formatCurrency(splitSharesSum, userNativeCurrency)}
                                 </div>
                             )}
                             <div className="text-[10px] text-on-surface-variant font-mono">
@@ -647,7 +661,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                 <span>Total Bills Covered Upfront:</span>
                             </span>
                             <span className="font-mono font-bold text-primary">
-                                ₹{upfrontPaidBySelected.toLocaleString('en-IN')}
+                                {formatCurrency(upfrontPaidBySelected, userNativeCurrency)}
                             </span>
                         </div>
                     )}
@@ -825,9 +839,9 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                             </h2>
                                         </div>
                                         <div className="text-[10px] text-on-surface-variant mt-0.5 font-mono flex items-center gap-1.5 flex-wrap">
-                                            <span>Direct: ₹{group.directTotal.toLocaleString('en-IN')}</span>
+                                            <span>Direct: {formatCurrency(group.directTotal, userNativeCurrency)}</span>
                                             <span>•</span>
-                                            <span>Splits: ₹{group.splitTotal.toLocaleString('en-IN')}</span>
+                                            <span>Splits: {formatCurrency(group.splitTotal, userNativeCurrency)}</span>
                                             <span>•</span>
                                             <span>
                                                 {group.items.length}{' '}
@@ -837,11 +851,11 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                     </div>
 
                                     <div className="text-right shrink-0">
-                                        <div className="text-[10px] uppercase font-bold text-on-surface-variant">
-                                            Month Total
+                                        <div className="text-[11px] font-medium text-on-surface-variant">
+                                            Month total
                                         </div>
-                                        <div className="text-base font-extrabold text-primary font-mono">
-                                            ₹{group.total.toLocaleString('en-IN')}
+                                        <div className="text-base font-semibold text-primary font-mono tabular-nums">
+                                            {formatCurrency(group.total, userNativeCurrency)}
                                         </div>
                                     </div>
                                 </div>
@@ -890,7 +904,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                                 }}
                                             >
                                                 <div
-                                                    className="bg-surface-container-lowest p-3.5 rounded-2xl shadow-2xs border border-outline-variant/30 hover:border-outline-variant/50 transition-all flex flex-col gap-2"
+                                                    className="bg-surface-container-lowest p-3.5 rounded-2xl shadow-2xs border border-outline-variant/30 hover:border-outline-variant/50 transition-colors flex flex-col gap-2"
                                                 >
                                                 {/* Top Row: Icon, Description, Category & Badge, and Amount */}
                                                 <div className="flex items-start justify-between gap-3">
@@ -913,7 +927,7 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                                                     •
                                                                 </span>
                                                                 <span
-                                                                    className={`text-[10px] font-bold px-1.5 py-0.2 rounded-md ${
+                                                                    className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${
                                                                         item.isSplitShare
                                                                             ? 'bg-secondary/10 text-secondary'
                                                                             : 'bg-primary/10 text-primary'
@@ -931,11 +945,11 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                                                     <div className="flex items-center gap-2 shrink-0">
                                                         <div className="text-right">
                                                             <div className="font-bold font-mono text-sm text-on-surface">
-                                                                ₹{item.amount.toLocaleString('en-IN')}
+                                                                {formatCurrency(item.amount, item.nativeCurrency || userNativeCurrency)}
                                                             </div>
                                                             {item.isSplitShare && item.totalBill && (
                                                                 <div className="text-[10px] font-mono text-on-surface-variant">
-                                                                    Bill: ₹{item.totalBill.toLocaleString('en-IN')}
+                                                                    Bill: {formatCurrency(item.totalBill, item.nativeCurrency || userNativeCurrency)}
                                                                 </div>
                                                             )}
                                                         </div>
@@ -1021,7 +1035,11 @@ const SpendHistoryContent: React.FC<Omit<SpendHistoryModalProps, 'isOpen'>> = ({
                         <div className="p-3 rounded-xl bg-surface-container-low text-xs space-y-1">
                             <div className="font-semibold text-on-surface truncate">{expenseToDelete.description}</div>
                             <div className="text-on-surface-variant">
-                                Amount: <span className="font-mono font-bold text-on-surface">₹{expenseToDelete.amount.toLocaleString('en-IN')}</span> • {expenseToDelete.category}
+                                Amount:{' '}
+                                <span className="font-mono font-bold text-on-surface">
+                                    {formatCurrency(expenseToDelete.amount, userNativeCurrency)}
+                                </span>{' '}
+                                • {expenseToDelete.category}
                             </div>
                         </div>
 
@@ -1109,6 +1127,7 @@ export const SpendHistoryModal: React.FC<SpendHistoryModalProps> = ({
     initialPerson,
     claimedPerson,
 }) => {
+    useBodyScrollLock(isOpen);
     if (!isOpen) return null;
 
     return (

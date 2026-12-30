@@ -146,6 +146,8 @@ export const AppTour: React.FC<AppTourProps> = ({
                 overlayColor: 'rgba(15, 23, 42, 0.56)',
                 spotlightPadding: 6,
                 spotlightRadius: 16,
+                scrollOffset: 96,
+                scrollDuration: 260,
                 targetWaitTimeout: 1500,
                 zIndex: 120,
             }}
@@ -158,6 +160,7 @@ interface TourGuideModalProps {
     activeTab: AppTab;
     onClose: () => void;
     onStartSectionTour: (sectionId: TourSectionId) => void;
+    onOpenWhatsNew?: () => void;
 }
 
 function getSectionForTab(tab: AppTab): TourSectionId | null {
@@ -169,6 +172,7 @@ function getSectionForTab(tab: AppTab): TourSectionId | null {
         case 'people':
         case 'groups':
         case 'personal':
+        case 'loans':
             return tab;
         default:
             return null;
@@ -180,6 +184,7 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
     activeTab,
     onClose,
     onStartSectionTour,
+    onOpenWhatsNew,
 }) => {
     const currentSectionId = getSectionForTab(activeTab);
     const currentSection = currentSectionId
@@ -225,14 +230,14 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
                 </div>
 
                 {/* Body */}
-                <div className="p-3.5 overflow-y-auto space-y-3">
+                <div className="p-3.5 overflow-y-auto overscroll-contain space-y-3">
                     {/* Quick Action: Current Section + Full App Tour */}
                     <div className="space-y-2">
                         {currentSection && (
                             <button
                                 type="button"
                                 onClick={() => handleLaunch(currentSection.id)}
-                                className="w-full p-3 rounded-2xl bg-primary text-on-primary flex items-center justify-between gap-3 cursor-pointer hover:bg-primary/95 active:scale-[0.99] transition-all shadow-xs text-left"
+                                className="w-full p-3 rounded-2xl bg-primary text-on-primary flex items-center justify-between gap-3 cursor-pointer hover:bg-primary/95 active:scale-[0.99] transition-[transform,colors] shadow-2xs text-left"
                             >
                                 <div className="flex items-center gap-2.5 min-w-0">
                                     <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
@@ -254,7 +259,7 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
                         <button
                             type="button"
                             onClick={() => handleLaunch('full')}
-                            className="w-full p-3 rounded-2xl bg-primary/10 hover:bg-primary/15 border border-primary/25 text-on-surface flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition-all text-left"
+                            className="w-full p-3 rounded-2xl bg-primary/10 hover:bg-primary/15 border border-primary/25 text-on-surface flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] transition-[transform,colors] text-left"
                         >
                             <div className="flex items-center gap-2.5 min-w-0">
                                 <div className="w-9 h-9 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
@@ -271,12 +276,38 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
                             </div>
                             <AppIcon name="arrow_forward" className="text-[18px] text-primary shrink-0" />
                         </button>
+
+                        {onOpenWhatsNew && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    onClose();
+                                    onOpenWhatsNew();
+                                }}
+                                className="w-full p-2.5 rounded-2xl bg-surface-container-low hover:bg-surface-container border border-border-subtle text-on-surface flex items-center justify-between gap-3 cursor-pointer transition-colors text-left"
+                            >
+                                <div className="flex items-center gap-2.5 min-w-0">
+                                    <div className="w-8 h-8 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                                        <AppIcon name="auto_awesome" className="text-[17px]" />
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold text-on-surface truncate">
+                                            What&apos;s New Highlights
+                                        </p>
+                                        <p className="text-[11px] text-on-surface-variant truncate">
+                                            View release summary &amp; 30s UI tour
+                                        </p>
+                                    </div>
+                                </div>
+                                <AppIcon name="chevron_right" className="text-[17px] text-on-surface-variant shrink-0" />
+                            </button>
+                        )}
                     </div>
 
                     {/* Per-Section List */}
                     <div className="space-y-1.5 pt-1">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-on-surface-variant font-mono px-1">
-                            Section Guides
+                        <p className="text-xs font-medium text-on-surface-variant px-1">
+                            Section guides
                         </p>
                         {TOUR_SECTIONS.map((sec) => {
                             const isCurrent = sec.id === currentSectionId;
@@ -301,7 +332,7 @@ export const TourGuideModal: React.FC<TourGuideModalProps> = ({
                                                     {sec.title}
                                                 </span>
                                                 {isCurrent && (
-                                                    <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-primary/15 text-primary font-bold">
+                                                    <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/15 text-primary font-semibold">
                                                         Current
                                                     </span>
                                                 )}

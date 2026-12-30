@@ -5,6 +5,7 @@ import {
     getStoredClaimedPerson,
 } from '../utils/deviceIdentity';
 import type {
+    AdminBroadcastSummary,
     NotifyPaymentSentPayload,
     NotifyPaymentSentResponse,
     PingCreditorPayload,
@@ -14,6 +15,8 @@ import type {
     PushSubscribeResponse,
     RemindParticipantPayload,
     RemindParticipantResponse,
+    SendAdminBroadcastPayload,
+    SendAdminBroadcastResponse,
     TestPushResponse,
     WebPushSubscriptionPayload,
 } from './types';
@@ -103,6 +106,7 @@ export async function notifyPaymentSentApi(
             amount: payload.amount,
             description: payload.description,
             requestedBy: payload.requestedBy,
+            ...(payload.settledCurrency ? { settledCurrency: payload.settledCurrency } : {}),
         }),
     });
 }
@@ -127,7 +131,32 @@ export async function pingCreditorApi(
             description: payload.description,
             requestedBy: payload.requestedBy,
             needsUpi: Boolean(payload.needsUpi),
+            ...(payload.settledCurrency ? { settledCurrency: payload.settledCurrency } : {}),
         }),
+    });
+}
+
+export async function getAdminBroadcastSummaryApi(params?: {
+    groupId?: string | null;
+    releaseVersion?: string;
+    excludeSelf?: boolean;
+}): Promise<AdminBroadcastSummary> {
+    const query = new URLSearchParams();
+    if (params?.groupId) query.set('groupId', params.groupId);
+    if (params?.releaseVersion) query.set('releaseVersion', params.releaseVersion);
+    if (params?.excludeSelf) query.set('excludeSelf', 'true');
+    const qs = query.toString();
+    return apiFetch<AdminBroadcastSummary>(
+        `/admin/notifications/broadcast${qs ? `?${qs}` : ''}`
+    );
+}
+
+export async function sendAdminBroadcastApi(
+    payload: SendAdminBroadcastPayload
+): Promise<SendAdminBroadcastResponse> {
+    return apiFetch<SendAdminBroadcastResponse>('/admin/notifications/broadcast', {
+        method: 'POST',
+        body: JSON.stringify(payload),
     });
 }
 

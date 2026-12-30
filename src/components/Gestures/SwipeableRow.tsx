@@ -141,14 +141,10 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
     const [isCollapsing, setIsCollapsing] = useState(false);
 
     // Animation Sanity & Idempotency: only animate genuinely new/unseen items
-    const isInitialEnterRef = useRef<boolean | null>(null);
-    if (isInitialEnterRef.current === null) {
-        isInitialEnterRef.current = shouldAnimateCard(id, animateEnter);
-    }
-    const [hasEntered, setHasEntered] = useState(!isInitialEnterRef.current);
+    const [hasEntered, setHasEntered] = useState(() => !shouldAnimateCard(id, animateEnter));
 
     useEffect(() => {
-        if (isInitialEnterRef.current && !hasEntered) {
+        if (!hasEntered) {
             const delayMs = typeof index === 'number' ? Math.min(index * 36, 250) : 0;
             const timer = setTimeout(() => {
                 setHasEntered(true);
@@ -167,7 +163,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const fullSwipeFiredRef = useRef(false);
     const rowRef = useRef<HTMLDivElement>(null);
-    const containerHeightRef = useRef<number | null>(null);
+    const [lockedHeight, setLockedHeight] = useState<number | null>(null);
 
     // Register with global listener to close when another row opens
     useEffect(() => {
@@ -214,7 +210,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
 
         // Capture initial height for collapse animation
         if (rowRef.current) {
-            containerHeightRef.current = rowRef.current.offsetHeight;
+            setLockedHeight(rowRef.current.offsetHeight);
         }
 
         // Start long-press timer if onLongPress provided and currently closed
@@ -439,8 +435,8 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
             style={{
                 maxHeight: isCollapsing
                     ? '0px'
-                    : containerHeightRef.current
-                    ? `${containerHeightRef.current}px`
+                    : lockedHeight
+                    ? `${lockedHeight}px`
                     : undefined,
                 opacity: isCollapsing ? 0 : undefined,
                 marginBottom: isCollapsing ? '0px' : undefined,
@@ -484,8 +480,8 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
                         aria-label="Delete item"
                         className={`flex flex-col items-center justify-center text-white cursor-pointer select-none overflow-hidden active:opacity-90 transition-colors duration-200 ${
                             isFullSwipeArmed
-                                ? 'bg-gradient-to-l from-red-600 via-rose-600 to-rose-700 shadow-md'
-                                : 'bg-gradient-to-l from-red-500 via-rose-500 to-rose-600 shadow-xs'
+                                ? 'bg-negative shadow-sm'
+                                : 'bg-negative/90 shadow-2xs'
                         }`}
                         style={{
                             width: morph.buttonWidth,
@@ -494,7 +490,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
                             marginRight: morph.marginRight,
                             transition: isDragging
                                 ? 'background-color 0.2s ease'
-                                : 'all 0.32s cubic-bezier(0.16, 1, 0.3, 1)',
+                                : 'width 0.28s cubic-bezier(0.22, 1, 0.36, 1), height 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-radius 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin-right 0.28s cubic-bezier(0.22, 1, 0.36, 1)',
                         }}
                     >
                         <div
@@ -511,7 +507,7 @@ export const SwipeableRow: React.FC<SwipeableRowProps> = ({
                         </div>
                         {!morph.isSpherical && (
                             <span
-                                className="leading-tight text-[10px] font-bold tracking-tight uppercase"
+                                className="leading-tight text-[11px] font-medium"
                                 style={{
                                     opacity: morph.labelOpacity,
                                     maxHeight: morph.labelOpacity > 0 ? '14px' : '0px',

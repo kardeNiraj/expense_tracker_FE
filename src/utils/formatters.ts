@@ -420,7 +420,7 @@ export function formatPurchaseTime(dateStr?: string): PurchaseTimeInfo {
         dateStr.includes(':') || dateStr.includes('T') || (d.getHours() !== 0 || d.getMinutes() !== 0 || d.getSeconds() !== 0);
 
     const time = hasTimeComponent
-        ? d.toLocaleTimeString('en-IN', {
+        ? d.toLocaleTimeString(undefined, {
               hour: 'numeric',
               minute: '2-digit',
               hour12: true,
@@ -431,7 +431,7 @@ export function formatPurchaseTime(dateStr?: string): PurchaseTimeInfo {
         ? 'Today'
         : isYesterday
         ? 'Yesterday'
-        : d.toLocaleDateString('en-IN', {
+        : d.toLocaleDateString(undefined, {
               day: 'numeric',
               month: 'short',
               year: d.getFullYear() !== now.getFullYear() ? 'numeric' : undefined,

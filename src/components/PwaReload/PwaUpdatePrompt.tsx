@@ -47,14 +47,14 @@ export const PwaUpdatePrompt: React.FC = () => {
 
     return (
         <div className="fixed top-3 inset-x-0 z-70 flex justify-center px-4 animate-in slide-in-from-top duration-300 pointer-events-auto">
-            <div className="bg-primary text-on-primary px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 border border-primary-container max-w-sm w-full justify-between">
+            <div className="bg-primary text-on-primary px-4 py-3 rounded-2xl shadow-lg flex items-center gap-3 border border-primary-dark max-w-sm w-full justify-between">
                 <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="w-8 h-8 rounded-full bg-white/20 flex items-center justify-center shrink-0">
-                        <AppIcon name="rocket_launch" className="text-[18px] text-white" />
+                    <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
+                        <AppIcon name="refresh" className="text-[18px] text-white" />
                     </div>
                     <div className="min-w-0 text-left">
-                        <div className="font-bold text-xs truncate">New Version Available!</div>
-                        <div className="text-[11px] text-on-primary/80 truncate">Tap to reload the latest code.</div>
+                        <div className="font-semibold text-xs truncate">SplitNest UI update ready</div>
+                        <div className="text-[11px] text-on-primary/80 truncate">Tap Reload to apply the refreshed layout</div>
                     </div>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">

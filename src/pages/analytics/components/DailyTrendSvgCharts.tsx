@@ -1,6 +1,7 @@
 import React, { useId } from 'react';
 import type { AnalyticsDailyPoint } from '../../../api/types';
 import { triggerHaptic } from '../../../utils/haptics';
+import { formatCurrency } from '../../../utils/formatters';
 import {
     DAILY_CHART_DIMENSIONS,
     type AxisTick,
@@ -15,6 +16,7 @@ interface DailyBarsSvgProps {
     activeDate: string | undefined;
     axisLabels: AxisTick[];
     onSelectDate: (date: string) => void;
+    nativeCurrency?: string;
 }
 
 export const DailyBarsSvg: React.FC<DailyBarsSvgProps> = ({
@@ -25,6 +27,7 @@ export const DailyBarsSvg: React.FC<DailyBarsSvgProps> = ({
     activeDate,
     axisLabels,
     onSelectDate,
+    nativeCurrency = 'INR',
 }) => {
     const innerW =
         DAILY_CHART_DIMENSIONS.width -
@@ -76,7 +79,7 @@ export const DailyBarsSvg: React.FC<DailyBarsSvgProps> = ({
                         textAnchor="end"
                         className="fill-tertiary text-[8px] font-mono font-semibold"
                     >
-                        Avg ₹{Math.round(avgDailySpend).toLocaleString('en-IN')}
+                        Avg {formatCurrency(Math.round(avgDailySpend), nativeCurrency)}
                     </text>
                 </g>
             )}

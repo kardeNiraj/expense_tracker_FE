@@ -94,6 +94,7 @@ export {
     AppTour,
     TourGuideModal,
 } from './Tour/AppTour.tsx';
+export { WhatsNewModal } from './Tour/WhatsNewModal.tsx';
 export {
     TOUR_SECTIONS,
     hasCompletedFullTour,
@@ -101,6 +102,18 @@ export {
     type TourSectionId,
     type TourSectionMeta,
 } from './Tour/tourSteps.ts';
+export {
+    WHATS_NEW_HIGHLIGHTS,
+    hasSeenRelease,
+    markReleaseSeen,
+    resolveLaunchExperience,
+    parseWhatsNewLaunchParams,
+    getReleaseSeenStorageKey,
+    type WhatsNewHighlight,
+    type LaunchExperienceParams,
+    type LaunchExperienceAction,
+    type WhatsNewLaunchParams,
+} from './Tour/whatsNewRelease.ts';
 export {
     AnimatedSheet,
 } from './Motion/MotionPrimitives.tsx';

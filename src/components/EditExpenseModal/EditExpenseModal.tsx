@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useCategories } from '../../api';
 import { useUpdateExpenseMutation } from '../../api/mutations';
 import { useExpense } from '../../context';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { DEFAULT_CATEGORIES } from '../../config';
 import { getCategoryMeta } from '../../utils/formatters';
 import { formatAmountInCurrency, getCurrencyMeta } from '../../utils/currencyUtils';
@@ -34,40 +35,37 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
     onClose,
     expense,
 }) => {
+    useBodyScrollLock(Boolean(isOpen && expense));
+    if (!isOpen || !expense) return null;
+    return <EditExpenseModalContent key={expense.id} onClose={onClose} expense={expense} />;
+};
+
+const EditExpenseModalContent: React.FC<{
+    onClose: () => void;
+    expense: EditExpenseItem;
+}> = ({ onClose, expense }) => {
     const { showToast, activePerson } = useExpense();
     const { data: rawCategories = [] } = useCategories();
     const categories = rawCategories.length > 0 ? rawCategories : DEFAULT_CATEGORIES;
     const updateMutation = useUpdateExpenseMutation();
 
-    const [amount, setAmount] = useState('');
-    const [description, setDescription] = useState('');
-    const [category, setCategory] = useState('');
-
-    const expCurr = (expense?.currency || expense?.nativeCurrency || 'INR').toUpperCase();
-    const nativeCurr = (expense?.nativeCurrency || 'INR').toUpperCase();
-    const lockedRate = Number(expense?.exchangeRate || 1);
+    const expCurr = (expense.currency || expense.nativeCurrency || 'INR').toUpperCase();
+    const nativeCurr = (expense.nativeCurrency || 'INR').toUpperCase();
+    const lockedRate = Number(expense.exchangeRate || 1);
     const isForeignCurrency =
         expCurr !== nativeCurr && Number.isFinite(lockedRate) && lockedRate > 0;
 
-    useEffect(() => {
-        if (expense) {
-            const curr = (expense.currency || expense.nativeCurrency || 'INR').toUpperCase();
-            const nCurr = (expense.nativeCurrency || 'INR').toUpperCase();
-            const r = Number(expense.exchangeRate || 1);
-            const isForeign = curr !== nCurr && Number.isFinite(r) && r > 0;
-            const initialAmt =
-                isForeign && expense.originalAmount && expense.originalAmount > 0
-                    ? expense.originalAmount
-                    : isForeign
-                      ? Math.round((expense.amount / r) * 100) / 100
-                      : expense.amount;
-            setAmount(String(initialAmt));
-            setDescription(expense.description);
-            setCategory(expense.category || 'Food & Dining');
-        }
-    }, [expense]);
-
-    if (!isOpen || !expense) return null;
+    const [amount, setAmount] = useState(() => {
+        const initialAmt =
+            isForeignCurrency && expense.originalAmount && expense.originalAmount > 0
+                ? expense.originalAmount
+                : isForeignCurrency
+                  ? Math.round((expense.amount / lockedRate) * 100) / 100
+                  : expense.amount;
+        return String(initialAmt);
+    });
+    const [description, setDescription] = useState(() => expense.description);
+    const [category, setCategory] = useState(() => expense.category || 'Food & Dining');
 
     const currMeta = getCurrencyMeta(expCurr);
     const numericEntered = parseFloat(amount);
@@ -122,9 +120,10 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
             triggerHaptic('success');
             showToast('Expense updated successfully', 'success');
             onClose();
-        } catch (err: any) {
+        } catch (err: unknown) {
             triggerHaptic('warning');
-            showToast(err?.message || 'Failed to update expense', 'error');
+            const message = err instanceof Error ? err.message : 'Failed to update expense';
+            showToast(message || 'Failed to update expense', 'error');
         }
     };
 
@@ -135,7 +134,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
         >
             <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full max-w-lg bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 space-y-5 animate-in slide-in-from-bottom duration-250 select-none max-h-[90vh] overflow-y-auto"
+                className="w-full max-w-lg bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl shadow-2xl p-6 space-y-5 animate-in slide-in-from-bottom duration-250 select-none max-h-[90vh] overflow-y-auto overscroll-contain"
             >
                 {/* Pull handle on mobile */}
                 <div className="w-10 h-1 rounded-full bg-outline-variant/50 mx-auto -mt-2 mb-1 sm:hidden" />
@@ -188,25 +187,25 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
 
                     {/* Description Input */}
                     <div>
-                        <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-1.5">
+                        <label className="block text-xs font-medium text-on-surface-variant mb-1.5">
                             Description
                         </label>
                         <input
                             type="text"
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
-                            placeholder="What was this expense for?"
+                            placeholder="Expense description"
                             required
-                            className="w-full h-12 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-sm font-semibold text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all"
+                            className="w-full h-11 px-3.5 rounded-xl bg-surface-canvas border border-border-strong text-sm font-medium text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors"
                         />
                     </div>
 
                     {/* Category Selector */}
                     <div>
-                        <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-wider mb-2">
+                        <label className="block text-xs font-medium text-on-surface-variant mb-2">
                             Category
                         </label>
-                        <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto p-1 rounded-xl bg-surface-container-low border border-outline-variant/20">
+                        <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto p-1.5 rounded-xl bg-surface-canvas border border-border-subtle">
                             {categories.map((catName) => {
                                 const isSelected = category === catName;
                                 const meta = getCategoryMeta(catName);
@@ -218,7 +217,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                                             triggerHaptic('light');
                                             setCategory(catName);
                                         }}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer ${
                                             isSelected
                                                 ? 'bg-primary text-on-primary shadow-xs font-bold'
                                                 : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
@@ -255,7 +254,7 @@ export const EditExpenseModal: React.FC<EditExpenseModalProps> = ({
                         <button
                             type="submit"
                             disabled={updateMutation.isPending}
-                            className="flex-1 h-12 rounded-xl bg-primary text-on-primary text-sm font-bold shadow-md hover:bg-primary-hover active:scale-[0.98] transition-all cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+                            className="flex-1 h-12 rounded-xl bg-primary text-on-primary text-sm font-bold shadow-xs hover:bg-primary-hover active:scale-[0.98] transition-[transform,colors] cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
                         >
                             {updateMutation.isPending ? (
                                 <>

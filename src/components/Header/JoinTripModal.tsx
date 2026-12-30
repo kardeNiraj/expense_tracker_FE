@@ -63,7 +63,7 @@ export const JoinTripModal: React.FC<JoinTripModalProps> = ({
             isOpen={isOpen}
             onClose={onClose}
             zIndexClass="z-60"
-            sheetClassName="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface"
+            sheetClassName="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface"
         >
                 {/* Mobile Handle Pill */}
                 <div className="w-12 h-1 bg-outline-variant/40 rounded-full mx-auto -mt-1 mb-2 sm:hidden" />
@@ -96,8 +96,8 @@ export const JoinTripModal: React.FC<JoinTripModalProps> = ({
                 {/* Quick Room Switcher Pills inside QR Modal when member of multiple rooms */}
                 {groups.length > 1 && (
                     <div className="space-y-1.5">
-                        <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-on-surface-variant block">
-                            Showing Invite For Room
+                        <span className="text-xs font-medium text-on-surface-variant block">
+                            Showing invite for room
                         </span>
                         <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
                             {groups.map((g) => {
@@ -191,10 +191,10 @@ export const JoinTripModal: React.FC<JoinTripModalProps> = ({
                             <button
                                 type="button"
                                 onClick={() => void handleCopy(joinUrl, 'link')}
-                                className="w-full h-10 px-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold text-xs flex items-center justify-center gap-2 border border-outline-variant/30 transition-all active:scale-[0.98] cursor-pointer"
+                                className="w-full h-10 px-3.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-semibold text-xs flex items-center justify-center gap-2 border border-outline-variant/30 transition-[transform,colors] active:scale-[0.98] cursor-pointer"
                             >
                                 <AppIcon name={copied === 'link' ? 'check' : 'content_copy'} className="text-[16px] text-primary" />
-                                <span>{copied === 'link' ? 'Invite Link Copied!' : 'Copy Invite Link'}</span>
+                                <span>{copied === 'link' ? 'Invite link copied' : 'Copy invite link'}</span>
                             </button>
                         </>
                     )}
@@ -206,7 +206,7 @@ export const JoinTripModal: React.FC<JoinTripModalProps> = ({
                             onClose();
                             setActiveTab('groups');
                         }}
-                        className="w-full h-10 px-3.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                        className="w-full h-10 px-3.5 rounded-xl bg-primary/10 hover:bg-primary/15 text-primary font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                     >
                         <AppIcon name="groups" className="text-[17px]" />
                         <span>Manage Room &amp; Revocable Links</span>

@@ -1,19 +1,21 @@
 import React, { useId, useMemo, useState } from 'react';
 import { AppIcon, DualAmount } from '../../../components';
 import type { AnalyticsTransaction } from '../../../api/types';
-import { formatPurchaseTime, getCategoryMeta } from '../../../utils/formatters';
+import { formatPurchaseTime, getCategoryMeta, formatCurrency } from '../../../utils/formatters';
 import { triggerHaptic } from '../../../utils/haptics';
 
 interface BreakdownLedgerCardProps {
     transactions: AnalyticsTransaction[];
     selectedCategory: string | null;
     onClearCategory: () => void;
+    nativeCurrency?: string;
 }
 
 export const BreakdownLedgerCard: React.FC<BreakdownLedgerCardProps> = ({
     transactions,
     selectedCategory,
     onClearCategory,
+    nativeCurrency = 'INR',
 }) => {
     const searchInputId = useId();
     const [searchQuery, setSearchQuery] = useState('');
@@ -71,7 +73,7 @@ export const BreakdownLedgerCard: React.FC<BreakdownLedgerCardProps> = ({
                             triggerHaptic('light');
                             onClearCategory();
                         }}
-                        className="px-2.5 py-1 rounded-full bg-status-settled-bg text-status-settled-text label-pill uppercase flex items-center gap-1 cursor-pointer shrink-0"
+                        className="px-2.5 py-1 rounded-full bg-status-settled-bg text-status-settled-text text-xs font-medium flex items-center gap-1 cursor-pointer shrink-0"
                     >
                         <span>{selectedCategory}</span>
                         <AppIcon name="close" className="text-[14px]" />
@@ -139,13 +141,13 @@ export const BreakdownLedgerCard: React.FC<BreakdownLedgerCardProps> = ({
                                                     {tx.category}
                                                 </span>
                                                 <span
-                                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-[0.05em] font-mono ${
+                                                    className={`px-2 py-0.5 rounded-full text-[11px] font-medium ${
                                                         tx.isSplit
                                                             ? 'bg-status-settled-bg text-status-settled-text'
                                                             : 'bg-status-awaiting-bg text-status-awaiting-text'
                                                     }`}
                                                 >
-                                                    {tx.isSplit ? 'Split Share' : 'Direct'}
+                                                    {tx.isSplit ? 'Split share' : 'Direct'}
                                                 </span>
                                             </div>
                                         </div>
@@ -162,7 +164,7 @@ export const BreakdownLedgerCard: React.FC<BreakdownLedgerCardProps> = ({
                                         />
                                         {tx.isSplit && tx.totalBill > tx.amount && (
                                             <span className="text-[11px] text-on-surface-variant font-mono tabular-nums">
-                                                of ₹{tx.totalBill.toLocaleString('en-IN')}
+                                                of {formatCurrency(tx.totalBill, tx.nativeCurrency || nativeCurrency)}
                                             </span>
                                         )}
                                     </div>
