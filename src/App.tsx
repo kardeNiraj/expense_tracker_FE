@@ -15,7 +15,12 @@ import {
     JoinRoomModal,
     AppTour,
     TourGuideModal,
+    WhatsNewModal,
     hasCompletedFullTour,
+    hasSeenRelease,
+    markReleaseSeen,
+    parseWhatsNewLaunchParams,
+    resolveLaunchExperience,
     PAGE_TRANSITION,
     AppBootSplash,
     AppShellSkeleton,
@@ -30,6 +35,7 @@ import {
 import { apiFetch, queryKeys } from './api';
 import Dashboard from './pages/home/index.tsx';
 import { ENV } from './config';
+import { APP_VERSION } from './config/appInfo';
 import { setupQueryCachePersistence } from './utils/idbQueryCache';
 import { processOfflineQueue } from './utils/offlineQueue';
 import { syncPersistentDeviceId } from './utils/deviceIdentity';
@@ -96,6 +102,9 @@ function MainApp() {
         activeTourSection,
         isTourGuideOpen,
         closeTourGuide,
+        isWhatsNewOpen,
+        openWhatsNewModal,
+        closeWhatsNewModal,
         startTour,
         finishTour,
     } = useExpense();
@@ -106,20 +115,72 @@ function MainApp() {
     const lastForegroundSyncRef = useRef(0);
     const autoTourTriggeredRef = useRef(false);
 
-    // Automatically launch the onboarding walkthrough once for newly joined users
+    // Launch either first-time onboarding OR the once-per-version What's New sheet for returning users
     useEffect(() => {
         if (autoTourTriggeredRef.current) return;
-        if (!isAuthenticated || !bootSyncDone || isAuthLoading || isDeviceBlocked) return;
-        if (groups.length === 0 && !activeGroup) return;
-        if (['admin', 'about', 'privacy', 'terms'].includes(activeTab)) return;
-        if (hasCompletedFullTour()) {
-            autoTourTriggeredRef.current = true;
+
+        const searchStr = typeof window !== 'undefined' ? window.location.search : '';
+        const deepLink = parseWhatsNewLaunchParams(searchStr);
+        const hasCompletedOnboarding = hasCompletedFullTour();
+        const hasSeenCurrentRelease = hasSeenRelease(APP_VERSION);
+        const action = resolveLaunchExperience({
+            isAuthenticated,
+            bootSyncDone,
+            isAuthLoading,
+            isDeviceBlocked,
+            hasRooms: groups.length > 0 || Boolean(activeGroup),
+            activeTab,
+            hasCompletedOnboarding,
+            hasSeenCurrentRelease,
+            hasWhatsNewDeepLink: deepLink.hasWhatsNewParam,
+            tourRun,
+            isTourGuideOpen,
+            isWhatsNewOpen,
+            hasPendingInvite: Boolean(pendingInviteCode),
+        });
+
+        if (action === 'none') {
+            if (
+                isAuthenticated &&
+                bootSyncDone &&
+                !isAuthLoading &&
+                !isDeviceBlocked &&
+                (groups.length > 0 || Boolean(activeGroup)) &&
+                hasCompletedOnboarding &&
+                hasSeenCurrentRelease &&
+                !deepLink.hasWhatsNewParam
+            ) {
+                autoTourTriggeredRef.current = true;
+            }
             return;
         }
+
         autoTourTriggeredRef.current = true;
-        const timerId = window.setTimeout(() => {
-            startTour('full');
-        }, 700);
+        if (deepLink.hasWhatsNewParam && typeof window !== 'undefined') {
+            if (deepLink.requestedGroupId) {
+                setActiveGroupId(deepLink.requestedGroupId);
+            }
+            const cleanUrl = new URL(window.location.href);
+            cleanUrl.searchParams.delete('whatsNew');
+            cleanUrl.searchParams.delete('version');
+            window.history.replaceState(
+                {},
+                '',
+                cleanUrl.pathname +
+                    (cleanUrl.searchParams.toString() ? `?${cleanUrl.searchParams.toString()}` : '')
+            );
+        }
+
+        const timerId = window.setTimeout(
+            () => {
+                if (action === 'full_tour') {
+                    startTour('full');
+                } else {
+                    openWhatsNewModal();
+                }
+            },
+            action === 'full_tour' ? 700 : 550
+        );
         return () => window.clearTimeout(timerId);
     }, [
         activeGroup,
@@ -129,7 +190,13 @@ function MainApp() {
         isAuthLoading,
         isAuthenticated,
         isDeviceBlocked,
+        isTourGuideOpen,
+        isWhatsNewOpen,
+        openWhatsNewModal,
+        pendingInviteCode,
+        setActiveGroupId,
         startTour,
+        tourRun,
     ]);
 
     // Automatically check SW updates + fetch fresh data on cold start,
@@ -235,6 +302,7 @@ function MainApp() {
                       type?: string;
                       url?: string;
                       splitId?: string | null;
+                      notificationType?: string | null;
                   }
                 | undefined;
 
@@ -247,13 +315,33 @@ function MainApp() {
                     if (urlGroupId) {
                         setActiveGroupId(urlGroupId);
                     }
-                    setActiveTab(getTabFromPathname(parsed.pathname));
+                    const whatsNewParams = parseWhatsNewLaunchParams(parsed.search);
+                    const isWhatsNewPush =
+                        msg.notificationType === 'RELEASE_ANNOUNCEMENT' ||
+                        whatsNewParams.hasWhatsNewParam;
+
+                    if (isWhatsNewPush) {
+                        parsed.searchParams.delete('whatsNew');
+                        parsed.searchParams.delete('version');
+                        setActiveTab('dashboard');
+                        if (!isDeviceBlocked && hasCompletedFullTour()) {
+                            openWhatsNewModal();
+                        }
+                    } else {
+                        setActiveTab(getTabFromPathname(parsed.pathname));
+                    }
+
                     const urlSplitId = parsed.searchParams.get('splitId');
                     const targetSplitId = msg.splitId || urlSplitId || null;
                     if (targetSplitId) {
                         setFocusedSplitId(targetSplitId);
                     }
-                    window.history.pushState({}, '', parsed.pathname + parsed.search);
+                    const nextSearch = parsed.searchParams.toString();
+                    window.history.pushState(
+                        {},
+                        '',
+                        parsed.pathname + (nextSearch ? `?${nextSearch}` : '')
+                    );
                     window.dispatchEvent(new Event('popstate'));
                 } catch {
                     if (msg.splitId) {
@@ -288,7 +376,15 @@ function MainApp() {
         return () => {
             navigator.serviceWorker.removeEventListener('message', handleSwMessage);
         };
-    }, [claimedPerson, queryClient, setActiveGroupId, setActiveTab, setFocusedSplitId]);
+    }, [
+        claimedPerson,
+        isDeviceBlocked,
+        openWhatsNewModal,
+        queryClient,
+        setActiveGroupId,
+        setActiveTab,
+        setFocusedSplitId,
+    ]);
 
     const handleGlobalRefresh = async () => {
         try {
@@ -348,7 +444,7 @@ function MainApp() {
         return (
             <div className="min-h-screen w-full bg-surface text-on-surface flex flex-col relative font-sans">
                 <PwaUpdatePrompt />
-                <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 pb-12 relative">
+                <main className="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-12 relative">
                     <Suspense fallback={<ClaimIdentitySkeleton />}>
                         <AboutPage />
                     </Suspense>
@@ -362,7 +458,7 @@ function MainApp() {
         return (
             <div className="min-h-screen w-full bg-surface text-on-surface flex flex-col relative font-sans">
                 <PwaUpdatePrompt />
-                <main className="flex-1 w-full max-w-2xl mx-auto px-4 pt-4 pb-12 relative">
+                <main className="flex-1 w-full max-w-md mx-auto px-4 pt-4 pb-12 relative">
                     <Suspense fallback={<ClaimIdentitySkeleton />}>
                         <LegalPage initialMode={activeTab === 'terms' ? 'terms' : 'privacy'} />
                     </Suspense>
@@ -465,7 +561,7 @@ function MainApp() {
                                         {activeGroup?.leftAt
                                             ? `• Snapshot up to ${new Date(
                                                   activeGroup.leftAt
-                                              ).toLocaleDateString('en-IN', {
+                                              ).toLocaleDateString(undefined, {
                                                   day: 'numeric',
                                                   month: 'short',
                                               })}`
@@ -561,6 +657,19 @@ function MainApp() {
                 activeTab={activeTab}
                 onClose={closeTourGuide}
                 onStartSectionTour={startTour}
+                onOpenWhatsNew={openWhatsNewModal}
+            />
+            <WhatsNewModal
+                isOpen={isWhatsNewOpen}
+                onDismiss={() => {
+                    markReleaseSeen(APP_VERSION);
+                    closeWhatsNewModal();
+                }}
+                onStartWhatsNewTour={() => {
+                    markReleaseSeen(APP_VERSION);
+                    closeWhatsNewModal();
+                    startTour('whats_new');
+                }}
             />
         </div>
     );

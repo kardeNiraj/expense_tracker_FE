@@ -29,6 +29,7 @@ import {
     detectGpsCountry,
     detectTimezoneCountryOffline,
     formatAmountInCurrency,
+    getCurrencyMeta,
     getLocationConsent,
     loadGpsCountryCache,
     normalizeCurrency,
@@ -239,22 +240,29 @@ export function AddPage() {
 
     useEffect(() => {
         if (!addIntent) return;
-        if (addIntent === 'group') {
-            setMode('split');
-        } else if (addIntent === 'single') {
-            setMode('expense');
-        } else if (addIntent === 'lend') {
-            setMode('lend');
-        } else if (addIntent === 'voice') {
-            setAutoStartVoice(true);
-        } else if (addIntent === 'scan') {
-            if (isOnline) {
-                setShowReceiptSplitter(true);
-            } else {
-                showToast('Receipt photo OCR requires an internet connection', 'cloud_off');
+        let cancelled = false;
+        queueMicrotask(() => {
+            if (cancelled) return;
+            if (addIntent === 'group') {
+                setMode('split');
+            } else if (addIntent === 'single') {
+                setMode('expense');
+            } else if (addIntent === 'lend') {
+                setMode('lend');
+            } else if (addIntent === 'voice') {
+                setAutoStartVoice(true);
+            } else if (addIntent === 'scan') {
+                if (isOnline) {
+                    setShowReceiptSplitter(true);
+                } else {
+                    showToast('Receipt photo OCR requires an internet connection', 'cloud_off');
+                }
             }
-        }
-        consumeAddIntent();
+            consumeAddIntent();
+        });
+        return () => {
+            cancelled = true;
+        };
     }, [addIntent, consumeAddIntent, isOnline, showToast]);
 
     const addExpenseMutation = useAddExpenseMutation();
@@ -547,7 +555,10 @@ export function AddPage() {
         }
         const amt = parseFloat(loanAmount);
         if (isNaN(amt) || amt <= 0) {
-            showToast('Enter a valid amount greater than ₹0', 'warning');
+            showToast(
+                `Enter a valid amount greater than ${formatAmountInCurrency(0, activeCurrency)}`,
+                'warning'
+            );
             return;
         }
         if (!loanCounterparty.trim() || loanCounterparty.trim().length < 2) {
@@ -744,8 +755,8 @@ export function AddPage() {
 
             {/* Smart Fast Input: Voice Logging & Camera Receipt Splitter */}
             <div data-tour="add-smart-fill" className="flex items-center justify-between flex-wrap gap-2 px-1 py-0.5">
-                <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                    Smart Fill
+                <span className="text-xs font-medium text-on-surface-variant">
+                    Smart fill
                 </span>
                 <div className="flex items-center flex-wrap gap-1.5">
                     <button
@@ -774,6 +785,7 @@ export function AddPage() {
                         detectCategory={(desc) => detectCategory(desc, categories, learnedCategoryKeywords)}
                         onExpenseParsed={handleVoiceParsed}
                         onToast={showToast}
+                        currencyCode={activeCurrency}
                         autoStart={autoStartVoice}
                         onAutoStartConsumed={() => setAutoStartVoice(false)}
                     />
@@ -781,6 +793,7 @@ export function AddPage() {
             </div>
 
             {/* Auto-Detected Country & Currency Bar */}
+            <div data-tour="add-currency-bar">
             <TravelCurrencyBar
                 selectedCurrency={activeCurrency}
                 nativeCurrency={nativeCurrency}
@@ -826,6 +839,7 @@ export function AddPage() {
                 }}
                 onChangeExchangeRate={(rate) => setManualExchangeRate(rate)}
             />
+            </div>
 
             {/* MODE 1: Group Split Form */}
             {mode === 'split' && (
@@ -882,7 +896,7 @@ export function AddPage() {
                                         setIsSplitCategoryManual(true);
                                         setSplitCategory(cat);
                                     }}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
                                         activeSplitCategory === cat
                                             ? 'bg-primary text-on-primary border-primary shadow-2xs'
                                             : 'bg-surface-container-low text-on-surface-variant border-outline-variant/20 hover:bg-surface-container'
@@ -915,7 +929,7 @@ export function AddPage() {
                                             triggerHaptic('light');
                                             setSplitPaidBy(person);
                                         }}
-                                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+                                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border ${
                                             activeSplitPaidBy === person
                                                 ? 'bg-primary text-on-primary border-primary shadow-2xs'
                                                 : 'bg-surface-container-low text-on-surface border-outline-variant/20 hover:bg-surface-container'
@@ -939,8 +953,8 @@ export function AddPage() {
                     {/* Participants & Split Distribution Mode */}
                     <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-on-surface uppercase tracking-wider font-mono truncate min-w-0">
-                                Split Between ({activeParticipants.length} people)
+                            <span className="text-xs font-semibold text-on-surface truncate min-w-0">
+                                Split between ({activeParticipants.length} people)
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
                                 <button
@@ -1051,7 +1065,7 @@ export function AddPage() {
                                     return (
                                         <div
                                             key={person}
-                                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
                                                 isExcluded
                                                     ? 'bg-surface-container-low/50 border-outline-variant/20 opacity-60'
                                                     : 'bg-surface-container-low border-outline-variant/30'
@@ -1132,7 +1146,7 @@ export function AddPage() {
                                     min="1"
                                     value={contributionAmt}
                                     onChange={(e) => setContributionAmt(e.target.value)}
-                                    placeholder="Amount (₹)"
+                                    placeholder={`Amount (${getCurrencyMeta(activeCurrency).symbol})`}
                                     className="h-10 px-3 rounded-xl bg-surface-container-low text-xs font-mono font-bold text-on-surface border border-outline-variant/20"
                                 />
                             </div>
@@ -1156,7 +1170,7 @@ export function AddPage() {
                     <button
                         type="submit"
                         disabled={addSplitMutation.isPending}
-                        className="w-full h-12 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-md hover:bg-primary-container active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full h-12 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-xs hover:bg-primary-container active:scale-[0.99] transition-[transform,colors] flex items-center justify-center gap-2 cursor-pointer"
                     >
                         <AppIcon name="call_split" className="text-[20px]" />
                         <span>
@@ -1215,7 +1229,7 @@ export function AddPage() {
                                         setIsExpenseCategoryManual(true);
                                         setExpenseCategory(cat);
                                     }}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer border ${
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer border ${
                                         activeExpenseCategory === cat
                                             ? 'bg-primary text-on-primary border-primary shadow-2xs'
                                             : 'bg-surface-container-low text-on-surface-variant border-outline-variant/20 hover:bg-surface-container'
@@ -1248,7 +1262,7 @@ export function AddPage() {
                                             triggerHaptic('light');
                                             setExpensePayee(person);
                                         }}
-                                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border ${
+                                        className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors cursor-pointer border ${
                                             activeExpensePayee === person
                                                 ? 'bg-primary text-on-primary border-primary shadow-2xs'
                                                 : 'bg-surface-container-low text-on-surface border-outline-variant/20 hover:bg-surface-container'
@@ -1273,7 +1287,7 @@ export function AddPage() {
                     <button
                         type="submit"
                         disabled={addExpenseMutation.isPending}
-                        className="w-full h-12 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-md hover:bg-primary-container active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        className="w-full h-12 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-xs hover:bg-primary-container active:scale-[0.99] transition-[transform,colors] flex items-center justify-center gap-2 cursor-pointer"
                     >
                         <AppIcon name="add_circle" className="text-[20px]" />
                         <span>
@@ -1288,8 +1302,8 @@ export function AddPage() {
                 <form onSubmit={handleLoanSubmit} className="space-y-4">
                     <div className="bg-surface-container-lowest rounded-2xl p-4 shadow-xs border border-outline-variant/30 space-y-3">
                         <div className="flex items-center justify-between gap-2">
-                            <span className="text-[11px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                                Personal Tracker (Across Rooms)
+                            <span className="text-xs font-medium text-on-surface-variant">
+                                Personal tracker (across rooms)
                             </span>
                             <button
                                 type="button"
@@ -1432,7 +1446,7 @@ export function AddPage() {
                     <button
                         type="submit"
                         disabled={!isOnline || createLoanMutation.isPending}
-                        className="w-full h-12 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-md hover:bg-primary-container active:scale-[0.99] transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full h-12 rounded-xl bg-primary text-on-primary font-semibold text-sm shadow-xs hover:bg-primary-container active:scale-[0.99] transition-[transform,colors] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <AppIcon name="handshake" className="text-[20px]" />
                         <span>
@@ -1451,6 +1465,7 @@ export function AddPage() {
                 onClose={() => setShowReceiptSplitter(false)}
                 people={people}
                 activePerson={activePerson}
+                currencyCode={activeCurrency}
                 onApplySplit={handleApplyReceiptSplit}
                 onToast={showToast}
             />

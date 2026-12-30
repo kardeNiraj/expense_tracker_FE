@@ -1,12 +1,16 @@
 import type { Split } from '../api/types';
 import type { PersonalPairwiseBalancesResult } from './pairwiseNetting';
 import { triggerHaptic } from './haptics';
+import { formatCurrency } from './formatters';
 
 export interface ExportTransactionItem {
     id: string;
     description: string;
     category: string;
     amount: number;
+    originalAmount?: number;
+    currency?: string;
+    nativeCurrency?: string;
     timestamp?: string;
     type?: 'PERSONAL' | 'SPLIT' | string;
     paidBy?: string;
@@ -19,6 +23,7 @@ export interface LedgerExportOptions {
     items: ExportTransactionItem[];
     activeSplits?: Split[];
     pairwiseBalances?: PersonalPairwiseBalancesResult | null;
+    nativeCurrency?: string;
 }
 
 /**
@@ -95,7 +100,12 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 /**
  * Generates and downloads an RFC-4180 CSV ledger of transactions.
  */
-export function exportToCsv({ roomName, activePerson, items }: LedgerExportOptions): void {
+export function exportToCsv({
+    roomName,
+    activePerson,
+    items,
+    nativeCurrency = 'INR',
+}: LedgerExportOptions): void {
     triggerHaptic('medium');
     const headers = [
         'Date & Time',
@@ -103,19 +113,28 @@ export function exportToCsv({ roomName, activePerson, items }: LedgerExportOptio
         'Description',
         'Category',
         'Paid By',
-        'Total Bill (INR)',
-        'Your Share (INR)',
+        'Logged Currency',
+        'Original Amount',
+        `Total Bill (${nativeCurrency})`,
+        `Your Share (${nativeCurrency})`,
     ];
 
-    const rows = items.map((item) => [
-        escapeCsv(item.timestamp || ''),
-        escapeCsv(item.type === 'SPLIT' ? 'Group Split' : 'Personal Direct'),
-        escapeCsv(item.description),
-        escapeCsv(item.category || 'General'),
-        escapeCsv(item.paidBy || activePerson),
-        escapeCsv(item.totalBill !== undefined ? item.totalBill : item.amount),
-        escapeCsv(item.amount),
-    ]);
+    const rows = items.map((item) => {
+        const loggedCurr = item.currency || item.nativeCurrency || nativeCurrency;
+        const origAmt =
+            item.originalAmount !== undefined ? item.originalAmount : item.amount;
+        return [
+            escapeCsv(item.timestamp || ''),
+            escapeCsv(item.type === 'SPLIT' ? 'Group Split' : 'Personal Direct'),
+            escapeCsv(item.description),
+            escapeCsv(item.category || 'General'),
+            escapeCsv(item.paidBy || activePerson),
+            escapeCsv(loggedCurr),
+            escapeCsv(origAmt),
+            escapeCsv(item.totalBill !== undefined ? item.totalBill : item.amount),
+            escapeCsv(item.amount),
+        ];
+    });
 
     const csvContent = ['\uFEFF' + headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -360,12 +379,13 @@ export function exportToPdf({
     items,
     activeSplits = [],
     pairwiseBalances,
+    nativeCurrency = 'INR',
 }: LedgerExportOptions): void {
     triggerHaptic('medium');
 
     const totalPersonalSpend = items.reduce((sum, item) => sum + item.amount, 0);
     const totalGroupSpend = activeSplits.reduce((sum, split) => sum + (split.totalAmount || 0), 0);
-    const dateFormatted = new Intl.DateTimeFormat('en-IN', {
+    const dateFormatted = new Intl.DateTimeFormat(undefined, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -453,26 +473,27 @@ export function exportToPdf({
         const gap = 18;
         const cardW = (PDF_CONTENT_W - gap * 3) / 4;
         const cardH = 92;
+        const pdfCurr = nativeCurrency;
 
         const cards = [
             {
                 label: 'YOUR TOTAL SPEND',
-                value: `₹${Math.round(totalPersonalSpend).toLocaleString('en-IN')}`,
+                value: formatCurrency(Math.round(totalPersonalSpend), pdfCurr),
                 color: '#0f172a',
             },
             {
                 label: 'TOTAL GROUP SPEND',
-                value: `₹${Math.round(totalGroupSpend).toLocaleString('en-IN')}`,
+                value: formatCurrency(Math.round(totalGroupSpend), pdfCurr),
                 color: '#0f172a',
             },
             {
                 label: 'YOU OWE OTHERS',
-                value: `₹${Math.round(pairwiseBalances?.totalYouOwe || 0).toLocaleString('en-IN')}`,
+                value: formatCurrency(Math.round(pairwiseBalances?.totalYouOwe || 0), pdfCurr),
                 color: '#e11d48',
             },
             {
                 label: 'NET STANDING',
-                value: `${netBalance >= 0 ? '+' : ''}₹${Math.round(netBalance).toLocaleString('en-IN')}`,
+                value: `${netBalance >= 0 ? '+' : '-'}${formatCurrency(Math.round(Math.abs(netBalance)), pdfCurr)}`,
                 color: netBalance >= 0 ? '#059669' : '#e11d48',
             },
         ];
@@ -529,7 +550,11 @@ export function exportToPdf({
                 current.ctx.fillText(`• Pay ${p.to}`, PDF_MARGIN_X + 32, sy);
                 current.ctx.textAlign = 'right';
                 current.ctx.font = `700 16px ${PDF_FONT_MONO}`;
-                current.ctx.fillText(`₹${p.netAmount.toLocaleString('en-IN')}`, PDF_MARGIN_X + PDF_CONTENT_W - 22, sy);
+                current.ctx.fillText(
+                    formatCurrency(p.netAmount, nativeCurrency),
+                    PDF_MARGIN_X + PDF_CONTENT_W - 22,
+                    sy
+                );
                 current.ctx.textAlign = 'left';
                 sy += rowH;
             }
@@ -547,7 +572,11 @@ export function exportToPdf({
                 current.ctx.fillText(`• ${r.from} pays you`, PDF_MARGIN_X + 32, sy);
                 current.ctx.textAlign = 'right';
                 current.ctx.font = `700 16px ${PDF_FONT_MONO}`;
-                current.ctx.fillText(`₹${r.netAmount.toLocaleString('en-IN')}`, PDF_MARGIN_X + PDF_CONTENT_W - 22, sy);
+                current.ctx.fillText(
+                    formatCurrency(r.netAmount, nativeCurrency),
+                    PDF_MARGIN_X + PDF_CONTENT_W - 22,
+                    sy
+                );
                 current.ctx.textAlign = 'left';
                 sy += rowH;
             }
@@ -657,7 +686,7 @@ export function exportToPdf({
                 ctx.font = `700 17px ${PDF_FONT_MONO}`;
                 ctx.textAlign = 'right';
                 ctx.fillText(
-                    `₹${Math.round(it.amount).toLocaleString('en-IN')}`,
+                    formatCurrency(Math.round(it.amount), it.nativeCurrency || nativeCurrency),
                     PDF_MARGIN_X + PDF_CONTENT_W - 16,
                     cellTop
                 );

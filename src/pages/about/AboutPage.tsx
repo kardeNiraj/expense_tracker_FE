@@ -4,9 +4,11 @@ import { AppIcon } from '../../components';
 import { pushTabPath } from '../../context/expenseStorage';
 import { triggerHaptic } from '../../utils/haptics';
 import { APP_BUILD_DATE, APP_VERSION } from '../../config/appInfo';
+import { getCurrencyMeta } from '../../utils/currencyUtils';
 
 export const AboutPage: React.FC = () => {
-    const { setActiveTab, currentDeviceId, showToast } = useExpense();
+    const { setActiveTab, currentDeviceId, showToast, user } = useExpense();
+    const nativeMeta = getCurrencyMeta(user?.nativeCurrency || 'INR');
 
     const isStandalone =
         typeof window !== 'undefined' &&
@@ -44,7 +46,7 @@ export const AboutPage: React.FC = () => {
         { label: 'Runtime Mode', value: isStandalone ? 'Installed PWA' : 'Web Browser' },
         { label: 'Connectivity', value: isOnline ? 'Online · Synced' : 'Offline Mode' },
         { label: 'Device ID', value: shortDeviceId, mono: true },
-        { label: 'Default Currency', value: 'INR (₹)' },
+        { label: 'Native Currency', value: `${nativeMeta.code} (${nativeMeta.symbol})` },
     ];
 
     const capabilities: { icon: string; title: string; desc: string }[] = [
@@ -71,7 +73,7 @@ export const AboutPage: React.FC = () => {
     ];
 
     return (
-        <div className="w-full max-w-2xl mx-auto px-4 pt-4 pb-20 text-on-surface space-y-5">
+        <div className="w-full pb-8 text-on-surface space-y-5">
             {/* Top Bar */}
             <div className="flex items-center justify-between gap-3">
                 <button
@@ -84,7 +86,7 @@ export const AboutPage: React.FC = () => {
                     <span>Back</span>
                 </button>
 
-                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-mono font-bold tracking-wide uppercase">
+                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-primary/10 text-primary text-xs font-medium">
                     <AppIcon name="info" className="text-[13px]" />
                     <span>About SplitNest</span>
                 </span>
@@ -180,8 +182,8 @@ export const AboutPage: React.FC = () => {
             <section className="bg-surface-card border border-border-subtle rounded-2xl p-4 space-y-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)]">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div>
-                        <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant block">
-                            Built &amp; Maintained By
+                        <span className="text-xs font-medium text-on-surface-variant block">
+                            Built &amp; maintained by
                         </span>
                         <span className="text-sm font-bold text-on-surface">
                             Niraj Karde
@@ -189,7 +191,7 @@ export const AboutPage: React.FC = () => {
                     </div>
                     <a
                         href="mailto:nirajkarde01@gmail.com"
-                        className="h-8.5 px-3 rounded-xl bg-primary text-on-primary text-xs font-bold inline-flex items-center gap-1.5 hover:bg-primary-dark transition-colors"
+                        className="h-9 px-3 rounded-xl bg-primary text-on-primary text-xs font-bold inline-flex items-center gap-1.5 hover:bg-primary-dark transition-colors"
                     >
                         <AppIcon name="mail" className="text-[15px]" />
                         <span>Support &amp; Feedback</span>

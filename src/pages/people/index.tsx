@@ -3,6 +3,7 @@ import { useExpense } from '../../context';
 import { usePeopleDetails, useUpdateUpiMutation, usePeople } from '../../api';
 import { AppIcon, Avatar, PeopleSkeleton, SpendHistoryModal } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import type { PersonDetail } from '../../api/types';
 import type { ParsedUpiQr } from '../../utils/qr';
 
@@ -16,6 +17,7 @@ export function PeoplePage() {
     const updateUpiMutation = useUpdateUpiMutation();
 
     const [editingPerson, setEditingPerson] = useState<PersonDetail | null>(null);
+    useBodyScrollLock(Boolean(editingPerson));
     const [upiInput, setUpiInput] = useState('');
     const [showUpiScanner, setShowUpiScanner] = useState(false);
     const [selectedPersonForSpend, setSelectedPersonForSpend] = useState<string | null>(null);
@@ -77,7 +79,7 @@ export function PeoplePage() {
                 <PeopleSkeleton />
             ) : (
                 <div className="space-y-3">
-                    {peopleDetails.map((person) => {
+                    {peopleDetails.map((person, index) => {
                         const isCurrent = person.name === activePerson;
                         const isOwner = claimedPerson
                             ? person.name.toLowerCase() === claimedPerson.toLowerCase()
@@ -94,6 +96,7 @@ export function PeoplePage() {
                         return (
                             <div
                                 key={person.name}
+                                data-tour={index === 0 ? 'people-first-card' : undefined}
                                 onClick={handleCardClick}
                                 role={person.upiId ? 'button' : undefined}
                                 tabIndex={person.upiId ? 0 : undefined}
@@ -103,7 +106,7 @@ export function PeoplePage() {
                                         handleCopy(person.upiId);
                                     }
                                 }}
-                                className={`bg-surface-container-lowest p-4 rounded-2xl shadow-xs border transition-all ${
+                                className={`bg-surface-container-lowest p-4 rounded-2xl shadow-2xs border transition-colors ${
                                     person.upiId
                                         ? 'cursor-pointer hover:border-outline-variant/60 active:scale-[0.99]'
                                         : ''

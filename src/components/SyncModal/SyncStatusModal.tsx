@@ -12,6 +12,7 @@ import type {
 import type { QueuedItem, QueuedGroup } from '../../utils/offlineQueue';
 import { AppIcon } from '../Icon/AppIcon';
 import { AnimatedSheet } from '../Motion/MotionPrimitives';
+import { formatCurrency } from '../../utils/formatters';
 
 export interface SyncStatusModalProps {
     isOpen: boolean;
@@ -41,7 +42,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                 const p = item.payload as AddSplitPayload;
                 return {
                     title: `Create Split: ${p.description || 'Split'}`,
-                    subtitle: `₹${p.amount} • Paid by ${p.paidBy} (${p.participants?.length || 0} people)`,
+                    subtitle: `${formatCurrency(p.amount, p.currency || p.nativeCurrency || 'INR')} • Paid by ${p.paidBy} (${p.participants?.length || 0} people)`,
                     icon: 'call_split',
                 };
             }
@@ -56,7 +57,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
             case 'ADD_CONTRIBUTION': {
                 const p = item.payload as AddContributionPayload;
                 return {
-                    title: `Contribution: ₹${p.amount} by ${p.person}`,
+                    title: `Contribution: ${formatCurrency(p.amount, 'INR')} by ${p.person}`,
                     subtitle: 'Upfront payment added to split',
                     icon: 'payments',
                 };
@@ -65,7 +66,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                 const p = item.payload as AddExpensePayload;
                 return {
                     title: `Personal Expense: ${p.description || 'Expense'}`,
-                    subtitle: `₹${p.amount} • ${p.category} • ${p.payee}`,
+                    subtitle: `${formatCurrency(p.amount, p.currency || p.nativeCurrency || 'INR')} • ${p.category} • ${p.payee}`,
                     icon: 'receipt_long',
                 };
             }
@@ -89,7 +90,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                 const p = item.payload as UpdateSplitPayload;
                 return {
                     title: `Update Split: ${p.description || p.splitId}`,
-                    subtitle: `Amount: ₹${p.amount || 0} • ${p.category || 'Split'}`,
+                    subtitle: `Amount: ${formatCurrency(p.amount || 0, p.currency || p.nativeCurrency || 'INR')} • ${p.category || 'Split'}`,
                     icon: 'edit',
                 };
             }
@@ -114,8 +115,8 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
 
         if (group.status === 'BACKOFF') {
             return (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30">
-                    <AppIcon name="timer" className="text-[13px] animate-pulse" />
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-surface-card-subtle text-on-surface border border-border-strong">
+                    <AppIcon name="timer" className="text-[13px]" />
                     <span>Retrying in {group.backoffSecondsRemaining}s</span>
                 </span>
             );
@@ -158,7 +159,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                             <h2 className="text-base font-bold text-on-surface flex items-center gap-2">
                                 <span>Sync Operations</span>
                                 {pendingCount > 0 && (
-                                    <span className="px-2 py-0.2 rounded-full text-[10px] font-mono font-bold bg-primary-fixed text-on-primary-fixed">
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-primary-fixed text-on-primary-fixed">
                                         {pendingCount}
                                     </span>
                                 )}
@@ -226,7 +227,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                             <button
                                 type="button"
                                 onClick={() => syncNow()}
-                                className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-bold shadow-xs active:scale-95 transition-all cursor-pointer"
+                                className="px-3 py-1.5 rounded-lg bg-primary text-on-primary text-xs font-bold shadow-2xs active:scale-95 transition-[transform,colors] cursor-pointer"
                             >
                                 Sync Now
                             </button>
@@ -262,7 +263,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                         groups.map((group) => (
                             <div
                                 key={group.groupId}
-                                className="rounded-2xl border border-outline-variant/30 bg-surface-container-low p-3.5 space-y-3 transition-all"
+                                className="rounded-2xl border border-outline-variant/30 bg-surface-container-low p-3.5 space-y-3 transition-colors"
                             >
                                 {/* Group Header */}
                                 <div className="flex items-start justify-between gap-2">
@@ -284,7 +285,12 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                                                 </h4>
                                                 {group.amount !== undefined && (
                                                     <span className="text-xs font-mono font-bold text-primary">
-                                                        ₹{group.amount.toLocaleString('en-IN')}
+                                                        {formatCurrency(
+                                                            group.amount,
+                                                            (group.items[0]?.payload as { currency?: string; nativeCurrency?: string } | undefined)?.currency ||
+                                                                (group.items[0]?.payload as { nativeCurrency?: string } | undefined)?.nativeCurrency ||
+                                                                'INR'
+                                                        )}
                                                     </span>
                                                 )}
                                             </div>
@@ -311,8 +317,8 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
 
                                 {/* Ordered List of Operations in this group */}
                                 <div className="space-y-1.5 pl-2 border-l-2 border-primary/20 pt-1">
-                                    <div className="text-[10px] font-mono uppercase font-bold tracking-wider text-on-surface-variant/70 mb-1">
-                                        Order of Operations (FIFO):
+                                    <div className="text-[11px] font-medium text-on-surface-variant mb-1">
+                                        Order of operations (FIFO):
                                     </div>
                                     {group.items.map((item, idx) => {
                                         const details = formatMutationName(item);
@@ -460,7 +466,7 @@ export const SyncStatusModal: React.FC<SyncStatusModalProps> = ({ isOpen, onClos
                             type="button"
                             onClick={() => syncNow()}
                             disabled={!isOnline || isSyncing || pendingCount === 0}
-                            className="h-10 flex-1 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                            className="h-10 flex-1 rounded-xl bg-primary hover:bg-primary-hover text-on-primary text-xs font-bold transition-colors shadow-2xs flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                         >
                             <AppIcon
                                 name={!isOnline ? 'cloud_off' : isSyncing ? 'sync' : 'cloud_upload'}

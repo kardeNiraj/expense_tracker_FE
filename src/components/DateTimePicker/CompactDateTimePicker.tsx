@@ -29,7 +29,7 @@ function formatDateLabel(datePart: string): string {
     const yesterday = new Date(today);
     yesterday.setDate(today.getDate() - 1);
 
-    const shortDate = target.toLocaleDateString('en-IN', {
+    const shortDate = target.toLocaleDateString(undefined, {
         day: 'numeric',
         month: 'short',
         ...(y !== now.getFullYear() ? { year: '2-digit' } : {}),
@@ -37,7 +37,7 @@ function formatDateLabel(datePart: string): string {
 
     if (target.getTime() === today.getTime()) return `Today, ${shortDate}`;
     if (target.getTime() === yesterday.getTime()) return `Yesterday, ${shortDate}`;
-    return target.toLocaleDateString('en-IN', {
+    return target.toLocaleDateString(undefined, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
@@ -93,7 +93,7 @@ export const CompactDateTimePicker: React.FC<CompactDateTimePickerProps> = ({
         <div className={`space-y-1.5 ${className}`.trim()}>
             <div className="flex items-center justify-between gap-2">
                 {label && (
-                    <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block truncate">
+                    <label className="text-xs font-medium text-on-surface-variant block truncate">
                         {label}
                     </label>
                 )}
@@ -101,14 +101,14 @@ export const CompactDateTimePicker: React.FC<CompactDateTimePickerProps> = ({
                     <button
                         type="button"
                         onClick={handleYesterday}
-                        className="px-2 py-0.5 rounded-full bg-surface-card-subtle hover:bg-surface-container border border-border-subtle text-[10px] font-mono font-semibold text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+                        className="px-2 py-0.5 rounded-md bg-surface-card-subtle hover:bg-surface-container border border-border-subtle text-[11px] font-mono font-medium text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
                     >
                         Yesterday
                     </button>
                     <button
                         type="button"
                         onClick={handleNow}
-                        className="px-2 py-0.5 rounded-full bg-primary/10 hover:bg-primary/15 border border-primary/20 text-[10px] font-mono font-semibold text-primary transition-colors cursor-pointer"
+                        className="px-2 py-0.5 rounded-md bg-primary/10 hover:bg-primary/15 border border-primary/20 text-[11px] font-mono font-medium text-primary transition-colors cursor-pointer"
                     >
                         Now
                     </button>
@@ -117,7 +117,7 @@ export const CompactDateTimePicker: React.FC<CompactDateTimePickerProps> = ({
 
             <div className="grid grid-cols-[1.2fr_0.8fr] gap-2">
                 {/* Compact Date Pill */}
-                <div className="relative h-9.5 px-2.5 rounded-lg bg-surface-canvas border border-border-strong hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 flex items-center gap-2 transition-all overflow-hidden">
+                <div className="relative h-10 px-3 rounded-lg bg-surface-canvas border border-border-strong hover:border-primary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 flex items-center gap-2 transition-[border-color,box-shadow] duration-150 overflow-hidden">
                     <AppIcon name="calendar_today" className="text-[14px] text-primary shrink-0 pointer-events-none" />
                     <span className="font-mono text-xs font-semibold text-on-surface truncate pointer-events-none">
                         {formatDateLabel(datePart)}
@@ -137,7 +137,7 @@ export const CompactDateTimePicker: React.FC<CompactDateTimePickerProps> = ({
                 </div>
 
                 {/* Compact Time Pill */}
-                <div className="relative h-9.5 px-2.5 rounded-lg bg-surface-canvas border border-border-strong hover:border-secondary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 flex items-center gap-2 transition-all overflow-hidden">
+                <div className="relative h-10 px-3 rounded-lg bg-surface-canvas border border-border-strong hover:border-secondary/60 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 flex items-center gap-2 transition-[border-color,box-shadow] duration-150 overflow-hidden">
                     <AppIcon name="schedule" className="text-[14px] text-secondary shrink-0 pointer-events-none" />
                     <span className="font-mono text-xs font-semibold text-on-surface truncate pointer-events-none">
                         {formatTimeLabel(timePart)}

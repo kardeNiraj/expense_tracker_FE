@@ -2,17 +2,20 @@ import React from 'react';
 import type { AnalyticsSettlementsOverview } from '../../../api/types';
 import { AppIcon, Avatar } from '../../../components';
 import { triggerHaptic } from '../../../utils/haptics';
+import { formatCurrency } from '../../../utils/formatters';
 
 interface SettlementsHealthCardProps {
     settlements: AnalyticsSettlementsOverview;
     isGroupView: boolean;
     onGoToOverview: () => void;
+    nativeCurrency?: string;
 }
 
 export const SettlementsHealthCard: React.FC<SettlementsHealthCardProps> = ({
     settlements,
     isGroupView,
     onGoToOverview,
+    nativeCurrency = 'INR',
 }) => {
     const maxCounterparty = Math.max(
         1,
@@ -35,7 +38,7 @@ export const SettlementsHealthCard: React.FC<SettlementsHealthCardProps> = ({
                     </p>
                 </div>
                 <span
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase tracking-[0.05em] font-mono tabular-nums shrink-0 inline-flex items-center gap-1.5 ${
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-medium font-mono tabular-nums shrink-0 inline-flex items-center gap-1.5 ${
                         isFullySettled
                             ? 'bg-status-settled-bg text-status-settled-text'
                             : 'bg-status-pending-bg text-status-pending-text'
@@ -46,7 +49,7 @@ export const SettlementsHealthCard: React.FC<SettlementsHealthCardProps> = ({
                             isFullySettled ? 'bg-[#16a34a]' : 'bg-[#d97706]'
                         }`}
                     />
-                    {settlements.settlementRatePct}% Settled
+                    {settlements.settlementRatePct}% settled
                 </span>
             </div>
 
@@ -70,19 +73,19 @@ export const SettlementsHealthCard: React.FC<SettlementsHealthCardProps> = ({
             {!isGroupView && (
                 <div className="grid grid-cols-2 gap-2.5">
                     <div className="p-2.5 rounded-xl bg-status-settled-bg/60 border border-primary/20">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-primary font-mono block">
-                            To Receive
+                        <span className="text-xs font-medium text-primary block">
+                            To receive
                         </span>
                         <span className="text-base font-bold text-primary font-mono tabular-nums">
-                            +₹{settlements.toReceive.toLocaleString('en-IN')}
+                            +{formatCurrency(settlements.toReceive, nativeCurrency)}
                         </span>
                     </div>
                     <div className="p-2.5 rounded-xl bg-error-container/50 border border-negative/20">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-negative font-mono block">
-                            You Owe
+                        <span className="text-xs font-medium text-negative block">
+                            You owe
                         </span>
                         <span className="text-base font-bold text-negative font-mono tabular-nums">
-                            -₹{settlements.toPay.toLocaleString('en-IN')}
+                            -{formatCurrency(settlements.toPay, nativeCurrency)}
                         </span>
                     </div>
                 </div>
@@ -94,7 +97,7 @@ export const SettlementsHealthCard: React.FC<SettlementsHealthCardProps> = ({
                     <AppIcon name="check_circle" className="text-[18px]" />
                     <span>
                         {(settlements.offsetSplitsCount ?? 0) > 0
-                            ? `All balances offset pairwise to ₹0 (${settlements.offsetSplitsCount} mutual splits can be closed on Home).`
+                            ? `All balances offset pairwise to ${formatCurrency(0, nativeCurrency)} (${settlements.offsetSplitsCount} mutual splits can be closed on Home).`
                             : 'All settlements are 100% cleared!'}
                     </span>
                 </div>
@@ -125,7 +128,7 @@ export const SettlementsHealthCard: React.FC<SettlementsHealthCardProps> = ({
                                                 {cp.pendingCount} pending{' '}
                                                 {cp.pendingCount === 1 ? 'split' : 'splits'}
                                                 {hasOffset && offsetVal >= 0.01
-                                                    ? ` • ₹${offsetVal.toLocaleString('en-IN')} offset`
+                                                    ? ` • ${formatCurrency(offsetVal, nativeCurrency)} offset`
                                                     : ''}
                                             </span>
                                         </div>
@@ -135,8 +138,8 @@ export const SettlementsHealthCard: React.FC<SettlementsHealthCardProps> = ({
                                             isPositive ? 'text-primary' : 'text-negative'
                                         }`}
                                     >
-                                        {isPositive ? '+' : '-'}₹
-                                        {Math.abs(cp.netAmount).toLocaleString('en-IN')}
+                                        {isPositive ? '+' : '-'}
+                                        {formatCurrency(Math.abs(cp.netAmount), nativeCurrency)}
                                     </span>
                                 </div>
                                 <div className="w-full h-1.5 bg-border-subtle/70 rounded-full overflow-hidden">

@@ -384,11 +384,11 @@ export const OnboardingScreen: React.FC = () => {
             <div className="space-y-5">
                 {/* Brand Hero */}
                 <div className="flex flex-col items-center text-center space-y-2.5 pt-2">
-                    <div className="w-16 h-16 rounded-3xl bg-primary/15 border border-primary/25 flex items-center justify-center text-primary shadow-sm">
-                        <AppIcon name={preview?.icon || 'groups'} className="text-[34px]" />
+                    <div className="w-16 h-16 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary shadow-2xs">
+                        <AppIcon name={preview?.icon || 'groups'} className="text-[32px]" />
                     </div>
                     <div>
-                        <h1 className="text-2xl font-bold tracking-tight text-on-surface font-headline">
+                        <h1 className="text-2xl font-semibold tracking-tight text-on-surface font-headline">
                             SplitNest
                         </h1>
                         <p className="text-xs text-on-surface-variant max-w-xs mx-auto mt-0.5">
@@ -399,15 +399,15 @@ export const OnboardingScreen: React.FC = () => {
 
                 {/* Pending QR Invite Banner (visible even before signing in!) */}
                 {pendingInviteCode && (
-                    <div className="rounded-2xl bg-primary/10 border border-primary/30 p-3.5 space-y-2">
+                    <div className="rounded-2xl bg-primary/8 border border-primary/25 p-3.5 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-2.5 min-w-0">
-                                <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-xs">
+                                <div className="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0 shadow-2xs">
                                     <AppIcon name={preview?.icon || 'qr_code_2'} className="text-[20px]" />
                                 </div>
                                 <div className="min-w-0">
-                                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary block">
-                                        Room Invite • {pendingInviteCode}
+                                    <span className="text-xs font-medium text-primary block">
+                                        Room invite · {pendingInviteCode}
                                     </span>
                                     <h2 className="text-sm font-bold text-on-surface truncate">
                                         {invitePreviewQuery.isLoading
@@ -451,7 +451,7 @@ export const OnboardingScreen: React.FC = () => {
 
                 {/* STEP 1: SIGN IN / REGISTER */}
                 {!isAuthenticated ? (
-                    <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm p-4 space-y-4">
+                    <div className="rounded-2xl bg-surface-card border border-border-subtle shadow-2xs p-4 space-y-4">
                         {/* Method Selector */}
                         <SlidingTabs
                             ariaLabel="Sign in method"
@@ -769,7 +769,7 @@ export const OnboardingScreen: React.FC = () => {
 
                         <div className="relative py-1 flex items-center">
                             <div className="flex-1 border-t border-outline-variant/25" />
-                            <span className="px-3 text-[10px] font-mono uppercase tracking-wider text-on-surface-variant">
+                            <span className="px-3 text-xs font-medium text-on-surface-variant">
                                 Or continue with Google
                             </span>
                             <div className="flex-1 border-t border-outline-variant/25" />
@@ -1026,7 +1026,7 @@ export const OnboardingScreen: React.FC = () => {
                             </form>
                         ) : (
                             /* CREATE OR JOIN ROOM CARD */
-                            <div className="rounded-3xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm p-4 space-y-4">
+                            <div className="rounded-2xl bg-surface-card border border-border-subtle shadow-2xs p-4 space-y-4">
                                 <SlidingTabs
                                     ariaLabel="Room setup action"
                                     size="md"
@@ -1081,7 +1081,7 @@ export const OnboardingScreen: React.FC = () => {
                                                         key={ic.id}
                                                         type="button"
                                                         onClick={() => setRoomIcon(ic.id)}
-                                                        className={`py-2 px-1 rounded-xl border text-[10px] font-semibold flex flex-col items-center gap-1 cursor-pointer transition-all ${
+                                                        className={`py-2 px-1 rounded-xl border text-[10px] font-semibold flex flex-col items-center gap-1 cursor-pointer transition-colors ${
                                                             roomIcon === ic.id
                                                                 ? 'bg-primary/12 border-primary text-primary'
                                                                 : 'bg-surface-container-low border-outline-variant/25 text-on-surface-variant hover:text-on-surface'
@@ -1197,8 +1197,8 @@ export const OnboardingScreen: React.FC = () => {
                         {/* Existing Rooms quick jump if user already belongs to rooms */}
                         {groups.length > 0 && (
                             <div className="rounded-2xl bg-surface-container-low border border-outline-variant/25 p-3.5 space-y-2">
-                                <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-on-surface-variant block">
-                                    Your Existing Rooms
+                                <span className="text-xs font-semibold text-on-surface-variant block">
+                                    Your existing rooms
                                 </span>
                                 <div className="space-y-1.5">
                                     {groups.map((g) => (
@@ -1236,9 +1236,9 @@ export const OnboardingScreen: React.FC = () => {
                         {formerGroups.length > 0 && (
                             <div className="rounded-2xl bg-surface-container-low border border-outline-variant/25 p-3.5 space-y-2">
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1">
+                                    <span className="text-xs font-semibold text-on-surface-variant flex items-center gap-1">
                                         <AppIcon name="schedule" className="text-[14px] text-primary" />
-                                        <span>Past Rooms (Read-Only History)</span>
+                                        <span>Past rooms (read-only history)</span>
                                     </span>
                                     <span className="text-[10px] text-on-surface-variant">
                                         Archived records
@@ -1265,7 +1265,7 @@ export const OnboardingScreen: React.FC = () => {
                                                         <span className="text-xs font-bold text-on-surface block truncate">
                                                             {g.name}
                                                         </span>
-                                                        <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-on-surface-variant text-[9px] font-bold uppercase shrink-0">
+                                                        <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[10px] font-medium shrink-0">
                                                             Read-Only
                                                         </span>
                                                     </div>

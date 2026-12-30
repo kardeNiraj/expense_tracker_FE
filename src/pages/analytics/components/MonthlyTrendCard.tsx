@@ -1,17 +1,20 @@
 import React from 'react';
 import type { AnalyticsMonthlyPoint } from '../../../api/types';
 import { triggerHaptic } from '../../../utils/haptics';
+import { formatCurrency } from '../../../utils/formatters';
 
 interface MonthlyTrendCardProps {
     monthlyTrend: AnalyticsMonthlyPoint[];
     selectedMonth: string;
     onSelectMonth: (month: string) => void;
+    nativeCurrency?: string;
 }
 
 export const MonthlyTrendCard: React.FC<MonthlyTrendCardProps> = ({
     monthlyTrend,
     selectedMonth,
     onSelectMonth,
+    nativeCurrency = 'INR',
 }) => {
     if (monthlyTrend.length === 0) return null;
 
@@ -76,14 +79,14 @@ export const MonthlyTrendCard: React.FC<MonthlyTrendCardProps> = ({
                                         )}
                                     </div>
                                     <span className="text-[11px] text-on-surface-variant block mt-0.5 tabular-nums">
-                                        {m.count} {m.count === 1 ? 'item' : 'items'} · Direct ₹
-                                        {m.directAmount.toLocaleString('en-IN')} · Splits ₹
-                                        {m.splitAmount.toLocaleString('en-IN')}
+                                        {m.count} {m.count === 1 ? 'item' : 'items'} · Direct{' '}
+                                        {formatCurrency(m.directAmount, nativeCurrency)} · Splits{' '}
+                                        {formatCurrency(m.splitAmount, nativeCurrency)}
                                     </span>
                                 </div>
 
                                 <span className="text-sm font-semibold text-on-surface font-mono tabular-nums shrink-0">
-                                    ₹{m.total.toLocaleString('en-IN')}
+                                    {formatCurrency(m.total, nativeCurrency)}
                                 </span>
                             </div>
 

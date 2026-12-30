@@ -5,6 +5,7 @@ import { QRCode } from '../QRCode';
 import { useExpense } from '../../context';
 import { usePeopleDetails, useUpdateUpiMutation, useSettleParticipantMutation, type Split } from '../../api';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import {
     buildUpiPaymentUri,
     renderUpiQrCardToPngBlob,
@@ -13,6 +14,7 @@ import {
 } from '../../utils/qr';
 import { AppIcon } from '../Icon/AppIcon';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
+import { formatAmountInCurrency, normalizeCurrency } from '../../utils/currencyUtils';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
 
@@ -28,6 +30,7 @@ export interface CollectQrModalData {
     debtorName: string;
     debtorUserId?: string | null;
     amount: number;
+    currency?: string;
     splitId?: string;
     splitIds?: string[];
     settlementRefs?: CollectQrSettlementRef[];
@@ -62,6 +65,9 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
     const myDetail = peopleDetails.find(
         (p) => p.name.toLowerCase() === activePerson.toLowerCase()
     );
+    const collectCurr = normalizeCurrency(data.currency, 'INR');
+    const isInrUpi = collectCurr === 'INR';
+    const fmtAmt = formatAmountInCurrency(data.amount, collectCurr);
     const myUpiId = myDetail?.upiId?.trim() || '';
 
     const [upiInput, setUpiInput] = useState(myUpiId);
@@ -198,7 +204,7 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
 
             triggerHaptic('success');
             showToast(
-                `Payment of ₹${data.amount.toLocaleString('en-IN')} from ${data.debtorName} marked settled!`,
+                `Payment of ${fmtAmt} from ${data.debtorName} marked settled!`,
                 'check_circle'
             );
             onClose();
@@ -228,14 +234,14 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
         if (!qrValue || isSharingQr) return;
         triggerHaptic('medium');
         setIsSharingQr(true);
-        const shareText = `Hey ${data.debtorName}! Payment request for ₹${data.amount.toLocaleString('en-IN')}${data.description ? ` (${data.description})` : ''}.\n\nPay to ${activePerson} (UPI: ${myUpiId})\nSave this QR & scan from Gallery in PhonePe, GPay, or Paytm.`;
+        const shareText = `Hey ${data.debtorName}! Payment request for ${fmtAmt}${data.description ? ` (${data.description})` : ''}.\n\nPay to ${activePerson} (UPI: ${myUpiId})\nSave this QR & scan from Gallery in PhonePe, GPay, or Paytm.`;
         if (typeof navigator !== 'undefined' && navigator.clipboard) {
             navigator.clipboard.writeText(shareText).catch(() => {});
         }
         try {
             const amountLabel = includeAmountInQr
-                ? `₹${data.amount.toLocaleString('en-IN')}`
-                : `Open QR • Share ₹${data.amount.toLocaleString('en-IN')}`;
+                ? fmtAmt
+                : `Open QR • Share ${fmtAmt}`;
             const blob = await renderUpiQrCardToPngBlob({
                 value: qrValue,
                 title: `Pay ${activePerson}`,
@@ -251,7 +257,7 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
             const outcome = await shareOrDownloadQrCard(
                 blob,
                 fileName,
-                `Pay ${activePerson} — ${data.debtorName} (₹${data.amount.toLocaleString('en-IN')})`,
+                `Pay ${activePerson} — ${data.debtorName} (${fmtAmt})`,
                 shareText
             );
             if (outcome === 'shared') {
@@ -270,8 +276,9 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
     };
 
     const handleShareWhatsApp = () => {
-        if (!myUpiId) return;
-        const msg = `Hey ${data.debtorName}! Payment request for ₹${data.amount.toLocaleString('en-IN')}${data.description ? ` (${data.description})` : ''}.\n\nPay to UPI ID: ${myUpiId}\nPayee: ${activePerson}`;
+        const msg = isInrUpi && myUpiId
+            ? `Hey ${data.debtorName}! Payment request for ${fmtAmt}${data.description ? ` (${data.description})` : ''}.\n\nPay to UPI ID: ${myUpiId}\nPayee: ${activePerson}`
+            : `Hey ${data.debtorName}! Friendly reminder for ${fmtAmt}${data.description ? ` (${data.description})` : ''} owed to ${activePerson} on SplitNest.`;
         const waUrl = `https://wa.me/?text=${encodeURIComponent(msg)}`;
         window.open(waUrl, '_blank', 'noopener,noreferrer');
     };
@@ -326,7 +333,7 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
                     </div>
 
                     {/* Body Content */}
-                    <div className="p-5 overflow-y-auto space-y-4">
+                    <div className="p-5 overflow-y-auto overscroll-contain space-y-4">
                         {data.isPaymentVerification && (
                             <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-status-settled-bg/40 border border-status-settled-text/30 text-xs text-on-surface animate-in fade-in duration-200">
                                 <AppIcon name="task_alt" className="text-[20px] text-status-settled-text shrink-0 mt-0.5" />
@@ -335,23 +342,25 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
                                         {data.debtorName} notified payment sent
                                     </span>
                                     <p className="text-on-surface-variant leading-relaxed">
-                                        Check your bank or UPI app for ₹{data.amount.toLocaleString('en-IN')}{data.description ? ` for "${data.description}"` : ''}. Once received, tap below to mark settled.
+                                        {isInrUpi
+                                            ? `Check your bank or UPI app for ${fmtAmt}${data.description ? ` for "${data.description}"` : ''}. Once received, tap below to mark settled.`
+                                            : `Confirm receipt of ${fmtAmt}${data.description ? ` for "${data.description}"` : ''} via cash or local transfer to mark settled.`}
                                     </p>
                                 </div>
                             </div>
                         )}
                         {/* Amount Banner + Fixed/Open QR Toggle */}
-                        <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3.5 text-center space-y-2.5">
+                        <div className="bg-surface-canvas border border-border-subtle rounded-xl p-3.5 text-center space-y-2.5">
                             <div>
-                                <span className="text-[11px] font-bold text-primary tracking-wider uppercase">
-                                    Amount to Collect
+                                <span className="text-xs font-medium text-primary">
+                                    Amount to collect ({collectCurr})
                                 </span>
-                                <div className="text-3xl font-extrabold text-on-surface tracking-tight font-mono mt-0.5">
-                                    ₹{data.amount.toLocaleString('en-IN')}
+                                <div className="text-3xl font-semibold text-on-surface tracking-tight font-mono tabular-nums mt-0.5">
+                                    {fmtAmt}
                                 </div>
                             </div>
 
-                            {myUpiId && !isEditingUpi && (
+                            {isInrUpi && myUpiId && !isEditingUpi && (
                                 <SlidingTabs
                                     ariaLabel="Collect QR amount mode"
                                     size="sm"
@@ -359,15 +368,34 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
                                     value={includeAmountInQr ? 'fixed' : 'open'}
                                     onChange={(next) => setIncludeAmountInQr(next === 'fixed')}
                                     options={[
-                                        { id: 'fixed', label: `Fixed ₹${data.amount.toLocaleString('en-IN')}` },
+                                        { id: 'fixed', label: `Fixed ${fmtAmt}` },
                                         { id: 'open', label: 'Open Amount' },
                                     ]}
                                 />
                             )}
                         </div>
 
-                        {/* Case 1: Creditor has no UPI ID registered or is editing it */}
-                        {(!myUpiId || isEditingUpi) ? (
+                        {!isInrUpi ? (
+                            <div className="bg-surface-container-low p-4 rounded-2xl border border-outline-variant/30 text-center space-y-3">
+                                <AppIcon name="payments" className="text-[28px] text-secondary mx-auto" />
+                                <div className="space-y-1">
+                                    <p className="text-xs font-bold text-on-surface">
+                                        Collect {fmtAmt} in {collectCurr}
+                                    </p>
+                                    <p className="text-[11px] text-on-surface-variant leading-relaxed">
+                                        UPI QR codes are INR-only. Collect via cash or local transfer, or send a WhatsApp reminder below.
+                                    </p>
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={handleShareWhatsApp}
+                                    className="w-full h-10 px-3 rounded-xl bg-surface-container-high border border-outline-variant/30 text-on-surface text-xs font-semibold flex items-center justify-center gap-1.5 hover:bg-surface-container transition-colors cursor-pointer"
+                                >
+                                    <AppIcon name="chat" className="text-[#25D366] text-[17px]" />
+                                    <span>Send WhatsApp Reminder</span>
+                                </button>
+                            </div>
+                        ) : (!myUpiId || isEditingUpi) ? (
                             <div className="bg-surface-container-low p-4 rounded-2xl border border-outline-variant/30 space-y-3">
                                 <div className="flex items-start justify-between gap-2.5">
                                     <div className="flex items-start gap-2.5">
@@ -517,8 +545,8 @@ const CollectQrContent: React.FC<CollectQrContentProps> = ({
                                 {isSettling
                                     ? 'Confirming...'
                                     : data.isPaymentVerification
-                                      ? `Verify & Confirm Received ₹${data.amount.toLocaleString('en-IN')}`
-                                      : `Confirm Received ₹${data.amount.toLocaleString('en-IN')} from ${data.debtorName}`}
+                                      ? `Verify & Confirm Received ${fmtAmt}`
+                                      : `Confirm Received ${fmtAmt} from ${data.debtorName}`}
                             </span>
                         </button>
                     </div>
@@ -546,6 +574,8 @@ export const CollectQrModal: React.FC<CollectQrModalProps> = ({
     data,
     onConfirmedSettled,
 }) => {
+    useBodyScrollLock(Boolean(isOpen && data));
+
     if (!isOpen || !data) return null;
 
     return (

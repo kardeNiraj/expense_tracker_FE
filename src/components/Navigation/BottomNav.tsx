@@ -4,6 +4,7 @@ import { useExpense } from '../../context';
 import { SPRING_SNAPPY } from '../Motion/motionPresets';
 import type { AppTab } from '../../context/ExpenseContextDef';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { useOfflineSync } from '../../utils/useOfflineSync';
 import { AppIcon } from '../Icon/AppIcon';
 import { pulseTabPillStretch } from '../Tabs/tabMotion';
@@ -20,6 +21,7 @@ export const BottomNav: React.FC = () => {
     const { isOnline } = useOfflineSync();
 
     const [showSpeedDial, setShowSpeedDial] = useState(false);
+    useBodyScrollLock(showSpeedDial);
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const preventClickRef = useRef(false);
     const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -251,7 +253,7 @@ export const BottomNav: React.FC = () => {
 
             <nav
                 aria-label="Bottom Navigation"
-                className={`fixed bottom-0 inset-x-0 pb-safe bg-surface-container-lowest/95 backdrop-blur-xl border-t border-outline-variant/30 shadow-[0_-2px_12px_rgba(0,0,0,0.05)] transition-all ${
+                className={`fixed bottom-0 inset-x-0 pb-safe bg-surface-card/95 backdrop-blur-md border-t border-border-subtle shadow-[0_-1px_4px_rgba(15,23,42,0.04)] transition-colors ${
                     showSpeedDial ? 'z-50' : 'z-40'
                 }`}
             >
@@ -262,7 +264,7 @@ export const BottomNav: React.FC = () => {
                     aria-orientation="horizontal"
                     className="relative max-w-md mx-auto min-h-16 py-1 px-1.5 flex items-center justify-around"
                 >
-                    {/* Translucent Damped-Spring Sliding Indicator */}
+                    {/* Active Tab Selection Indicator */}
                     <div
                         ref={navIndicatorRef}
                         aria-hidden="true"
@@ -270,7 +272,7 @@ export const BottomNav: React.FC = () => {
                     >
                         <div
                             ref={navPillVisualRef}
-                            className="w-full h-full rounded-2xl bg-primary/12 backdrop-blur-md border border-primary/25 shadow-[0_2px_10px_rgba(6,95,70,0.12),inset_0_1px_0_rgba(255,255,255,0.7)]"
+                            className="w-full h-full rounded-xl bg-primary/10 border border-primary/20"
                         />
                     </div>
                     {tabs.map((tab, index) => {
@@ -290,13 +292,13 @@ export const BottomNav: React.FC = () => {
                                                 exit={{ opacity: 0, y: 10, scale: 0.92 }}
                                                 transition={SPRING_SNAPPY}
                                                 style={{ transformOrigin: 'bottom center' }}
-                                                className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 bg-surface-container-lowest border border-outline-variant/30 rounded-3xl p-2 shadow-2xl space-y-1 z-50"
+                                                className="absolute bottom-full mb-3 left-1/2 -translate-x-1/2 w-64 bg-surface-card border border-border-strong rounded-2xl p-2 shadow-lg space-y-1 z-50"
                                             >
-                                            <div className="px-2.5 pt-1.5 pb-1 flex items-center justify-between border-b border-outline-variant/20 mb-1">
-                                                <span className="text-[10px] font-bold text-on-surface-variant uppercase tracking-wider font-mono">
-                                                    Quick Log
+                                            <div className="px-2.5 pt-1.5 pb-1 flex items-center justify-between border-b border-border-subtle mb-1">
+                                                <span className="text-[11px] font-medium text-on-surface-variant font-mono">
+                                                    Quick log
                                                 </span>
-                                                <span className="text-[10px] text-on-surface-variant">Hold to select</span>
+                                                <span className="text-[11px] text-on-surface-variant">Hold to pick</span>
                                             </div>
 
                                             <button
@@ -378,21 +380,17 @@ export const BottomNav: React.FC = () => {
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-1.5">
-                                                        <p className="text-xs font-bold text-on-surface group-hover:text-primary transition-colors">
+                                                        <p className="text-xs font-semibold text-on-surface group-hover:text-primary transition-colors">
                                                             Voice Log
                                                         </p>
-                                                        <span
-                                                            className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider ${
-                                                                !isOnline
-                                                                    ? 'bg-outline-variant/25 text-on-surface-variant'
-                                                                    : 'bg-primary/15 text-primary'
-                                                            }`}
-                                                        >
-                                                            {!isOnline ? 'Offline' : 'Fast'}
-                                                        </span>
+                                                        {!isOnline && (
+                                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-card-subtle text-on-surface-variant font-mono">
+                                                                Offline
+                                                            </span>
+                                                        )}
                                                     </div>
-                                                    <p className="text-[10px] text-on-surface-variant line-clamp-1">
-                                                        {!isOnline ? 'Requires internet connection' : 'Speak phrase to auto-fill'}
+                                                    <p className="text-[11px] text-on-surface-variant line-clamp-1">
+                                                        {!isOnline ? 'Requires internet connection' : 'Speak phrase to fill fields'}
                                                     </p>
                                                 </div>
                                             </button>
@@ -419,20 +417,16 @@ export const BottomNav: React.FC = () => {
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-1.5">
-                                                        <p className="text-xs font-bold text-on-surface group-hover:text-secondary transition-colors">
+                                                        <p className="text-xs font-semibold text-on-surface group-hover:text-secondary transition-colors">
                                                             Scan Receipt
                                                         </p>
-                                                        <span
-                                                            className={`text-[9px] px-1.5 py-0.2 rounded-full font-bold uppercase tracking-wider ${
-                                                                !isOnline
-                                                                    ? 'bg-outline-variant/25 text-on-surface-variant'
-                                                                    : 'bg-secondary/15 text-secondary'
-                                                            }`}
-                                                        >
-                                                            {!isOnline ? 'Offline' : 'OCR'}
-                                                        </span>
+                                                        {!isOnline && (
+                                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-card-subtle text-on-surface-variant font-mono">
+                                                                Offline
+                                                            </span>
+                                                        )}
                                                     </div>
-                                                    <p className="text-[10px] text-on-surface-variant line-clamp-1">
+                                                    <p className="text-[11px] text-on-surface-variant line-clamp-1">
                                                         {!isOnline ? 'Requires internet connection' : 'Camera viewfinder or bill photo'}
                                                     </p>
                                                 </div>
@@ -466,7 +460,7 @@ export const BottomNav: React.FC = () => {
                                         title={showSpeedDial ? 'Tap to close' : 'Tap to add, hold for quick options'}
                                     >
                                         <div
-                                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-all duration-200 ${
+                                            className={`w-9 h-9 rounded-full flex items-center justify-center transition-[transform,colors,box-shadow] duration-200 ${
                                                 showSpeedDial
                                                     ? 'bg-primary text-on-primary ring-4 ring-primary/20 scale-110 shadow-lg'
                                                     : isActive

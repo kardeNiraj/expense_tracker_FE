@@ -66,7 +66,7 @@ const SettingsRow: React.FC<SettingsRowProps> = ({
                         {title}
                     </span>
                     {badge && (
-                        <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-primary/12 text-primary font-bold uppercase tracking-wide shrink-0">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-primary/12 text-primary font-semibold shrink-0">
                             {badge}
                         </span>
                     )}
@@ -108,6 +108,7 @@ export const ProfilePage: React.FC = () => {
         logoutUser,
         setActiveTab,
         openTourGuide,
+        openWhatsNewModal,
         showToast,
     } = useExpense();
 
@@ -512,8 +513,8 @@ export const ProfilePage: React.FC = () => {
 
             {/* Section 2: Workspaces & Ledgers */}
             <div className="space-y-1.5">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant font-mono px-1">
-                    Workspaces &amp; History
+                <h2 className="text-xs font-semibold text-on-surface-variant px-1">
+                    Workspaces &amp; history
                 </h2>
                 <div className="rounded-2xl bg-surface-card border border-border-subtle overflow-hidden divide-y divide-outline-variant/15 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                     <SettingsRow
@@ -552,8 +553,8 @@ export const ProfilePage: React.FC = () => {
 
             {/* Section 3: Alerts, Sync & Automation */}
             <div className="space-y-1.5">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant font-mono px-1">
-                    Notifications &amp; Automation
+                <h2 className="text-xs font-semibold text-on-surface-variant px-1">
+                    Notifications &amp; automation
                 </h2>
                 <div className="rounded-2xl bg-surface-card border border-border-subtle overflow-hidden divide-y divide-outline-variant/15 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                     <div className="px-3.5 py-2.5">
@@ -584,7 +585,6 @@ export const ProfilePage: React.FC = () => {
                         icon="bolt"
                         title="UPI & Shortcuts Automation"
                         subtitle="Auto-log payments from GPay, PhonePe, Paytm"
-                        badge="New"
                         onClick={() => setShowUpiAutomationModal(true)}
                     />
                     <SettingsRow
@@ -607,10 +607,16 @@ export const ProfilePage: React.FC = () => {
 
             {/* Section 4: Guides, Admin & Legal */}
             <div className="space-y-1.5">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant font-mono px-1">
-                    Guides &amp; App Info
+                <h2 className="text-xs font-semibold text-on-surface-variant px-1">
+                    Guides &amp; app info
                 </h2>
                 <div className="rounded-2xl bg-surface-card border border-border-subtle overflow-hidden divide-y divide-outline-variant/15 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
+                    <SettingsRow
+                        icon="auto_awesome"
+                        title={`What's New in v${APP_VERSION}`}
+                        subtitle="Paper-ledger UI highlights & 30s Overview tour"
+                        onClick={openWhatsNewModal}
+                    />
                     <SettingsRow
                         icon="explore"
                         title="App Guide & Section Tours"
@@ -655,8 +661,8 @@ export const ProfilePage: React.FC = () => {
 
             {/* Section 5: PWA Cache & Reload */}
             <div className="space-y-1.5">
-                <h2 className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant font-mono px-1">
-                    App Updates &amp; Cache
+                <h2 className="text-xs font-semibold text-on-surface-variant px-1">
+                    App updates &amp; cache
                 </h2>
                 <div className="p-3.5 rounded-2xl bg-surface-card border border-border-subtle flex items-center justify-between gap-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
                     <div className="min-w-0">

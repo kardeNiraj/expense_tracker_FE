@@ -67,7 +67,7 @@ export const PendingApprovalsCard: React.FC<PendingApprovalsCardProps> = ({
                                     onClick={() =>
                                         onUpdateDevice(dev.deviceId, { approvePending: true })
                                     }
-                                    className="flex-1 h-8.5 px-3 rounded-lg bg-primary text-on-primary text-xs font-bold hover:bg-primary-dark cursor-pointer transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+                                    className="flex-1 h-9 px-3 rounded-lg bg-primary text-on-primary text-xs font-bold hover:bg-primary-dark cursor-pointer transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
                                 >
                                     <AppIcon name="check" className="text-[15px]" />
                                     <span>Approve</span>
@@ -78,7 +78,7 @@ export const PendingApprovalsCard: React.FC<PendingApprovalsCardProps> = ({
                                     onClick={() =>
                                         onUpdateDevice(dev.deviceId, { rejectPending: true })
                                     }
-                                    className="h-8.5 px-3 rounded-lg bg-surface-card text-on-surface-variant hover:text-on-surface text-xs font-semibold border border-border-subtle cursor-pointer transition-colors disabled:opacity-50"
+                                    className="h-9 px-3 rounded-lg bg-surface-card text-on-surface-variant hover:text-on-surface text-xs font-semibold border border-border-subtle cursor-pointer transition-colors disabled:opacity-50"
                                 >
                                     Reject
                                 </button>
@@ -91,7 +91,7 @@ export const PendingApprovalsCard: React.FC<PendingApprovalsCardProps> = ({
                                             rejectPending: true,
                                         })
                                     }
-                                    className="w-8.5 h-8.5 rounded-lg bg-error-container text-negative hover:bg-error-container/80 cursor-pointer transition-colors disabled:opacity-50 flex items-center justify-center shrink-0"
+                                    className="w-9 h-9 rounded-lg bg-error-container text-negative hover:bg-error-container/80 cursor-pointer transition-colors disabled:opacity-50 flex items-center justify-center shrink-0"
                                     title={`Block device #${shortId}`}
                                     aria-label={`Block device #${shortId}`}
                                 >

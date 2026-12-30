@@ -78,7 +78,7 @@ export const RoomRegistryCard: React.FC<RoomRegistryCardProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search room, owner, or ID..."
                     aria-label="Search rooms by name, owner, or group ID"
-                    className="w-full h-9.5 pl-9 pr-3 rounded-xl bg-surface-card border border-border-subtle text-xs text-on-surface focus:border-primary focus:outline-none"
+                    className="w-full h-10 pl-9 pr-3 rounded-xl bg-surface-card border border-border-subtle text-xs text-on-surface focus:border-primary focus:outline-none"
                 />
             </div>
 
@@ -138,7 +138,7 @@ export const RoomRegistryCard: React.FC<RoomRegistryCardProps> = ({
                                                 <h3 className="font-semibold text-[14px] text-on-surface truncate">
                                                     {room.name}
                                                 </h3>
-                                                <span className={`px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold uppercase shrink-0 ${statusBadge}`}>
+                                                <span className={`px-1.5 py-0.5 rounded-md text-[11px] font-medium shrink-0 ${statusBadge}`}>
                                                     {room.status}
                                                 </span>
                                             </div>

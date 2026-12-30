@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { AppIcon } from '../Icon/AppIcon';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { useOfflineSync } from '../../utils/useOfflineSync';
+import { formatAmountInCurrency } from '../../utils/currencyUtils';
 import { parseVoiceExpense, type ParsedVoiceExpense } from '../../utils/voiceExpenseParser';
 
 // Cross-browser SpeechRecognition types
@@ -47,6 +49,7 @@ export interface VoiceExpenseButtonProps {
     detectCategory: (desc: string) => string | null;
     onExpenseParsed: (parsed: ParsedVoiceExpense) => void;
     onToast: (msg: string, icon?: string) => void;
+    currencyCode?: string;
     autoStart?: boolean;
     onAutoStartConsumed?: () => void;
 }
@@ -56,6 +59,7 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
     detectCategory,
     onExpenseParsed,
     onToast,
+    currencyCode = 'INR',
     autoStart,
     onAutoStartConsumed,
 }) => {
@@ -71,6 +75,7 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
         return Boolean(win.SpeechRecognition || win.webkitSpeechRecognition);
     });
     const [showFallbackModal, setShowFallbackModal] = useState(false);
+    useBodyScrollLock(showFallbackModal);
     const [fallbackText, setFallbackText] = useState('');
 
     const recognitionRef = useRef<ISpeechRecognition | null>(null);
@@ -86,22 +91,42 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
     }, [isListening]);
 
     // Always point to latest props/callbacks inside SpeechRecognition event handlers
-    const propsRef = useRef({ people, detectCategory, onExpenseParsed, onToast, onAutoStartConsumed });
+    const propsRef = useRef({
+        people,
+        detectCategory,
+        onExpenseParsed,
+        onToast,
+        currencyCode,
+        onAutoStartConsumed,
+    });
     useEffect(() => {
-        propsRef.current = { people, detectCategory, onExpenseParsed, onToast, onAutoStartConsumed };
-    }, [people, detectCategory, onExpenseParsed, onToast, onAutoStartConsumed]);
+        propsRef.current = {
+            people,
+            detectCategory,
+            onExpenseParsed,
+            onToast,
+            currencyCode,
+            onAutoStartConsumed,
+        };
+    }, [people, detectCategory, onExpenseParsed, onToast, currencyCode, onAutoStartConsumed]);
 
     const finalizeTranscript = useCallback((text: string) => {
         const clean = text.trim();
         if (finalizedRef.current || !clean) return;
         finalizedRef.current = true;
-        const { people: p, detectCategory: dc, onExpenseParsed: cb, onToast: toast } = propsRef.current;
+        const {
+            people: p,
+            detectCategory: dc,
+            onExpenseParsed: cb,
+            onToast: toast,
+            currencyCode: curr,
+        } = propsRef.current;
         const parsed = parseVoiceExpense(clean, p, dc);
         cb(parsed);
         triggerHaptic('success');
         if (parsed.amount) {
             toast(
-                `Voice filled: ₹${parsed.amount} for "${parsed.description}"${
+                `Voice filled: ${formatAmountInCurrency(parsed.amount, curr)} for "${parsed.description}"${
                     parsed.category ? ` (${parsed.category})` : ''
                 }`,
                 'record_voice_over'
@@ -354,7 +379,7 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
                     !isOnline && !isListening
                         ? 'bg-surface-container text-on-surface-variant border border-outline-variant/30 opacity-50 cursor-not-allowed'
                         : isListening
-                          ? 'bg-error text-on-error animate-pulse shadow-md ring-4 ring-error/20 cursor-pointer active:scale-95'
+                          ? 'bg-error text-on-error ring-2 ring-error/30 cursor-pointer active:scale-95'
                           : 'bg-primary/10 hover:bg-primary/15 text-primary border border-primary/20 cursor-pointer active:scale-95'
                 }`}
                 title={
@@ -400,9 +425,9 @@ export const VoiceExpenseButton: React.FC<VoiceExpenseButtonProps> = ({
             {isListening && (
                 <div className="fixed sm:absolute left-4 right-4 sm:left-auto sm:right-0 bottom-20 sm:bottom-10 z-50 sm:w-72 p-3 rounded-2xl bg-surface-container-lowest border border-outline-variant/30 shadow-xl text-xs text-on-surface font-medium animate-card-soft">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                        <div className="flex items-center gap-1.5 text-[10px] font-bold text-error uppercase tracking-wider">
-                            <span className="w-2 h-2 rounded-full bg-error animate-ping" />
-                            <span>Listening...</span>
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-error">
+                            <span className="w-2 h-2 rounded-full bg-error" />
+                            <span>Listening</span>
                         </div>
                         <span className="text-[10px] text-on-surface-variant">Tap Stop &amp; Fill when done</span>
                     </div>

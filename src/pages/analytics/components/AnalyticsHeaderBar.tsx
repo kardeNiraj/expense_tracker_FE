@@ -142,7 +142,7 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
                             <strong className="text-on-surface">{effectivePerson}</strong>
                         </span>
                     </span>
-                    <span className="px-2 py-0.5 rounded-full bg-status-settled-bg text-status-settled-text label-pill uppercase shrink-0 inline-flex items-center gap-1">
+                    <span className="px-2 py-0.5 rounded-full bg-status-settled-bg text-status-settled-text text-[11px] font-medium shrink-0 inline-flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-[#16a34a]" />
                         Private
                     </span>
@@ -158,7 +158,7 @@ export const AnalyticsHeaderBar: React.FC<AnalyticsHeaderBarProps> = ({
                             key={opt.id}
                             type="button"
                             onClick={() => onSelectRange(opt.id)}
-                            className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold font-mono uppercase tracking-[0.04em] border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                            className={`px-3 py-1.5 rounded-xl text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                                 isActive
                                     ? 'bg-secondary text-on-secondary border-secondary shadow-2xs'
                                     : 'bg-surface-card text-on-surface-variant border-border-subtle hover:border-border-strong'

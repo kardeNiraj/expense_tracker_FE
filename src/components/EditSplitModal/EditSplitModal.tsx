@@ -3,6 +3,7 @@ import type { Split } from '../../api/types';
 import { useCategories, usePeople, usePeopleDetails, useUpdateSplitMutation, useAddContributionMutation, useSplits } from '../../api';
 import { useExpense } from '../../context';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { toDateTimeLocalInput, fromDateTimeLocalInput } from '../../utils/formatters';
 import { DEFAULT_CATEGORIES } from '../../config';
 import { AmountInputCard } from '../AmountInput/AmountInputCard';
@@ -10,7 +11,7 @@ import { AppIcon } from '../Icon/AppIcon';
 import { Avatar } from '../Avatar';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
 import { CompactDateTimePicker } from '../DateTimePicker/CompactDateTimePicker';
-import { formatAmountInCurrency, normalizeCurrency } from '../../utils/currencyUtils';
+import { formatAmountInCurrency, getCurrencyMeta, normalizeCurrency } from '../../utils/currencyUtils';
 
 export interface EditSplitModalProps {
     isOpen: boolean;
@@ -159,11 +160,11 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
             return;
         }
 
-        const totalBill = parseFloat(amount) || split.totalAmount;
+        const totalBill = split.totalAmount;
         if (totalContributed + amtNum > totalBill) {
             triggerHaptic('warning');
             showToast(
-                `Total contributions (₹${totalContributed + amtNum}) cannot exceed total bill amount (₹${totalBill})`,
+                `Total contributions (${formatAmountInCurrency(totalContributed + amtNum, splitNativeCurrency)}) cannot exceed total bill amount (${formatAmountInCurrency(totalBill, splitNativeCurrency)})`,
                 'warning'
             );
             return;
@@ -177,7 +178,10 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                 amount: amtNum,
             });
             triggerHaptic('success');
-            showToast(`Added contribution of ₹${amtNum} by ${effectiveContribPerson}!`, 'payments');
+            showToast(
+                `Added contribution of ${formatAmountInCurrency(amtNum, splitNativeCurrency)} by ${effectiveContribPerson}!`,
+                'payments'
+            );
             setContribAmount('');
             setIsAddingContrib(false);
         } catch (err: unknown) {
@@ -476,7 +480,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                     {/* Description & Date/Time Card */}
                     <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-3.5">
                         <div className="space-y-1.5">
-                            <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
+                            <label className="text-xs font-medium text-on-surface-variant block">
                                 Description
                             </label>
                             <input
@@ -484,7 +488,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
                                 placeholder="e.g. Dinner at Johnson's Cafe"
-                                className="w-full h-11 px-3.5 rounded-lg bg-surface-canvas border border-border-strong text-sm text-on-surface focus:outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/15 transition-all"
+                                className="w-full h-11 px-3.5 rounded-lg bg-surface-canvas border border-border-strong text-sm text-on-surface focus:outline-hidden focus:border-primary focus:ring-2 focus:ring-primary/15 transition-colors"
                                 required
                             />
                         </div>
@@ -498,8 +502,8 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                     {/* Paid Upfront By Card (Section 6.1 Active Context Pill Style) */}
                     <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5">
                         <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
-                                Paid Upfront By
+                            <label className="text-xs font-medium text-on-surface-variant block">
+                                Paid upfront by
                             </label>
                             {hasSettled && <LockedFieldBadge />}
                         </div>
@@ -516,7 +520,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                                 triggerHaptic('light');
                                                 setPaidBy(person);
                                             }}
-                                            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
+                                            className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                                                 hasSettled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer active:scale-97'
                                             } ${
                                                 isSelected
@@ -534,7 +538,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
 
                     {/* Category Selector Card */}
                     <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5">
-                        <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
+                        <label className="text-xs font-medium text-on-surface-variant block">
                             Category
                         </label>
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -546,7 +550,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                         triggerHaptic('light');
                                         setCategory(cat);
                                     }}
-                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer active:scale-97 ${
+                                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors cursor-pointer active:scale-97 ${
                                         category.toLowerCase() === cat.toLowerCase()
                                             ? 'bg-secondary text-on-secondary border-secondary shadow-xs'
                                             : 'bg-surface-card-subtle text-on-surface-variant border-border-subtle hover:border-border-strong'
@@ -561,9 +565,9 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                     {/* Participants / Shares Card */}
                     <div className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-2.5">
                         <div className="flex items-center justify-between">
-                            <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono block">
+                            <label className="text-xs font-medium text-on-surface-variant block">
                                 {distributionMode === 'SHARES'
-                                    ? `Shares / Weights (${totalShares} shares)`
+                                    ? `Shares / weights (${totalShares} shares)`
                                     : `Participants (${participants.length} people)`}
                             </label>
                             {hasSettled && <LockedFieldBadge />}
@@ -594,7 +598,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                             type="button"
                                             disabled={hasSettled}
                                             onClick={() => toggleParticipant(person)}
-                                            className={`p-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition-all border ${
+                                            className={`p-2.5 rounded-xl flex items-center justify-between text-xs font-semibold transition-colors border ${
                                                 hasSettled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer active:scale-[0.98]'
                                             } ${
                                                 isChecked
@@ -632,7 +636,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                     return (
                                         <div
                                             key={person}
-                                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
+                                            className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-colors ${
                                                 isExcluded
                                                     ? 'bg-surface-card-subtle/60 border-border-subtle opacity-60'
                                                     : 'bg-surface-card-subtle border-border-subtle'
@@ -687,12 +691,12 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <AppIcon name="payments" className="text-[18px] text-primary" />
-                                <span className="text-[11px] font-semibold font-mono uppercase tracking-[0.05em] text-on-surface-variant">
-                                    Upfront Contributions
+                                <span className="text-xs font-medium text-on-surface-variant">
+                                    Upfront contributions
                                 </span>
                                 {currentContributions.length > 0 && (
                                     <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-status-settled-bg text-status-settled-text">
-                                        ₹{totalContributed.toLocaleString('en-IN')}
+                                        {formatAmountInCurrency(totalContributed, splitNativeCurrency)}
                                     </span>
                                 )}
                             </div>
@@ -727,7 +731,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                             <span className="text-[11px] text-on-surface-variant">(Paid upfront)</span>
                                         </div>
                                         <span className="font-mono font-semibold text-primary">
-                                            ₹{Number(c.amount).toLocaleString('en-IN')}
+                                            {formatAmountInCurrency(Number(c.amount), splitNativeCurrency)}
                                         </span>
                                     </div>
                                 ))}
@@ -744,8 +748,8 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         {isAddingContrib && (
                             <div className="p-3 rounded-xl bg-surface-canvas border border-border-strong space-y-3 animate-in fade-in duration-150">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[11px] font-semibold text-primary uppercase tracking-[0.05em] font-mono">
-                                        New Contribution
+                                    <span className="text-xs font-medium text-primary">
+                                        New contribution
                                     </span>
                                     <button
                                         type="button"
@@ -780,11 +784,13 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
 
                                 <div className="space-y-1.5">
                                     <label className="text-[11px] font-semibold text-on-surface-variant block">
-                                        Amount (₹)
+                                        Amount ({getCurrencyMeta(splitNativeCurrency).symbol})
                                     </label>
                                     <div className="flex items-center gap-1.5">
-                                        <div className="flex-1 flex items-center h-9 px-3 rounded-lg bg-surface-card border border-border-strong focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all">
-                                            <span className="text-xs font-bold text-primary font-mono mr-1">₹</span>
+                                        <div className="flex-1 flex items-center h-9 px-3 rounded-lg bg-surface-card border border-border-strong focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-[border-color,box-shadow] duration-150">
+                                            <span className="text-xs font-bold text-primary font-mono mr-1">
+                                                {getCurrencyMeta(splitNativeCurrency).symbol}
+                                            </span>
                                             <input
                                                 type="text"
                                                 inputMode="decimal"
@@ -815,7 +821,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                                 }}
                                                 className="px-2 py-0.5 rounded-md bg-surface-card-subtle hover:bg-surface-container text-on-surface font-mono text-[10px] font-semibold border border-border-subtle cursor-pointer"
                                             >
-                                                +₹{inc}
+                                                +{getCurrencyMeta(splitNativeCurrency).symbol}{inc}
                                             </button>
                                         ))}
                                     </div>
@@ -829,7 +835,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                             setIsAddingContrib(false);
                                             setContribAmount('');
                                         }}
-                                        className="flex-1 h-8.5 rounded-lg bg-surface-card-subtle border border-border-subtle text-on-surface-variant text-xs font-semibold hover:bg-surface-container cursor-pointer"
+                                        className="flex-1 h-9 rounded-lg bg-surface-card-subtle border border-border-subtle text-on-surface-variant text-xs font-semibold hover:bg-surface-container cursor-pointer transition-colors"
                                     >
                                         Cancel
                                     </button>
@@ -837,7 +843,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                                         type="button"
                                         disabled={isSavingContrib || !contribAmount}
                                         onClick={handleAddContribution}
-                                        className="flex-1 h-8.5 rounded-lg bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold shadow-xs flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 active:scale-[0.98] transition-all"
+                                        className="flex-1 h-9 rounded-lg bg-primary hover:bg-primary-dark text-on-primary text-xs font-semibold shadow-xs flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 active:scale-[0.98] transition-colors"
                                     >
                                         <AppIcon name={isSavingContrib ? 'hourglass_top' : 'check'} className="text-[14px]" />
                                         <span>{isSavingContrib ? 'Adding...' : 'Add Contribution'}</span>
@@ -853,7 +859,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                     <button
                         type="button"
                         onClick={onClose}
-                        className="flex-1 h-11 rounded-xl bg-surface-card-subtle border border-border-strong text-xs font-semibold text-on-surface hover:bg-surface-container transition-all active:scale-[0.98] cursor-pointer"
+                        className="flex-1 h-11 rounded-xl bg-surface-card-subtle border border-border-strong text-xs font-semibold text-on-surface hover:bg-surface-container transition-colors active:scale-[0.98] cursor-pointer"
                     >
                         Cancel
                     </button>
@@ -861,7 +867,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
                         type="submit"
                         form="edit-split-form"
                         disabled={isSaving}
-                        className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-bold shadow-xs transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-[0.98]"
+                        className="flex-1 h-11 rounded-xl bg-primary hover:bg-primary-dark text-on-primary text-xs font-semibold shadow-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 active:scale-[0.98]"
                     >
                         <AppIcon name={isSaving ? 'hourglass_top' : 'check'} className="text-[16px]" />
                         <span>{isSaving ? 'Saving...' : 'Save Changes'}</span>
@@ -873,6 +879,7 @@ const EditSplitContent: React.FC<EditSplitContentProps> = ({ split, onClose }) =
 };
 
 export const EditSplitModal: React.FC<EditSplitModalProps> = ({ isOpen, onClose, split }) => {
+    useBodyScrollLock(Boolean(isOpen && split));
     if (!isOpen || !split) return null;
 
     return (

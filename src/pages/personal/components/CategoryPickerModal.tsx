@@ -15,6 +15,7 @@ import {
 } from '../../../utils/formatters';
 import { getCategoryLearnedKeywords } from '../../../utils/categoryKeywords';
 import { triggerHaptic } from '../../../utils/haptics';
+import { useBodyScrollLock } from '../../../utils/scrollLock';
 import { useExpense } from '../../../context';
 
 const DEFAULT_CATEGORY_LOWER_SET = new Set(
@@ -46,6 +47,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
     onCategoryRenamed,
     onCategoryDeleted,
 }) => {
+    useBodyScrollLock(isOpen);
     const { showToast } = useExpense();
     const addCategoryMutation = useAddCategoryMutation();
     const updateCategoryMutation = useUpdateCategoryMutation();
@@ -239,10 +241,10 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                     }`}
                 >
                     <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-on-surface-variant truncate">
+                        <span className="text-xs font-medium text-on-surface-variant truncate">
                             {editingCategory
                                 ? `Editing "${editingCategory}"`
-                                : 'Create Custom Category & Icon'}
+                                : 'Create custom category & icon'}
                         </span>
                         <div className="flex items-center gap-2 shrink-0">
                             <span className="text-[10px] text-on-surface-variant font-mono">
@@ -279,7 +281,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                         <button
                             type="submit"
                             disabled={busy || categoryDraft.trim().length < 2}
-                            className="h-10 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0 transition-all active:scale-95"
+                            className="h-10 px-3.5 rounded-xl bg-primary text-on-primary text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50 shrink-0 transition-[transform,colors] active:scale-95"
                         >
                             <AppIcon
                                 name={
@@ -319,7 +321,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                                         }}
                                         title={opt.label}
                                         aria-label={`Choose ${opt.label} icon`}
-                                        className={`h-9 rounded-xl flex items-center justify-center border transition-all cursor-pointer active:scale-95 ${tileBg} ${tileText} ${
+                                        className={`h-9 rounded-xl flex items-center justify-center border transition-[transform,colors,box-shadow] cursor-pointer active:scale-95 ${tileBg} ${tileText} ${
                                             isIconSelected
                                                 ? 'border-primary ring-2 ring-primary/40 shadow-xs'
                                                 : 'border-border-subtle/70 hover:border-border-strong'
@@ -356,7 +358,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                                         }}
                                         title={theme.label}
                                         aria-label={`Choose ${theme.label} theme color`}
-                                        className={`w-7 h-7 rounded-full flex items-center justify-center border transition-all cursor-pointer active:scale-90 ${theme.bgClass} ${
+                                        className={`w-7 h-7 rounded-full flex items-center justify-center border transition-[transform,colors,box-shadow] cursor-pointer active:scale-90 ${theme.bgClass} ${
                                             isColorSelected
                                                 ? 'border-primary ring-2 ring-primary/40 scale-105'
                                                 : 'border-border-subtle hover:border-border-strong'
@@ -417,8 +419,8 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                     {/* Custom User-Created Categories (Editable & Removable) */}
                     {customCategories.length > 0 && (
                         <div className="space-y-1.5">
-                            <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-on-surface-variant block px-0.5">
-                                Custom Categories ({customCategories.length})
+                            <span className="text-xs font-medium text-on-surface-variant block px-0.5">
+                                Custom categories ({customCategories.length})
                             </span>
                             <div className="space-y-1.5">
                                 {customCategories.map((cat) => {
@@ -433,7 +435,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                                     return (
                                         <div
                                             key={cat}
-                                            className={`p-2 rounded-xl border flex items-center gap-2 transition-all ${
+                                            className={`p-2 rounded-xl border flex items-center gap-2 transition-colors ${
                                                 isBeingEdited
                                                     ? 'bg-primary/10 border-primary ring-1 ring-primary/30'
                                                     : isSelected
@@ -519,8 +521,8 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
 
                     {/* Built-in Default Categories (Intact / Protected) */}
                     <div className="space-y-1.5">
-                        <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.05em] text-on-surface-variant block px-0.5">
-                            Default Categories
+                        <span className="text-xs font-medium text-on-surface-variant block px-0.5">
+                            Default categories
                         </span>
                         <div className="grid grid-cols-2 gap-2">
                             {defaultCategories.map((cat) => {
@@ -544,7 +546,7 @@ export const CategoryPickerModal: React.FC<CategoryPickerModalProps> = ({
                                                 ? `${cat} (${learnedCount} auto-tag keywords)`
                                                 : cat
                                         }
-                                        className={`p-2.5 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer disabled:opacity-55 active:scale-[0.98] ${
+                                        className={`p-2.5 rounded-xl border text-left flex items-center gap-2.5 transition-[transform,colors] cursor-pointer disabled:opacity-55 active:scale-[0.98] ${
                                             isSelected
                                                 ? 'bg-primary/10 border-primary ring-1 ring-primary/30 text-primary'
                                                 : 'bg-surface-card-subtle/70 hover:bg-surface-card-subtle border-border-subtle text-on-surface'

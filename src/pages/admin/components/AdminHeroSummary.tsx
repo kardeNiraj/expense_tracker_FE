@@ -37,15 +37,15 @@ export const AdminHeroSummary: React.FC<AdminHeroSummaryProps> = ({
             <div className="bg-primary text-on-primary rounded-2xl p-4 shadow-xs space-y-3">
                 <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                        <span className="text-[10px] font-mono uppercase tracking-[0.06em] text-primary-light block">
+                        <span className="text-xs font-medium text-primary-light block">
                             {isGlobalAdmin
                                 ? 'Platform Super-Admin'
                                 : `Trip Admin · ${rooms.length} ${rooms.length === 1 ? 'Room' : 'Rooms'}`}
                         </span>
-                        <h1 className="font-headline text-xl font-bold text-on-primary leading-tight">
+                        <h1 className="font-headline text-xl font-semibold text-on-primary leading-tight">
                             Admin Control Center
                         </h1>
-                        <p className="text-[11px] text-primary-light/85 mt-0.5 truncate">
+                        <p className="text-xs text-primary-light/85 mt-0.5 truncate">
                             Room fleets, identity locks &amp; device controls
                         </p>
                     </div>
@@ -55,7 +55,7 @@ export const AdminHeroSummary: React.FC<AdminHeroSummaryProps> = ({
                             type="button"
                             onClick={onRefresh}
                             disabled={isBusy}
-                            className="w-8.5 h-8.5 rounded-xl bg-on-primary/15 hover:bg-on-primary/25 text-on-primary flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
+                            className="w-9 h-9 rounded-xl bg-on-primary/15 hover:bg-on-primary/25 text-on-primary flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50"
                             title="Refresh admin data"
                             aria-label="Refresh admin data"
                         >
@@ -64,7 +64,7 @@ export const AdminHeroSummary: React.FC<AdminHeroSummaryProps> = ({
                         <button
                             type="button"
                             onClick={onExitAdmin}
-                            className="h-8.5 px-2.5 rounded-xl bg-on-primary/15 hover:bg-on-primary/25 text-on-primary text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                            className="h-9 px-2.5 rounded-xl bg-on-primary/15 hover:bg-on-primary/25 text-on-primary text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
                             title="Lock admin mode and return to app"
                         >
                             <AppIcon name="lock" className="text-[14px]" />
@@ -116,11 +116,11 @@ export const AdminHeroSummary: React.FC<AdminHeroSummaryProps> = ({
 
             {/* Clean 2x2 Admin KPI Bento Grid */}
             <div className="grid grid-cols-2 gap-2">
-                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-0.5">
-                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.04em] text-on-surface-variant block">
-                        {isGlobal ? 'Platform Spend' : `${summary.scope?.groupName || 'Room'} Spend`}
+                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-2xs space-y-0.5">
+                    <span className="text-xs font-medium text-on-surface-variant block">
+                        {isGlobal ? 'Platform spend' : `${summary.scope?.groupName || 'Room'} spend`}
                     </span>
-                    <div className="text-xl font-bold font-mono tabular-nums text-on-surface">
+                    <div className="text-xl font-semibold font-mono tabular-nums text-on-surface">
                         {formatCurrency(summary.totalPlatformSpend ?? 0)}
                     </div>
                     <span className="text-[11px] text-on-surface-variant block truncate">
@@ -128,11 +128,11 @@ export const AdminHeroSummary: React.FC<AdminHeroSummaryProps> = ({
                     </span>
                 </div>
 
-                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-0.5">
-                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.04em] text-on-surface-variant block">
-                        {isGlobal ? 'Rooms Fleet' : 'Room Status'}
+                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-2xs space-y-0.5">
+                    <span className="text-xs font-medium text-on-surface-variant block">
+                        {isGlobal ? 'Rooms fleet' : 'Room status'}
                     </span>
-                    <div className="text-xl font-bold font-mono tabular-nums text-on-surface">
+                    <div className="text-xl font-semibold font-mono tabular-nums text-on-surface">
                         {isGlobal ? (
                             <>
                                 {summary.activeRooms ?? (rooms.length > 0 ? rooms.filter((r) => r.status === 'ACTIVE').length : 0)}
@@ -153,11 +153,11 @@ export const AdminHeroSummary: React.FC<AdminHeroSummaryProps> = ({
                     </span>
                 </div>
 
-                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-0.5">
-                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.04em] text-on-surface-variant block">
-                        {isGlobal ? 'Devices' : 'Room Devices'}
+                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-2xs space-y-0.5">
+                    <span className="text-xs font-medium text-on-surface-variant block">
+                        {isGlobal ? 'Devices' : 'Room devices'}
                     </span>
-                    <div className="text-xl font-bold font-mono tabular-nums text-on-surface">
+                    <div className="text-xl font-semibold font-mono tabular-nums text-on-surface">
                         {summary.activeDevices}
                         <span className="text-xs font-normal text-on-surface-variant ml-1">
                             / {summary.totalDevices} active
@@ -170,11 +170,11 @@ export const AdminHeroSummary: React.FC<AdminHeroSummaryProps> = ({
                     </span>
                 </div>
 
-                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-0.5">
-                    <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.04em] text-on-surface-variant block">
-                        Identity Locks
+                <div className="bg-surface-card border border-border-subtle rounded-2xl p-3 shadow-2xs space-y-0.5">
+                    <span className="text-xs font-medium text-on-surface-variant block">
+                        Identity locks
                     </span>
-                    <div className="text-xl font-bold font-mono tabular-nums text-on-surface">
+                    <div className="text-xl font-semibold font-mono tabular-nums text-on-surface">
                         {summary.lockedPeopleCount}
                         <span className="text-xs font-normal text-on-surface-variant ml-1">
                             / {summary.totalPeople} locked

@@ -1,6 +1,7 @@
 import React, { useId, useState } from 'react';
 import { AppIcon } from '../../components';
 import { useExpense } from '../../context';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 
 export const DeviceBlockedScreen: React.FC = () => {
     const {
@@ -14,6 +15,7 @@ export const DeviceBlockedScreen: React.FC = () => {
 
     const [isChecking, setIsChecking] = useState(false);
     const [showAdminModal, setShowAdminModal] = useState(false);
+    useBodyScrollLock(showAdminModal);
     const [passcode, setPasscode] = useState('');
     const [isUnlocking, setIsUnlocking] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -68,8 +70,8 @@ export const DeviceBlockedScreen: React.FC = () => {
                 </div>
 
                 <div className="p-3 rounded-2xl bg-surface-card-subtle border border-border-subtle text-left space-y-1">
-                    <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant block">
-                        Device Identifier
+                    <span className="text-xs font-medium text-on-surface-variant block">
+                        Device identifier
                     </span>
                     <code className="text-xs font-mono text-on-surface break-all select-all">
                         {currentDeviceId}

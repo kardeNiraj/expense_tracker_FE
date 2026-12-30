@@ -30,6 +30,7 @@ import {
 import { formatAmountInCurrency, normalizeCurrency } from '../../utils/currencyUtils';
 import type { Split } from '../../api/types';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { getCategoryMeta } from '../../utils/formatters';
 import {
     computePersonalPairwiseBalances,
@@ -61,6 +62,7 @@ export function SplitsPage() {
     } = useExpense();
 
     const canSettle = !isFormerActiveGroup && !isRoomClosed;
+    const userNativeCurrency = user?.nativeCurrency || 'INR';
 
     // Reset animation sanity registry on context switch (switching room or active person)
     useEffect(() => {
@@ -74,6 +76,7 @@ export function SplitsPage() {
     const [selectedSplitForContribution, setSelectedSplitForContribution] = useState<Split | null>(null);
     const [splitToDelete, setSplitToDelete] = useState<Split | null>(null);
     const [splitToEdit, setSplitToEdit] = useState<Split | null>(null);
+    useBodyScrollLock(Boolean(selectedSplitForContribution || splitToDelete));
     const [contributionAmount, setContributionAmount] = useState('');
     const [contributionPerson, setContributionPerson] = useState('');
     const [expandedSplits, setExpandedSplits] = useState<Record<string, boolean>>({});
@@ -123,6 +126,7 @@ export function SplitsPage() {
                     setCollectSettlement({
                         debtorName: from,
                         amount,
+                        currency: userNativeCurrency,
                         splitId: splitId || undefined,
                         splitIds,
                         description: description || undefined,
@@ -151,7 +155,7 @@ export function SplitsPage() {
         return () => {
             window.removeEventListener('popstate', handleConfirmReceivedParam);
         };
-    }, [setActivePerson]);
+    }, [setActivePerson, userNativeCurrency]);
 
     const { data: focusedSplitDetail } = useSplitDetails(focusedSplitId || undefined);
     const focusedStatus =
@@ -505,7 +509,8 @@ export function SplitsPage() {
                 amount: amt,
             });
             triggerHaptic('success');
-            showToast(`Added contribution of ₹${amt} by ${contributionPerson}!`);
+            const contribCurr = selectedSplitForContribution.nativeCurrency || userNativeCurrency;
+            showToast(`Added contribution of ${formatAmountInCurrency(amt, contribCurr)} by ${contributionPerson}!`);
             setSelectedSplitForContribution(null);
             setContributionAmount('');
             setContributionPerson('');
@@ -605,7 +610,7 @@ export function SplitsPage() {
 
                 if (isYesterday) return 'Yesterday';
 
-                return d.toLocaleDateString('en-IN', {
+                return d.toLocaleDateString(undefined, {
                     day: 'numeric',
                     month: 'short',
                 });
@@ -623,6 +628,7 @@ export function SplitsPage() {
             (p) => p.toLowerCase() === activeUser.toLowerCase()
         );
 
+        const splitNativeCurr = split.nativeCurrency || userNativeCurrency;
         if (isPayer) {
             const unpaidToMe =
                 split.settlements?.filter(
@@ -637,7 +643,7 @@ export function SplitsPage() {
 
             if (awaitingReceivable > 0 && awaitingReceivable === pendingReceivable) {
                 return {
-                    text: `Verify ₹${awaitingReceivable.toLocaleString('en-IN')} paid`,
+                    text: `Verify ${formatAmountInCurrency(awaitingReceivable, splitNativeCurr)} paid`,
                     badgeClass:
                         'bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 font-mono text-[11px] font-bold',
                     icon: 'verified_user',
@@ -645,7 +651,7 @@ export function SplitsPage() {
             }
             if (pendingReceivable > 0) {
                 return {
-                    text: `You get ₹${pendingReceivable.toLocaleString('en-IN')}`,
+                    text: `You get ${formatAmountInCurrency(pendingReceivable, splitNativeCurr)}`,
                     badgeClass: 'bg-status-settled-bg text-status-settled-text border border-status-settled-text/20 font-mono text-[11px] font-semibold',
                     icon: 'call_received',
                 };
@@ -679,7 +685,7 @@ export function SplitsPage() {
             }
             if (mySettlement.status === 'PENDING') {
                 return {
-                    text: `You owe ₹${mySettlement.amount.toLocaleString('en-IN')}`,
+                    text: `You owe ${formatAmountInCurrency(mySettlement.amount, splitNativeCurr)}`,
                     subtext: `to ${mySettlement.to}`,
                     badgeClass: 'bg-status-pending-bg text-status-pending-text font-mono text-[11px] font-bold border border-status-pending-text/20',
                     icon: 'priority_high',
@@ -710,7 +716,7 @@ export function SplitsPage() {
         debtorName: item.from,
         amount: item.netAmount,
         description: item.hasMutualOffset
-            ? `Net after ₹${item.offsetAmount.toLocaleString('en-IN')} offset (${item.allSplits.length} splits)`
+            ? `Net after ${formatAmountInCurrency(item.offsetAmount, userNativeCurrency)} offset (${item.allSplits.length} splits)`
             : item.owedToMeSplits.length > 1
               ? `${item.owedToMeSplits.length} splits (${item.owedToMeSplits.map((s) => s.description).join(', ')})`
               : item.owedToMeSplits[0]?.description || 'Split due',
@@ -767,7 +773,7 @@ export function SplitsPage() {
                         label: tab.label,
                         badge: (
                             <span
-                                className={`text-[10px] font-mono px-1.5 py-0.2 rounded-full transition-colors duration-200 ${
+                                className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full transition-colors duration-200 ${
                                     isSelected
                                         ? 'bg-primary/15 text-primary'
                                         : 'bg-outline-variant/25 text-on-surface-variant'
@@ -784,7 +790,7 @@ export function SplitsPage() {
             {/* 1-Tap Group WhatsApp Summary & Multi-Debtor QR Share */}
             {(effectiveStatusFilter === 'ALL' || effectiveStatusFilter === 'ACTIVE') && activeSplits.length > 0 && (
                 activeReceivableDebtors.length > 0 ? (
-                    <div className="grid grid-cols-2 gap-2">
+                    <div data-tour="splits-share-bar" className="grid grid-cols-2 gap-2">
                         <button
                             type="button"
                             onClick={handleShareGroupTripSummary}
@@ -802,6 +808,7 @@ export function SplitsPage() {
                                     subtitle: (activeGroup?.name || tripInfo?.title)
                                         ? `${activeGroup?.name || tripInfo?.title} • Pay ${activePerson}`
                                         : `Pay ${activePerson}`,
+                                    currency: userNativeCurrency,
                                     debtors: activeReceivableDebtors,
                                 });
                             }}
@@ -817,8 +824,9 @@ export function SplitsPage() {
                 ) : (
                     <button
                         type="button"
+                        data-tour="splits-share-bar"
                         onClick={handleShareGroupTripSummary}
-                        className="w-full h-11 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-semibold text-on-surface flex items-center justify-between hover:bg-surface-container transition-all active:scale-[0.99] cursor-pointer shadow-xs"
+                        className="w-full h-11 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/30 text-xs font-semibold text-on-surface flex items-center justify-between hover:bg-surface-container transition-colors active:scale-[0.99] cursor-pointer shadow-2xs"
                     >
                         <div className="flex items-center gap-2 min-w-0">
                             <span className="w-6 h-6 rounded-full bg-[#25D366]/15 flex items-center justify-center shrink-0">
@@ -876,10 +884,10 @@ export function SplitsPage() {
                                     </div>
                                     <div className="min-w-0">
                                         <span className="text-xs font-bold text-on-surface block truncate">
-                                            {activePerson} ↔ {pair.counterparty} • Net ₹0
+                                            {activePerson} ↔ {pair.counterparty} • Net {formatAmountInCurrency(0, userNativeCurrency)}
                                         </span>
                                         <span className="text-[11px] text-on-surface-variant block truncate">
-                                            ₹{pair.offsetAmount.toLocaleString('en-IN')} cancelled across {pair.allSplits.length} mutual splits
+                                            {formatAmountInCurrency(pair.offsetAmount, userNativeCurrency)} cancelled across {pair.allSplits.length} mutual splits
                                         </span>
                                     </div>
                                 </div>
@@ -1020,9 +1028,9 @@ export function SplitsPage() {
                                 key={split.splitId}
                                 id={`split-card-${split.splitId}`}
                                 style={{ animationDelay: shouldAnimate ? `${Math.min(index * 35, 240)}ms` : undefined }}
-                                className={`bg-surface-container-lowest rounded-2xl border transition-all ${shouldAnimate ? 'animate-card-enter' : ''} ${expanded
+                                className={`bg-surface-container-lowest rounded-2xl border transition-colors ${shouldAnimate ? 'animate-card-enter' : ''} ${expanded
                                         ? 'p-4 border-outline-variant/40 space-y-3.5 shadow-sm'
-                                        : 'p-3.5 border-outline-variant/30 hover:border-primary/40 hover:bg-surface-container-lowest/80 shadow-xs'
+                                        : 'p-3.5 border-outline-variant/30 hover:border-primary/40 hover:bg-surface-container-lowest/80 shadow-2xs'
                                     } ${focusedSplitId === split.splitId ? 'ring-2 ring-primary/40 border-primary/50' : ''}`}
                             >
                                 {/* Split Header / Accordion Trigger */}
@@ -1048,34 +1056,34 @@ export function SplitsPage() {
                                                 <span className="truncate max-w-[120px]">{split.category}</span>
                                             </span>
 
-                                            {/* Overall Split Status Badge (DESIGN.md Section 2.3 & 3) */}
+                                            {/* Overall Split Status Badge */}
                                             {split.status === 'SETTLED' ? (
-                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-settled-bg text-status-settled-text uppercase">
+                                                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-status-settled-bg text-status-settled-text">
                                                     <AppIcon name="done_all" className="text-[13px]" />
                                                     <span>Settled</span>
                                                 </span>
                                             ) : openSettlements === 0 ? (
-                                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-settled-bg text-status-settled-text uppercase">
+                                                <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-status-settled-bg text-status-settled-text">
                                                     <AppIcon name="check" className="text-[13px]" />
-                                                    <span>All Paid</span>
+                                                    <span>All paid</span>
                                                 </span>
                                             ) : pendingOnlySettlements === 0 && awaitingSettlements > 0 ? (
-                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text uppercase">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text animate-pulse" />
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text" />
                                                     <span>{awaitingSettlements} awaiting confirm</span>
                                                 </span>
                                             ) : awaitingSettlements > 0 ? (
-                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text uppercase">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text animate-pulse" />
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-status-awaiting-bg text-status-awaiting-text">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-status-awaiting-text" />
                                                     <span>{awaitingSettlements} sent · {pendingOnlySettlements} due</span>
                                                 </span>
                                             ) : openSettlements < totalSettlements ? (
-                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-partial-bg text-status-partial-text uppercase">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-[#9333ea] animate-pulse" />
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-status-partial-bg text-status-partial-text">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-[#9333ea]" />
                                                     <span>{openSettlements} of {totalSettlements} due</span>
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold font-mono tracking-wide px-2.5 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text uppercase">
+                                                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-status-pending-bg text-status-pending-text">
                                                     <span className="w-1.5 h-1.5 rounded-full bg-[#d97706]" />
                                                     <span>{openSettlements} due</span>
                                                 </span>
@@ -1141,7 +1149,7 @@ export function SplitsPage() {
                                                                                 split.participants.length
                                                                     ) > 0.05
                                                             ))) && (
-                                                        <span className="px-1.5 py-0.2 rounded-md bg-secondary/12 text-secondary text-[10px] font-semibold">
+                                                        <span className="px-1.5 py-0.5 rounded-md bg-secondary/12 text-secondary text-[10px] font-semibold">
                                                             Custom shares
                                                         </span>
                                                     )}
@@ -1174,8 +1182,8 @@ export function SplitsPage() {
                                             <div className="flex items-center gap-2 min-w-0">
                                                 <AppIcon name="tag" className="text-primary text-[16px] shrink-0" />
                                                 <div className="min-w-0">
-                                                    <span className="text-[10px] text-on-surface-variant uppercase font-semibold block leading-none mb-0.5">
-                                                        Split Reference ID
+                                                    <span className="text-[11px] text-on-surface-variant font-medium block leading-none mb-0.5">
+                                                        Split reference ID
                                                     </span>
                                                     <code className="text-xs font-mono font-bold text-on-surface truncate block">
                                                         {split.splitId}
@@ -1212,8 +1220,8 @@ export function SplitsPage() {
                                         {/* Contributions (if any) */}
                                         {split.contributions && split.contributions.length > 0 && (
                                             <div className="bg-surface-container-low/50 rounded-xl p-2.5 space-y-1.5 border border-outline-variant/20">
-                                                <span className="text-[11px] font-semibold text-on-surface-variant block uppercase tracking-wider">
-                                                    Recorded Partial Contributions
+                                                <span className="text-xs font-medium text-on-surface-variant block">
+                                                    Recorded partial contributions
                                                 </span>
                                                 <div className="flex flex-wrap gap-2">
                                                     {split.contributions.map((c, i) => (
@@ -1225,7 +1233,7 @@ export function SplitsPage() {
                                                                 {c.person}:
                                                             </span>
                                                             <span className="font-mono text-primary font-bold">
-                                                                ₹{c.amount}
+                                                                {formatAmountInCurrency(c.amount, split.nativeCurrency || userNativeCurrency)}
                                                             </span>
                                                         </span>
                                                     ))}
@@ -1236,8 +1244,8 @@ export function SplitsPage() {
                                         {/* Settlements Table */}
                                         <div className="space-y-2">
                                             <div className="flex items-center justify-between">
-                                                <span className="text-xs font-bold text-on-surface font-headline uppercase tracking-wider">
-                                                    Settlements Breakdown
+                                                <span className="text-xs font-semibold text-on-surface font-headline">
+                                                    Settlements breakdown
                                                 </span>
                                                 {split.status === 'ACTIVE' && canSettle && (
                                                     <button
@@ -1355,12 +1363,13 @@ export function SplitsPage() {
                                                                     if (!netMeta || !netMeta.hasMutualOffset) {
                                                                         return null;
                                                                     }
+                                                                    const netCurr = split.nativeCurrency || userNativeCurrency;
                                                                     const hintText =
                                                                         netMeta.netSigned === 0
-                                                                            ? `Overall pairwise net with ${netMeta.counterparty}: ₹0 (₹${netMeta.offsetAmount.toLocaleString('en-IN')} offset)`
+                                                                            ? `Overall pairwise net with ${netMeta.counterparty}: ${formatAmountInCurrency(0, netCurr)} (${formatAmountInCurrency(netMeta.offsetAmount, netCurr)} offset)`
                                                                             : netMeta.netSigned > 0
-                                                                              ? `Overall pairwise net: ${netMeta.counterparty} owes ₹${netMeta.netSigned.toLocaleString('en-IN')} (after ₹${netMeta.offsetAmount.toLocaleString('en-IN')} offset)`
-                                                                              : `Overall pairwise net: You owe ${netMeta.counterparty} ₹${Math.abs(netMeta.netSigned).toLocaleString('en-IN')} (after ₹${netMeta.offsetAmount.toLocaleString('en-IN')} offset)`;
+                                                                              ? `Overall pairwise net: ${netMeta.counterparty} owes ${formatAmountInCurrency(netMeta.netSigned, netCurr)} (after ${formatAmountInCurrency(netMeta.offsetAmount, netCurr)} offset)`
+                                                                              : `Overall pairwise net: You owe ${netMeta.counterparty} ${formatAmountInCurrency(Math.abs(netMeta.netSigned), netCurr)} (after ${formatAmountInCurrency(netMeta.offsetAmount, netCurr)} offset)`;
                                                                     return (
                                                                         <div className="px-2 py-1 rounded-lg bg-primary/8 border border-primary/20 text-[11px] font-medium text-primary flex items-center gap-1.5">
                                                                             <AppIcon name="swap_horiz" className="text-[14px] shrink-0" />
@@ -1375,9 +1384,9 @@ export function SplitsPage() {
                                                                     <AppIcon name={isCreditor ? 'verified_user' : 'hourglass_top'} className="text-[14px] shrink-0" />
                                                                     <span>
                                                                         {isCreditor
-                                                                            ? `${s.from} marked ₹${s.amount.toLocaleString('en-IN')} as paid — verify in your UPI app & confirm.`
+                                                                            ? `${s.from} marked ${formatAmountInCurrency(s.amount, split.nativeCurrency || userNativeCurrency)} as paid — verify & confirm.`
                                                                             : isDebtor
-                                                                              ? `You marked ₹${s.amount.toLocaleString('en-IN')} paid — waiting for ${s.to} to validate & confirm.`
+                                                                              ? `You marked ${formatAmountInCurrency(s.amount, split.nativeCurrency || userNativeCurrency)} paid — waiting for ${s.to} to validate & confirm.`
                                                                               : `${s.from} marked paid — awaiting confirmation from ${s.to}.`}
                                                                     </span>
                                                                 </div>
@@ -1399,11 +1408,12 @@ export function SplitsPage() {
                                                                                         setCollectSettlement({
                                                                                             debtorName: s.from,
                                                                                             amount: s.amount,
+                                                                                            currency: split.nativeCurrency || userNativeCurrency,
                                                                                             splitId: split.splitId,
                                                                                             description: split.description,
                                                                                         })
                                                                                     }
-                                                                                    className="flex-1 min-w-0 h-8.5 px-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-outline-variant/30 cursor-pointer active:scale-[0.99] whitespace-nowrap"
+                                                                                    className="flex-1 min-w-0 h-9 px-2.5 rounded-xl bg-surface-container-high hover:bg-surface-container-highest text-on-surface text-xs font-semibold flex items-center justify-center gap-1 transition-colors border border-outline-variant/30 cursor-pointer active:scale-[0.99] whitespace-nowrap"
                                                                                     title={`Show QR code to collect ${formatAmountInCurrency(s.amount, spNative)} from ${s.from}`}
                                                                                 >
                                                                                     <AppIcon name="qr_code_2" className="text-[16px] text-primary shrink-0" />
@@ -1418,7 +1428,7 @@ export function SplitsPage() {
                                                                                             settlingKey === `offset_${s.to}`
                                                                                         }
                                                                                         onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId, false)}
-                                                                                        className="h-8.5 px-2.5 rounded-xl bg-surface-container hover:bg-error-container/40 text-on-surface-variant hover:text-error border border-outline-variant/30 text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
+                                                                                        className="h-9 px-2.5 rounded-xl bg-surface-container hover:bg-error-container/40 text-on-surface-variant hover:text-error border border-outline-variant/30 text-xs font-semibold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
                                                                                         title={`Payment not received yet — reset ${s.from} to Pending`}
                                                                                     >
                                                                                         <AppIcon name="undo" className="text-[15px]" />
@@ -1434,7 +1444,7 @@ export function SplitsPage() {
                                                                                             settlingKey === `offset_${s.to}`
                                                                                         }
                                                                                         onClick={() => void handleRemind(split.splitId, s.from, s.to)}
-                                                                                        className="h-8.5 px-2.5 rounded-xl bg-status-awaiting-bg/85 hover:bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-xs font-bold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
+                                                                                        className="h-9 px-2.5 rounded-xl bg-status-awaiting-bg/85 hover:bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/25 text-xs font-bold flex items-center justify-center gap-1 transition-colors disabled:opacity-50 cursor-pointer active:scale-[0.99] shrink-0 whitespace-nowrap"
                                                                                         title={`Send push payment reminder to ${s.from}`}
                                                                                         aria-label={`Remind ${s.from}`}
                                                                                     >
@@ -1462,7 +1472,7 @@ export function SplitsPage() {
                                                                                             settlingKey === `offset_${s.to}`
                                                                                         }
                                                                                         onClick={() => handleSettle(split.splitId, s.from, s.to, s.fromUserId, s.toUserId)}
-                                                                                        className={`flex-1 min-w-0 h-8.5 px-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50 cursor-pointer active:scale-[0.99] whitespace-nowrap ${
+                                                                                        className={`flex-1 min-w-0 h-9 px-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1 shadow-2xs disabled:opacity-50 cursor-pointer active:scale-[0.99] whitespace-nowrap ${
                                                                                             isPaymentSent
                                                                                                 ? 'bg-primary text-on-primary hover:bg-primary/90'
                                                                                                 : 'bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary'
@@ -1490,7 +1500,7 @@ export function SplitsPage() {
                                                                                                     spNative === 'INR' ? 'UPI' : 'TRANSFER'
                                                                                                 )
                                                                                             }
-                                                                                            className="min-w-0 h-8.5 px-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary/90 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                                                                            className="min-w-0 h-9 px-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary/90 text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
                                                                                             title={`Confirm settled in ${spNative}`}
                                                                                         >
                                                                                             <AppIcon name="done_all" className="text-[14px] shrink-0" />
@@ -1513,7 +1523,7 @@ export function SplitsPage() {
                                                                                                     'CASH'
                                                                                                 )
                                                                                             }
-                                                                                            className="min-w-0 h-8.5 px-2.5 rounded-xl bg-secondary/15 hover:bg-secondary hover:text-on-secondary text-secondary text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                                                                                            className="min-w-0 h-9 px-2.5 rounded-xl bg-secondary/15 hover:bg-secondary hover:text-on-secondary text-secondary text-[11px] font-bold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50 transition-colors"
                                                                                             title={`Confirm settled in ${spLogged}`}
                                                                                         >
                                                                                             <AppIcon name="payments" className="text-[14px] shrink-0" />
@@ -1547,12 +1557,13 @@ export function SplitsPage() {
                                                                                             from: s.from,
                                                                                             to: s.to,
                                                                                             amount: s.amount,
+                                                                                            currency: split.nativeCurrency || userNativeCurrency,
                                                                                             description: split.description,
                                                                                             toUpiId: resolvedUpiId,
                                                                                             isPaymentSent,
                                                                                         })
                                                                                     }
-                                                                                    className="w-9 h-8.5 rounded-xl bg-surface-container-high hover:bg-[#25D366]/10 border border-outline-variant/30 flex items-center justify-center transition-colors cursor-pointer active:scale-95 shrink-0"
+                                                                                    className="w-9 h-9 rounded-xl bg-surface-container-high hover:bg-[#25D366]/10 border border-outline-variant/30 flex items-center justify-center transition-colors cursor-pointer active:scale-95 shrink-0"
                                                                                     title={`Message ${s.to} on WhatsApp`}
                                                                                     aria-label={`Message ${s.to} on WhatsApp`}
                                                                                 >
@@ -1577,7 +1588,7 @@ export function SplitsPage() {
                                                                                                 isPaymentSent: true,
                                                                                             })
                                                                                         }
-                                                                                        className="flex-1 h-8.5 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer active:scale-[0.99] bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 hover:opacity-90"
+                                                                                        className="flex-1 h-9 px-3 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer active:scale-[0.99] bg-status-awaiting-bg text-status-awaiting-text border border-status-awaiting-text/30 hover:opacity-90"
                                                                                     >
                                                                                         <AppIcon name="hourglass_top" className="text-[16px]" />
                                                                                         <span>Awaiting {s.to}&apos;s Confirm · Details</span>
@@ -1599,7 +1610,7 @@ export function SplitsPage() {
                                                                                                     needsUpi: !resolvedUpiId,
                                                                                                 })
                                                                                             }
-                                                                                            className="w-9 h-8.5 rounded-xl bg-surface-container-high hover:bg-status-pending-bg text-tertiary border border-outline-variant/30 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer active:scale-95 shrink-0"
+                                                                                            className="w-9 h-9 rounded-xl bg-surface-container-high hover:bg-status-pending-bg text-tertiary border border-outline-variant/30 flex items-center justify-center transition-colors disabled:opacity-50 cursor-pointer active:scale-95 shrink-0"
                                                                                             title={`Send push notification to ${s.to} about this payment`}
                                                                                             aria-label={`Notify ${s.to} in SplitNest`}
                                                                                         >
@@ -1623,7 +1634,7 @@ export function SplitsPage() {
                                                                                                     description: split.description,
                                                                                                 })
                                                                                             }
-                                                                                            className="flex-1 h-8.5 px-3 rounded-xl bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary border border-primary/20 text-xs font-bold flex items-center justify-center gap-1 transition-all cursor-pointer active:scale-[0.99] whitespace-nowrap disabled:opacity-50"
+                                                                                            className="flex-1 h-9 px-3 rounded-xl bg-primary-fixed hover:bg-primary text-on-primary-fixed hover:text-on-primary border border-primary/20 text-xs font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer active:scale-[0.99] whitespace-nowrap disabled:opacity-50"
                                                                                             title={`Already paid ${formatAmountInCurrency(s.amount, split.nativeCurrency || 'INR')}? Notify ${s.to} to confirm`}
                                                                                         >
                                                                                             <AppIcon
@@ -1666,7 +1677,8 @@ export function SplitsPage() {
                                                             triggerHaptic('medium');
                                                             setGroupCollectData({
                                                                 title: `Share QRs — ${split.description}`,
-                                                                subtitle: `Split total ₹${split.totalAmount.toLocaleString('en-IN')}`,
+                                                                subtitle: `Split total ${formatAmountInCurrency(split.totalAmount, split.nativeCurrency || userNativeCurrency)}`,
+                                                                currency: split.nativeCurrency || userNativeCurrency,
                                                                 debtors: splitCreditorDebtors,
                                                             });
                                                         }}
@@ -1833,6 +1845,7 @@ export function SplitsPage() {
 
                             <AmountInputCard
                                 label="Contribution Amount"
+                                currencyCode={selectedSplitForContribution.nativeCurrency || userNativeCurrency}
                                 value={contributionAmount}
                                 onChangeValue={setContributionAmount}
                                 placeholder="0"
@@ -1911,7 +1924,7 @@ export function SplitsPage() {
                         <div className="p-3 rounded-xl bg-surface-container-low text-xs space-y-1">
                             <div className="font-semibold text-on-surface">{splitToDelete.description}</div>
                             <div className="text-on-surface-variant">
-                                Total: <span className="font-mono font-bold text-on-surface">₹{splitToDelete.totalAmount.toLocaleString('en-IN')}</span> • Paid by {splitToDelete.paidBy}
+                                Total: <span className="font-mono font-bold text-on-surface">{formatAmountInCurrency(splitToDelete.totalAmount, splitToDelete.nativeCurrency || userNativeCurrency)}</span> • Paid by {splitToDelete.paidBy}
                             </div>
                         </div>
 

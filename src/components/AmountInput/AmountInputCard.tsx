@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { triggerHaptic } from '../../utils/haptics';
 import { AppIcon } from '../Icon/AppIcon';
-import { getCurrencyMeta } from '../../utils/currencyUtils';
+import { getCurrencyMeta, formatAmountInCurrency } from '../../utils/currencyUtils';
 import {
     evaluateAmountExpression,
     formatCalcNumber,
@@ -222,7 +222,7 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
         >
             {/* Header Label Row */}
             <div className="flex items-center justify-between gap-2">
-                <label className="text-[11px] font-semibold text-on-surface-variant uppercase tracking-[0.05em] font-mono truncate">
+                <label className="text-xs font-medium text-on-surface-variant truncate">
                     {label}
                 </label>
                 <div className="flex items-center gap-2 shrink-0">
@@ -230,10 +230,10 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                         <button
                             type="button"
                             onClick={handleCommitEquals}
-                            className="px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/25 text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer hover:bg-primary hover:text-on-primary transition-colors"
+                            className="px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/25 text-[11px] font-mono font-medium flex items-center gap-1 cursor-pointer hover:bg-primary hover:text-on-primary transition-colors"
                             title="Tap to apply calculated amount"
                         >
-                            <span>= {currencyMeta.symbol}{evaluatedPreview.toLocaleString('en-IN')}</span>
+                            <span>= {formatAmountInCurrency(evaluatedPreview, currencyCode)}</span>
                         </button>
                     )}
                     {rightBadge ? (
@@ -242,12 +242,12 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                         <button
                             type="button"
                             onClick={handleClear}
-                            className="text-[11px] font-mono font-semibold text-negative hover:underline cursor-pointer shrink-0"
+                            className="text-[11px] font-mono font-medium text-negative hover:underline cursor-pointer shrink-0"
                         >
                             Clear
                         </button>
                     ) : (
-                        <span className="text-[10px] font-mono font-semibold text-on-surface-variant/60 uppercase tracking-wider shrink-0">
+                        <span className="text-[11px] font-mono font-medium text-on-surface-variant shrink-0">
                             {currencyMeta.code}
                         </span>
                     )}
@@ -256,7 +256,7 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
 
             {/* Anchored Currency Input Field (DESIGN.md Section 6.4) */}
             <div
-                className={`${compact ? 'h-11 px-2.5 gap-2.5' : 'h-13 px-3 gap-3'} rounded-xl bg-surface-canvas border border-border-strong flex items-center transition-all ${
+                className={`${compact ? 'h-11 px-2.5 gap-2.5' : 'h-12 px-3 gap-3'} rounded-xl bg-surface-canvas border border-border-strong flex items-center transition-[border-color,box-shadow] duration-150 ${
                     disabled
                         ? 'opacity-65 cursor-not-allowed'
                         : 'focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20'
@@ -299,9 +299,9 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                         }
                         className={`${
                             compact ? 'w-7 h-7' : 'w-8 h-8'
-                        } rounded-lg flex items-center justify-center border transition-all cursor-pointer shrink-0 active:scale-95 ${
+                        } rounded-lg flex items-center justify-center border transition-[background-color,color,border-color,transform] duration-150 cursor-pointer shrink-0 active:scale-95 ${
                             isCalcOpen
-                                ? 'bg-primary text-on-primary border-primary shadow-2xs'
+                                ? 'bg-primary text-on-primary border-primary'
                                 : 'bg-surface-card-subtle hover:bg-surface-container text-on-surface-variant hover:text-primary border-border-subtle'
                         }`}
                     >
@@ -315,15 +315,15 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                 <div className="p-2.5 rounded-xl bg-surface-canvas border border-border-subtle space-y-2 animate-in fade-in duration-150">
                     {/* Quick Discount & Tax Presets */}
                     <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5">
-                        <span className="text-[9px] font-mono font-bold uppercase tracking-wider text-on-surface-variant/75 pr-1 shrink-0">
-                            Quick %:
+                        <span className="text-[11px] font-mono font-medium text-on-surface-variant pr-1 shrink-0">
+                            Quick %
                         </span>
                         {QUICK_ADJUST_CHIPS.map((chip) => (
                             <button
                                 key={chip.label}
                                 type="button"
                                 onClick={() => handleApplyPercentDiscountChip(chip.token)}
-                                className={`h-6 px-2 rounded-md font-mono text-[10px] font-bold border shrink-0 transition-all active:scale-95 cursor-pointer ${
+                                className={`h-6 px-2 rounded-md font-mono text-[11px] font-medium border shrink-0 transition-colors active:scale-95 cursor-pointer ${
                                     chip.label.startsWith('-')
                                         ? 'bg-status-pending-bg/80 text-status-pending-text border-tertiary/25 hover:bg-status-pending-bg'
                                         : 'bg-primary/10 text-primary border-primary/25 hover:bg-primary/20'
@@ -460,7 +460,7 @@ export const AmountInputCard: React.FC<AmountInputCardProps> = ({
                             key={inc}
                             type="button"
                             onClick={() => handleIncrement(inc)}
-                            className="h-8 rounded-lg bg-surface-card-subtle hover:bg-surface-container border border-border-subtle hover:border-border-strong text-on-surface font-mono text-[11px] font-semibold transition-all active:scale-95 cursor-pointer"
+                            className="h-8 rounded-lg bg-surface-card-subtle hover:bg-surface-container border border-border-subtle hover:border-border-strong text-on-surface font-mono text-[11px] font-medium transition-colors active:scale-95 cursor-pointer"
                         >
                             +{currencyMeta.symbol}{inc}
                         </button>

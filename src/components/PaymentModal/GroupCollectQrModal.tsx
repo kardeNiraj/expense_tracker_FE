@@ -4,6 +4,7 @@ import { QRCode } from '../QRCode';
 import { useExpense } from '../../context';
 import { usePeopleDetails, useUpdateUpiMutation } from '../../api';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import {
     buildUpiPaymentUri,
     downloadQrCards,
@@ -15,6 +16,7 @@ import {
 } from '../../utils/qr';
 import { AppIcon } from '../Icon/AppIcon';
 import { SlidingTabs } from '../Tabs/SlidingTabs';
+import { formatAmountInCurrency, getCurrencyMeta, normalizeCurrency } from '../../utils/currencyUtils';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
 
@@ -28,6 +30,7 @@ export interface GroupCollectDebtorItem {
 export interface GroupCollectQrModalData {
     title: string;
     subtitle?: string;
+    currency?: string;
     debtors: GroupCollectDebtorItem[];
 }
 
@@ -64,6 +67,9 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
         (p) => p.name.toLowerCase() === activePerson.toLowerCase()
     );
     const myUpiId = myDetail?.upiId?.trim() || '';
+    const collectCurr = normalizeCurrency(data.currency, 'INR');
+    const isInrUpi = collectCurr === 'INR';
+    const currMeta = getCurrencyMeta(collectCurr);
 
     const [upiInput, setUpiInput] = useState(myUpiId);
     const [isEditingUpi, setIsEditingUpi] = useState(false);
@@ -129,7 +135,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
         async (debtor: GroupCollectDebtorItem): Promise<PreparedQrCard> => {
             const uri = buildDebtorUri(debtor);
             const roundedAmount = Math.round(debtor.amount * 100) / 100;
-            const amountLabel = `₹${debtor.amount.toLocaleString('en-IN')}`;
+            const amountLabel = formatAmountInCurrency(debtor.amount, collectCurr);
             const blob = await renderUpiQrCardToPngBlob({
                 value: uri,
                 title: `Pay ${activePerson}`,
@@ -150,7 +156,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
                 fileName,
             };
         },
-        [activePerson, buildDebtorUri, data.subtitle, myUpiId]
+        [activePerson, buildDebtorUri, collectCurr, data.subtitle, myUpiId]
     );
 
     const renderOpenQrCard = useCallback(async (): Promise<PreparedQrCard> => {
@@ -190,7 +196,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
     // Proactively pre-render PNG Files for whichever tab is active so Share Sheet
     // opens synchronously on tap (preserving iOS Safari transient user activation).
     useEffect(() => {
-        if (!myUpiId || isEditingUpi || data.debtors.length === 0) {
+        if (!isInrUpi || !myUpiId || isEditingUpi || data.debtors.length === 0) {
             return;
         }
         let cancelled = false;
@@ -236,16 +242,17 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
         data.debtors,
         includeAmountInQr,
         isEditingUpi,
+        isInrUpi,
         myUpiId,
         renderDebtorCard,
         renderOpenQrCard,
     ]);
 
     const whatsappMessage = useMemo(() => {
-        if (!myUpiId) return '';
+        if (isInrUpi && !myUpiId) return '';
         const origin = typeof window !== 'undefined' ? window.location.origin : '';
 
-        if (!includeAmountInQr && selectedDebtors.length === 0) {
+        if (isInrUpi && !includeAmountInQr && selectedDebtors.length === 0) {
             return [
                 `💸 *UPI Collect QR — Pay ${activePerson}*`,
                 data.subtitle ? `📍 ${data.subtitle}` : '',
@@ -265,8 +272,27 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
 
         const lines = selectedDebtors.map((d) => {
             const desc = d.description ? ` _(${d.description})_` : '';
-            return `• *${d.debtorName}*: ₹${d.amount.toLocaleString('en-IN')}${desc}`;
+            return `• *${d.debtorName}*: ${formatAmountInCurrency(d.amount, collectCurr)}${desc}`;
         });
+
+        const totalFormatted = formatAmountInCurrency(totalSelectedAmount, collectCurr);
+
+        if (!isInrUpi) {
+            return [
+                `💸 *Pending Balances — Pay ${activePerson} (${collectCurr})*`,
+                data.subtitle ? `📍 ${data.subtitle}` : '',
+                '',
+                `*Shares Included (${selectedDebtors.length} • ${totalFormatted}):*`,
+                ...lines,
+                '',
+                origin ? `🔗 ${origin}` : '',
+            ]
+                .filter((line, idx, arr) => {
+                    if (line === '') return idx > 0 && arr[idx - 1] !== '';
+                    return true;
+                })
+                .join('\n');
+        }
 
         return [
             includeAmountInQr
@@ -275,7 +301,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
             data.subtitle ? `📍 ${data.subtitle}` : '',
             `💳 *UPI ID:* ${myUpiId}`,
             '',
-            `*Shares Included (${selectedDebtors.length} • ₹${totalSelectedAmount.toLocaleString('en-IN')}):*`,
+            `*Shares Included (${selectedDebtors.length} • ${totalFormatted}):*`,
             ...lines,
             '',
             includeAmountInQr
@@ -290,8 +316,10 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
             .join('\n');
     }, [
         activePerson,
+        collectCurr,
         data.subtitle,
         includeAmountInQr,
+        isInrUpi,
         myUpiId,
         selectedDebtors,
         totalSelectedAmount,
@@ -460,7 +488,8 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
         if (!myUpiId || sharingSingleKey) return;
         triggerHaptic('light');
         setSharingSingleKey(key);
-        const msg = `Hey ${debtor.debtorName}! Payment request for ₹${debtor.amount.toLocaleString('en-IN')}${debtor.description ? ` (${debtor.description})` : ''}.\n\nPay to ${activePerson} (UPI: ${myUpiId})\nSave this QR & scan from Gallery in PhonePe / GPay / Paytm.`;
+        const debtorAmtFormatted = formatAmountInCurrency(debtor.amount, collectCurr);
+        const msg = `Hey ${debtor.debtorName}! Payment request for ${debtorAmtFormatted}${debtor.description ? ` (${debtor.description})` : ''}.\n\nPay to ${activePerson} (UPI: ${myUpiId})\nSave this QR & scan from Gallery in PhonePe / GPay / Paytm.`;
         copyMessageNonBlocking(msg);
 
         try {
@@ -472,7 +501,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
             const outcome = await shareOrDownloadQrCard(
                 card.blob,
                 card.fileName,
-                `Pay ${activePerson} — ${debtor.debtorName} (₹${debtor.amount.toLocaleString('en-IN')})`,
+                `Pay ${activePerson} — ${debtor.debtorName} (${debtorAmtFormatted})`,
                 msg
             );
             if (outcome === 'shared') {
@@ -625,8 +654,74 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
                     </div>
 
                     {/* Body */}
-                    <div className="p-4 overflow-y-auto space-y-4">
-                        {!myUpiId || isEditingUpi ? (
+                    <div className="p-4 overflow-y-auto overscroll-contain space-y-4">
+                        {!isInrUpi ? (
+                            <>
+                                <div className="bg-surface-container-low rounded-2xl p-3.5 border border-outline-variant/25 space-y-2.5">
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-xs font-bold text-on-surface">
+                                            Non-INR Transfer Summary ({collectCurr})
+                                        </span>
+                                        <button
+                                            type="button"
+                                            onClick={handleToggleAllDebtors}
+                                            className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                                        >
+                                            {selectedKeys.length === data.debtors.length
+                                                ? 'Clear All'
+                                                : 'Select All'}
+                                        </button>
+                                    </div>
+                                    <p className="text-[11px] text-on-surface-variant">
+                                        UPI QR cards are INR-only. Select people below to share a WhatsApp payment summary in {collectCurr}.
+                                    </p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                        {data.debtors.map((debtor) => {
+                                            const key = getDebtorKey(debtor.debtorName);
+                                            const isSelected = selectedKeySet.has(key);
+                                            return (
+                                                <button
+                                                    key={key}
+                                                    type="button"
+                                                    onClick={() => handleToggleDebtor(debtor.debtorName)}
+                                                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border flex items-center gap-1 transition-colors cursor-pointer ${
+                                                        isSelected
+                                                            ? 'bg-primary/10 border-primary/40 text-primary'
+                                                            : 'bg-surface-container-lowest border-outline-variant/30 text-on-surface-variant opacity-70'
+                                                    }`}
+                                                >
+                                                    <AppIcon name={isSelected ? 'check' : 'add'} className="text-[13px]" />
+                                                    <span>
+                                                        {debtor.debtorName} · {formatAmountInCurrency(debtor.amount, collectCurr)}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                                {whatsappMessage && (
+                                    <div className="bg-surface-container-low/80 border border-outline-variant/25 rounded-2xl p-3 space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className="text-[11px] font-bold text-on-surface flex items-center gap-1">
+                                                <AppIcon name="chat" className="text-[#25D366] text-[15px]" />
+                                                <span>Accompanying WhatsApp Message</span>
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onClick={() => void handleCopyMessage()}
+                                                className="text-[11px] font-bold text-primary hover:underline flex items-center gap-1 cursor-pointer"
+                                            >
+                                                <AppIcon name={copiedMsg ? 'check' : 'content_copy'} className="text-[13px]" />
+                                                <span>{copiedMsg ? 'Copied' : 'Copy Msg'}</span>
+                                            </button>
+                                        </div>
+                                        <pre className="text-[11px] leading-relaxed text-on-surface-variant whitespace-pre-wrap font-sans max-h-32 overflow-y-auto bg-surface-container-lowest rounded-xl p-2.5 border border-outline-variant/20">
+                                            {whatsappMessage}
+                                        </pre>
+                                    </div>
+                                )}
+                            </>
+                        ) : !myUpiId || isEditingUpi ? (
                             <div className="bg-surface-container-low p-4 rounded-2xl border border-outline-variant/30 space-y-3">
                                 <div className="flex items-start gap-2.5">
                                     <AppIcon name="account_balance_wallet" className="text-secondary text-[22px] mt-0.5 shrink-0" />
@@ -735,7 +830,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
                                         value={includeAmountInQr ? 'fixed' : 'open'}
                                         onChange={(next) => setIncludeAmountInQr(next === 'fixed')}
                                         options={[
-                                            { id: 'fixed', label: 'Fixed ₹ Per Debtor' },
+                                            { id: 'fixed', label: `Fixed ${currMeta.symbol} Per Debtor` },
                                             { id: 'open', label: 'Open Amount QR' },
                                         ]}
                                     />
@@ -808,12 +903,12 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
 
                                                         {/* QR Preview */}
                                                         <div className="flex flex-col items-center bg-white rounded-xl p-2 border border-neutral-200">
-                                                            <span className="text-[9px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 mb-1.5 truncate max-w-full">
+                                                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 mb-1.5 truncate max-w-full">
                                                                 For {debtor.debtorName}
                                                             </span>
                                                             {qrUri && <QRCode value={qrUri} size={96} />}
-                                                            <span className="text-sm font-extrabold font-mono text-emerald-700 mt-1.5">
-                                                                ₹{debtor.amount.toLocaleString('en-IN')}
+                                                            <span className="text-sm font-semibold font-mono tabular-nums text-emerald-700 mt-1.5">
+                                                                {formatAmountInCurrency(debtor.amount, collectCurr)}
                                                             </span>
                                                         </div>
 
@@ -848,7 +943,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
                                         <div className="bg-surface-container-low/70 border border-outline-variant/25 rounded-2xl p-4 flex flex-col items-center text-center space-y-2.5">
                                             <div className="bg-white rounded-2xl p-3 border border-neutral-200 shadow-xs flex flex-col items-center">
                                                 <div className="flex items-center gap-1.5 mb-2">
-                                                    <span className="text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
+                                                    <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
                                                         Open Amount QR
                                                     </span>
                                                     {isOpenCardReady && (
@@ -901,7 +996,7 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
                                                         >
                                                             <AppIcon name={isSelected ? 'check' : 'add'} className="text-[13px]" />
                                                             <span>
-                                                                {debtor.debtorName} · ₹{debtor.amount.toLocaleString('en-IN')}
+                                                                {debtor.debtorName} · {formatAmountInCurrency(debtor.amount, collectCurr)}
                                                             </span>
                                                         </button>
                                                     );
@@ -938,7 +1033,19 @@ const GroupCollectQrContent: React.FC<GroupCollectQrContentProps> = ({
                     </div>
 
                     {/* Footer Actions */}
-                    {myUpiId && !isEditingUpi && (
+                    {!isInrUpi ? (
+                        <div className="p-4 pb-safe border-t border-outline-variant/20 bg-surface-container-lowest space-y-2">
+                            <button
+                                type="button"
+                                disabled={!whatsappMessage}
+                                onClick={handleOpenWhatsAppText}
+                                className="w-full h-12 px-4 rounded-xl bg-[#25D366] hover:bg-[#20ba59] text-white font-bold text-sm shadow-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                            >
+                                <AppIcon name="chat" className="text-[20px]" />
+                                <span>Share {collectCurr} Summary to WhatsApp</span>
+                            </button>
+                        </div>
+                    ) : myUpiId && !isEditingUpi && (
                         <div className="p-4 pb-safe border-t border-outline-variant/20 bg-surface-container-lowest space-y-2">
                             <button
                                 type="button"
@@ -1018,6 +1125,8 @@ export const GroupCollectQrModal: React.FC<GroupCollectQrModalProps> = ({
     onClose,
     data,
 }) => {
+    useBodyScrollLock(Boolean(isOpen && data && data.debtors.length > 0));
+
     if (!isOpen || !data || data.debtors.length === 0) return null;
 
     const modalKey = `${data.title}-${data.debtors.map((d) => `${d.debtorName}:${d.amount}`).join('|')}`;

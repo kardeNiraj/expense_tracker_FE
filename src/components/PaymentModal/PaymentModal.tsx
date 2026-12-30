@@ -3,6 +3,7 @@ import { Avatar } from '../Avatar';
 import { QRCode } from '../QRCode';
 import { useExpense } from '../../context';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import {
     buildUpiPaymentUri,
     parseUpiQrPayload,
@@ -111,12 +112,22 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
         }
     };
 
+    const activeDisplayAmount =
+        settleCurrChoice === 'logged' && hasForeignOption && settlement.originalAmount !== undefined
+            ? settlement.originalAmount
+            : settlement.amount;
+    const activeDisplayCurrency =
+        settleCurrChoice === 'logged' && hasForeignOption ? loggedCurr : nativeCurr;
+
     const handleCopyAmount = async () => {
         try {
-            await navigator.clipboard.writeText(settlement.amount.toString());
+            await navigator.clipboard.writeText(activeDisplayAmount.toString());
             triggerHaptic('light');
             setCopiedAmount(true);
-            showToast(`Copied amount: ₹${settlement.amount}`, 'payments');
+            showToast(
+                `Copied amount: ${formatAmountInCurrency(activeDisplayAmount, activeDisplayCurrency)}`,
+                'payments'
+            );
             setTimeout(() => setCopiedAmount(false), 2500);
         } catch {
             triggerHaptic('warning');
@@ -131,7 +142,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
         try {
             const amountLabel =
                 hasPositiveAmount && includeAmountInQr
-                    ? `₹${settlement.amount.toLocaleString('en-IN')}`
+                    ? formatAmountInCurrency(settlement.amount, nativeCurr)
                     : 'Open Amount (enter in UPI app)';
             const blob = await renderUpiQrCardToPngBlob({
                 value: qrValue,
@@ -141,7 +152,9 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                 upiId: activeUpiId,
             });
             const safeName = settlement.to.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase() || 'payee';
-            const shareAmtText = hasPositiveAmount ? ` ₹${settlement.amount.toLocaleString('en-IN')}` : '';
+            const shareAmtText = hasPositiveAmount
+                ? ` ${formatAmountInCurrency(settlement.amount, nativeCurr)}`
+                : '';
             const outcome = await shareOrDownloadQrCard(
                 blob,
                 `splitnest-pay-${safeName}.png`,
@@ -176,7 +189,10 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
 
     const handleShareWhatsAppPayment = () => {
         triggerHaptic('light');
-        const text = `Hey ${settlement.to}, confirming payment details for ${settlement.description || 'our split'}:\n💰 Amount: ₹${settlement.amount}\n💳 Payee UPI: ${activeUpiId || 'Ask payee'}`;
+        const amtText = formatAmountInCurrency(activeDisplayAmount, activeDisplayCurrency);
+        const text = isUsingInrUpi
+            ? `Hey ${settlement.to}, confirming payment details for ${settlement.description || 'our split'}:\n💰 Amount: ${amtText}\n💳 Payee UPI: ${activeUpiId || 'Ask payee'}`
+            : `Hey ${settlement.to}, confirming payment details for ${settlement.description || 'our split'}:\n💰 Amount: ${amtText}`;
         window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
     };
 
@@ -208,7 +224,9 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
     const handleNotifyPaidOnWhatsapp = () => {
         triggerHaptic('success');
         const payer = settlement.from || activePerson;
-        const text = `Hey ${settlement.to}, I (${payer}) just paid ₹${settlement.amount} for "${settlement.description || 'Split'}" via UPI (${activeUpiId || 'QR'}). Please confirm in SplitNest!`;
+        const amtText = formatAmountInCurrency(activeDisplayAmount, activeDisplayCurrency);
+        const viaPart = isUsingInrUpi ? ` via UPI (${activeUpiId || 'QR'})` : ` in ${activeDisplayCurrency}`;
+        const text = `Hey ${settlement.to}, I (${payer}) just paid ${amtText} for "${settlement.description || 'Split'}"${viaPart}. Please confirm in SplitNest!`;
         window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
         onClose();
     };
@@ -224,7 +242,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                 />
 
                 {/* Modal Bottom Sheet Card */}
-                <div className="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface animate-in slide-in-from-bottom duration-250">
+                <div className="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface animate-in slide-in-from-bottom duration-250">
                     {/* Mobile Drawer Pull Handle Indicator */}
                     <div className="w-12 h-1 bg-outline-variant/40 rounded-full mx-auto -mt-1 mb-2 sm:hidden" />
 
@@ -273,10 +291,10 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                             />
                         )}
                         <div>
-                            <span className="text-[10px] tracking-wider uppercase font-semibold text-on-surface-variant">
-                                Amount to Pay ({activeSettledCurrency})
+                            <span className="text-xs font-medium text-on-surface-variant">
+                                Amount to pay ({activeSettledCurrency})
                             </span>
-                            <div className="text-3xl font-extrabold font-mono text-primary flex items-center justify-center gap-1.5 mt-0.5">
+                            <div className="text-3xl font-semibold font-mono tabular-nums text-primary flex items-center justify-center gap-1.5 mt-0.5">
                                 {hasPositiveAmount ? (
                                     <>
                                         <span>
@@ -390,7 +408,8 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                                     onClick={() => {
                                         triggerHaptic('light');
                                         const payer = settlement.from || activePerson;
-                                        const text = `Hey ${settlement.to}, I (${payer}) owe ₹${settlement.amount.toLocaleString('en-IN')} for "${settlement.description || 'our split'}" on SplitNest. Could you share your UPI ID or QR?`;
+                                        const amtText = formatAmountInCurrency(activeDisplayAmount, activeDisplayCurrency);
+                                        const text = `Hey ${settlement.to}, I (${payer}) owe ${amtText} for "${settlement.description || 'our split'}" on SplitNest. Could you share your UPI ID or QR?`;
                                         window.open(
                                             `https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`,
                                             '_blank',
@@ -526,7 +545,7 @@ const PaymentModalContent: React.FC<PaymentModalContentProps> = ({
                     </div>
 
                     <p className="text-[11px] text-on-surface-variant text-center leading-relaxed">
-                        Once you transfer{hasPositiveAmount ? ` ₹${settlement.amount.toLocaleString('en-IN')}` : ''},{' '}
+                        Once you transfer{hasPositiveAmount ? ` ${formatAmountInCurrency(activeDisplayAmount, activeDisplayCurrency)}` : ''},{' '}
                         <strong className="text-on-surface">{settlement.to}</strong> taps <strong>Confirm</strong> in SplitNest to mark this settled.
                     </p>
                 </div>
@@ -552,6 +571,8 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
     onClose,
     settlement,
 }) => {
+    useBodyScrollLock(Boolean(isOpen && settlement));
+
     if (!isOpen || !settlement) return null;
 
     return (

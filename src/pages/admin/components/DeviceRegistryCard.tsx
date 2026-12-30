@@ -106,7 +106,7 @@ export const DeviceRegistryCard: React.FC<DeviceRegistryCardProps> = ({
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Search member, label, OS, or ID..."
                     aria-label="Search devices by name, label, platform, or ID"
-                    className="w-full h-9.5 pl-9 pr-3 rounded-xl bg-surface-card border border-border-subtle text-xs text-on-surface focus:border-primary focus:outline-none"
+                    className="w-full h-10 pl-9 pr-3 rounded-xl bg-surface-card border border-border-subtle text-xs text-on-surface focus:border-primary focus:outline-none"
                 />
             </div>
 

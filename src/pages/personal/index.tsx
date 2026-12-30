@@ -323,85 +323,80 @@ export function PersonalPage() {
                 summary && (
                     <>
                         {/* Hero Card */}
-                        <div className="relative overflow-hidden rounded-3xl p-5 bg-gradient-to-br from-[#004532] via-[#065f46] to-[#0f766e] text-white shadow-md">
-                            <div className="absolute -right-8 -top-8 w-36 h-36 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-                            <div className="absolute -left-8 -bottom-10 w-32 h-32 rounded-full bg-[#99efe5]/15 blur-2xl pointer-events-none" />
+                        <div className="rounded-2xl p-5 bg-surface-card border border-border-subtle shadow-2xs space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-xs font-medium text-on-surface-variant">
+                                    {selectedRoomId === 'ALL'
+                                        ? 'Overall personal spend'
+                                        : `${data.byRoom.find((r) => r.groupId === selectedRoomId)?.roomName || 'Room'} spend`}
+                                </span>
 
-                            <div className="relative z-10 space-y-3">
-                                <div className="flex items-center justify-between gap-2">
-                                    <span className="label-pill uppercase text-white/85">
-                                        {selectedRoomId === 'ALL'
-                                            ? 'Overall Personal Spend'
-                                            : `${data.byRoom.find((r) => r.groupId === selectedRoomId)?.roomName || 'Room'} Spend`}
+                                {momDelta !== null && (
+                                    <span
+                                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-medium tabular-nums inline-flex items-center gap-1 ${
+                                            isMomDown
+                                                ? 'bg-status-settled-bg text-status-settled-text'
+                                                : 'bg-status-pending-bg text-status-pending-text'
+                                        }`}
+                                    >
+                                        <AppIcon
+                                            name={isMomDown ? 'trending_down' : 'trending_up'}
+                                            className="text-[12px]"
+                                        />
+                                        {Math.abs(momDelta)}% MoM
                                     </span>
+                                )}
+                            </div>
 
-                                    {momDelta !== null && (
-                                        <span
-                                            className={`px-2.5 py-0.5 rounded-full label-pill uppercase tabular-nums inline-flex items-center gap-1 ${
-                                                isMomDown
-                                                    ? 'bg-status-settled-bg text-status-settled-text'
-                                                    : 'bg-status-pending-bg text-status-pending-text'
-                                            }`}
-                                        >
-                                            <AppIcon
-                                                name={isMomDown ? 'trending_down' : 'trending_up'}
-                                                className="text-[12px]"
-                                            />
-                                            {Math.abs(momDelta)}% MoM
-                                        </span>
-                                    )}
-                                </div>
+                            <div className="flex items-baseline justify-between gap-2">
+                                <p className="display-currency-mobile sm:text-[36px] sm:leading-[44px] tracking-tight tabular-nums text-primary font-mono">
+                                    {formatCurrency(summary.totalSpend, userNativeCurrency)}
+                                </p>
+                                <span className="text-xs text-on-surface-variant font-mono tabular-nums shrink-0">
+                                    {summary.totalTransactions}{' '}
+                                    {summary.totalTransactions === 1 ? 'entry' : 'entries'}
+                                </span>
+                            </div>
 
-                                <div className="flex items-baseline justify-between gap-2">
-                                    <p className="display-currency-mobile sm:text-[36px] sm:leading-[44px] tracking-tight tabular-nums text-white font-mono">
-                                        {formatCurrency(summary.totalSpend, userNativeCurrency)}
-                                    </p>
-                                    <span className="text-xs text-white/85 font-mono tabular-nums shrink-0">
-                                        {summary.totalTransactions}{' '}
-                                        {summary.totalTransactions === 1 ? 'entry' : 'entries'}
+                            <CurrencyBreakdownStrip
+                                byCurrency={data?.byCurrency}
+                                nativeCurrency={userNativeCurrency}
+                                tone="surface"
+                            />
+
+                            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-border-subtle">
+                                <div className="p-2.5 rounded-xl bg-surface-container-low border border-border-subtle/70">
+                                    <span className="text-[11px] font-medium text-on-surface-variant block">
+                                        Direct
+                                    </span>
+                                    <span className="text-sm font-semibold font-mono tabular-nums text-on-surface block mt-0.5">
+                                        {formatCurrency(summary.directSpend, userNativeCurrency)}
+                                    </span>
+                                    <span className="text-[10px] text-on-surface-variant">
+                                        {summary.directCount} personal
                                     </span>
                                 </div>
-
-                                <CurrencyBreakdownStrip
-                                    byCurrency={data?.byCurrency}
-                                    nativeCurrency={userNativeCurrency}
-                                    tone="hero"
-                                />
-
-                                <div className="grid grid-cols-3 gap-2 pt-1">
-                                    <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-xs">
-                                        <span className="text-[10px] uppercase tracking-[0.05em] text-white/80 font-mono block">
-                                            Direct
-                                        </span>
-                                        <span className="text-sm font-bold font-mono tabular-nums text-white block mt-0.5">
-                                            {formatCurrency(summary.directSpend, userNativeCurrency)}
-                                        </span>
-                                        <span className="text-[10px] text-white/75">
-                                            {summary.directCount} personal
-                                        </span>
-                                    </div>
-                                    <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-xs">
-                                        <span className="text-[10px] uppercase tracking-[0.05em] text-white/80 font-mono block">
-                                            Split Share
-                                        </span>
-                                        <span className="text-sm font-bold font-mono tabular-nums text-white block mt-0.5">
-                                            {formatCurrency(summary.splitShareSpend, userNativeCurrency)}
-                                        </span>
-                                        <span className="text-[10px] text-white/75">
-                                            {summary.splitCount} splits
-                                        </span>
-                                    </div>
-                                    <div className="p-2.5 rounded-xl bg-white/10 backdrop-blur-xs">
-                                        <span className="text-[10px] uppercase tracking-[0.05em] text-white/80 font-mono block">
-                                            Paid Out
-                                        </span>
-                                        <span className="text-sm font-bold font-mono tabular-nums text-white block mt-0.5">
-                                            {formatCurrency(summary.outOfPocketPaid, userNativeCurrency)}
-                                        </span>
-                                        <span className="text-[10px] text-white/75">
-                                            upfront cash
-                                        </span>
-                                    </div>
+                                <div className="p-2.5 rounded-xl bg-surface-container-low border border-border-subtle/70">
+                                    <span className="text-[11px] font-medium text-on-surface-variant block">
+                                        Split share
+                                    </span>
+                                    <span className="text-sm font-semibold font-mono tabular-nums text-on-surface block mt-0.5">
+                                        {formatCurrency(summary.splitShareSpend, userNativeCurrency)}
+                                    </span>
+                                    <span className="text-[10px] text-on-surface-variant">
+                                        {summary.splitCount} splits
+                                    </span>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-surface-container-low border border-border-subtle/70">
+                                    <span className="text-[11px] font-medium text-on-surface-variant block">
+                                        Paid out
+                                    </span>
+                                    <span className="text-sm font-semibold font-mono tabular-nums text-on-surface block mt-0.5">
+                                        {formatCurrency(summary.outOfPocketPaid, userNativeCurrency)}
+                                    </span>
+                                    <span className="text-[10px] text-on-surface-variant">
+                                        upfront cash
+                                    </span>
                                 </div>
                             </div>
                         </div>
@@ -454,7 +449,7 @@ export function PersonalPage() {
                                             setSelectedMonth('ALL');
                                             setSelectedRange(opt.id);
                                         }}
-                                        className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold font-mono uppercase tracking-[0.04em] border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                                        className={`px-3 py-1.5 rounded-xl text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                                             isActive
                                                 ? 'bg-secondary text-on-secondary border-secondary shadow-2xs'
                                                 : 'bg-surface-card text-on-surface-variant border-border-subtle hover:border-border-strong'
@@ -531,13 +526,13 @@ export function PersonalPage() {
                                             />
                                             <span>{room.roomName}</span>
                                             <span
-                                                className={`font-mono text-[10px] px-1.5 py-0.2 rounded-full ${
+                                                className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
                                                     isActive
                                                         ? 'bg-white/20 text-white'
                                                         : 'bg-surface-card-subtle text-on-surface-variant'
                                                 }`}
                                             >
-                                                ₹{room.totalSpend.toLocaleString('en-IN')}
+                                                {formatCurrency(room.totalSpend, user?.nativeCurrency || 'INR')}
                                             </span>
                                         </button>
                                     );
@@ -547,7 +542,7 @@ export function PersonalPage() {
 
                         {/* Category & Room Breakdown Card */}
                         <section className="bg-surface-card rounded-2xl p-4 border border-border-subtle shadow-[0_1px_3px_rgba(15,23,42,0.05)] space-y-3.5">
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                            <div data-tour="personal-breakdown-header" className="flex items-center justify-between gap-2 flex-wrap">
                                 <SlidingTabs
                                     ariaLabel="Personal breakdown view"
                                     layout="fit"
@@ -559,7 +554,7 @@ export function PersonalPage() {
                                             id: 'categories',
                                             label: 'By Category',
                                             badge: (
-                                                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-primary/12 text-primary">
+                                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/12 text-primary">
                                                     {data.byCategory.length}
                                                 </span>
                                             ),
@@ -568,7 +563,7 @@ export function PersonalPage() {
                                             id: 'rooms',
                                             label: 'By Room',
                                             badge: (
-                                                <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-primary/12 text-primary">
+                                                <span className="text-[10px] font-mono px-1.5 py-0.5 rounded-full bg-primary/12 text-primary">
                                                     {data.byRoom.length}
                                                 </span>
                                             ),
@@ -602,8 +597,8 @@ export function PersonalPage() {
                                                 <div
                                                     key={cat.category}
                                                     style={{ width: `${Math.max(cat.percentage, 2)}%` }}
-                                                    className={`${BAR_COLORS[idx % BAR_COLORS.length]} transition-all`}
-                                                    title={`${cat.category}: ₹${cat.amount.toLocaleString('en-IN')} (${cat.percentage}%)`}
+                                                    className={`${BAR_COLORS[idx % BAR_COLORS.length]} transition-[width]`}
+                                                    title={`${cat.category}: ${formatCurrency(cat.amount, user?.nativeCurrency || 'INR')} (${cat.percentage}%)`}
                                                 />
                                             ))}
                                         </div>
@@ -624,7 +619,7 @@ export function PersonalPage() {
                                                                 isActive ? 'ALL' : cat.category
                                                             );
                                                         }}
-                                                        className={`w-full p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-left transition-all cursor-pointer ${
+                                                        className={`w-full p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
                                                             isActive
                                                                 ? 'bg-primary/8 border-primary/40 ring-1 ring-primary/20'
                                                                 : 'bg-surface-card-subtle/50 hover:bg-surface-card-subtle border-border-subtle'
@@ -651,14 +646,14 @@ export function PersonalPage() {
                                                                 <span className="text-[11px] text-on-surface-variant block">
                                                                     {cat.count}{' '}
                                                                     {cat.count === 1 ? 'tx' : 'txs'} ·
-                                                                    Direct ₹{cat.directAmount.toLocaleString('en-IN')} ·
-                                                                    Split ₹{cat.splitAmount.toLocaleString('en-IN')}
+                                                                    Direct {formatCurrency(cat.directAmount, user?.nativeCurrency || 'INR')} ·
+                                                                    Split {formatCurrency(cat.splitAmount, user?.nativeCurrency || 'INR')}
                                                                 </span>
                                                             </div>
                                                         </div>
 
                                                         <span className="text-xs font-bold font-mono tabular-nums text-on-surface shrink-0">
-                                                            ₹{cat.amount.toLocaleString('en-IN')}
+                                                            {formatCurrency(cat.amount, user?.nativeCurrency || 'INR')}
                                                         </span>
                                                     </button>
                                                 );
@@ -677,7 +672,7 @@ export function PersonalPage() {
                                         return (
                                             <div
                                                 key={room.groupId}
-                                                className={`p-3 rounded-xl border transition-all space-y-2 ${
+                                                className={`p-3 rounded-xl border transition-colors space-y-2 ${
                                                     isActive
                                                         ? 'bg-primary/8 border-primary/40 ring-1 ring-primary/20'
                                                         : 'bg-surface-card-subtle/50 border-border-subtle'
@@ -706,7 +701,7 @@ export function PersonalPage() {
                                                                     {room.roomName}
                                                                 </span>
                                                                 {room.isReadOnly && (
-                                                                    <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-on-surface-variant text-[9px] font-mono uppercase">
+                                                                    <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[10px] font-medium">
                                                                         {room.membershipStatus === 'FORMER'
                                                                             ? 'Former'
                                                                             : room.roomStatus}
@@ -716,15 +711,15 @@ export function PersonalPage() {
                                                             <span className="text-[11px] text-on-surface-variant block">
                                                                 {room.count}{' '}
                                                                 {room.count === 1 ? 'entry' : 'entries'} ·
-                                                                Direct ₹{room.directSpend.toLocaleString('en-IN')} ·
-                                                                Split ₹{room.splitShareSpend.toLocaleString('en-IN')}
+                                                                Direct {formatCurrency(room.directSpend, user?.nativeCurrency || 'INR')} ·
+                                                                Split {formatCurrency(room.splitShareSpend, user?.nativeCurrency || 'INR')}
                                                             </span>
                                                         </div>
                                                     </button>
 
                                                     <div className="text-right shrink-0">
                                                         <span className="text-xs font-bold font-mono tabular-nums text-primary block">
-                                                            ₹{room.totalSpend.toLocaleString('en-IN')}
+                                                            {formatCurrency(room.totalSpend, user?.nativeCurrency || 'INR')}
                                                         </span>
                                                         <span className="text-[10px] font-mono text-on-surface-variant">
                                                             {room.percentage}% of total
@@ -734,7 +729,7 @@ export function PersonalPage() {
 
                                                 <div className="h-1.5 w-full rounded-full bg-surface-card overflow-hidden">
                                                     <div
-                                                        className="h-full bg-primary rounded-full transition-all duration-300"
+                                                        className="h-full bg-primary rounded-full transition-[width] duration-300"
                                                         style={{
                                                             width: `${Math.min(100, Math.max(room.percentage, room.totalSpend > 0 ? 4 : 0))}%`,
                                                         }}
@@ -887,7 +882,7 @@ export function PersonalPage() {
                                                 onClick={() => {
                                                     if (isSelectMode) toggleSelectItem(item);
                                                 }}
-                                                className={`bg-surface-card rounded-2xl p-3.5 border transition-all space-y-2.5 ${
+                                                className={`bg-surface-card rounded-2xl p-3.5 border transition-colors space-y-2.5 ${
                                                     isSelectMode ? 'cursor-pointer' : ''
                                                 } ${
                                                     isChecked
@@ -933,7 +928,7 @@ export function PersonalPage() {
                                                                     {item.description}
                                                                 </span>
                                                                 <span
-                                                                    className={`px-1.5 py-0.2 rounded text-[9px] font-mono font-semibold uppercase shrink-0 ${
+                                                                    className={`px-1.5 py-0.5 rounded text-[10px] font-medium shrink-0 ${
                                                                         item.kind === 'SPLIT'
                                                                             ? 'bg-secondary/12 text-secondary'
                                                                             : 'bg-primary/10 text-primary'
@@ -946,7 +941,7 @@ export function PersonalPage() {
                                                             </div>
 
                                                             <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-on-surface-variant">
-                                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-md bg-surface-card-subtle border border-border-subtle text-on-surface font-medium">
+                                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-surface-card-subtle border border-border-subtle text-on-surface font-medium">
                                                                     <AppIcon
                                                                         name={item.roomIcon || 'groups'}
                                                                         className="text-[12px] text-primary"
@@ -974,9 +969,10 @@ export function PersonalPage() {
                                                         {item.kind === 'SPLIT' &&
                                                             item.totalBill > item.amount && (
                                                                 <span className="text-[10px] font-mono text-on-surface-variant block">
-                                                                    of ₹
-                                                                    {item.totalBill.toLocaleString(
-                                                                        'en-IN'
+                                                                    of{' '}
+                                                                    {formatCurrency(
+                                                                        item.totalBill,
+                                                                        item.nativeCurrency || user?.nativeCurrency || 'INR'
                                                                     )}
                                                                 </span>
                                                             )}
@@ -1148,10 +1144,11 @@ export function PersonalPage() {
                                 {selectedItemsList.length === 1 ? 'expense' : 'expenses'} selected
                             </span>
                             <span className="text-[10px] opacity-80 font-mono block">
-                                Total: ₹
-                                {selectedItemsList
-                                    .reduce((sum, i) => sum + i.amount, 0)
-                                    .toLocaleString('en-IN')}
+                                Total:{' '}
+                                {formatCurrency(
+                                    selectedItemsList.reduce((sum, i) => sum + i.amount, 0),
+                                    user?.nativeCurrency || 'INR'
+                                )}
                             </span>
                         </div>
                         <div className="flex items-center gap-2 shrink-0">
@@ -1195,7 +1192,10 @@ export function PersonalPage() {
                 }
                 subtitle={
                     pickerTarget?.mode === 'single'
-                        ? `${pickerTarget.item.description} · ${pickerTarget.item.roomName} · ₹${pickerTarget.item.amount.toLocaleString('en-IN')}`
+                        ? `${pickerTarget.item.description} · ${pickerTarget.item.roomName} · ${formatCurrency(
+                              pickerTarget.item.amount,
+                              pickerTarget.item.nativeCurrency || user?.nativeCurrency || 'INR'
+                          )}`
                         : pickerTarget?.mode === 'bulk'
                           ? `Across selected rooms`
                           : 'Tap a category to filter or add your own'

@@ -82,7 +82,7 @@ export const JoinRoomModal: React.FC = () => {
             isOpen={isOpen}
             onClose={handleClose}
             zIndexClass="z-70"
-            sheetClassName="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface"
+            sheetClassName="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface"
         >
                 <div className="w-12 h-1 bg-outline-variant/40 rounded-full mx-auto -mt-1 mb-1 sm:hidden" />
 
@@ -93,8 +93,8 @@ export const JoinRoomModal: React.FC = () => {
                             <AppIcon name={preview?.icon || 'groups'} className="text-[22px]" />
                         </div>
                         <div className="min-w-0">
-                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary block">
-                                Room Invite • {pendingInviteCode}
+                            <span className="text-xs font-medium text-primary block">
+                                Room invite · {pendingInviteCode}
                             </span>
                             <h2 className="text-sm font-bold text-on-surface truncate">
                                 {invitePreviewQuery.isLoading

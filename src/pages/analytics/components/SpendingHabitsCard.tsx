@@ -1,5 +1,6 @@
 import React from 'react';
 import type { AnalyticsDayOfWeekPoint } from '../../../api/types';
+import { formatCurrency } from '../../../utils/formatters';
 
 interface SpendingHabitsCardProps {
     directSpend: number;
@@ -8,6 +9,7 @@ interface SpendingHabitsCardProps {
     trueSpend: number;
     dayOfWeek: AnalyticsDayOfWeekPoint[];
     isGroupView: boolean;
+    nativeCurrency?: string;
 }
 
 export const SpendingHabitsCard: React.FC<SpendingHabitsCardProps> = ({
@@ -17,6 +19,7 @@ export const SpendingHabitsCard: React.FC<SpendingHabitsCardProps> = ({
     trueSpend,
     dayOfWeek,
     isGroupView,
+    nativeCurrency = 'INR',
 }) => {
     const splitPct = trueSpend > 0 ? Math.round((splitShareSpend / trueSpend) * 100) : 0;
     const directPct = trueSpend > 0 ? 100 - splitPct : 0;
@@ -83,8 +86,8 @@ export const SpendingHabitsCard: React.FC<SpendingHabitsCardProps> = ({
                     )}
                 </div>
                 <div className="flex items-center justify-between text-xs font-mono font-semibold tabular-nums text-on-surface-variant">
-                    <span>₹{splitShareSpend.toLocaleString('en-IN')}</span>
-                    <span>₹{directSpend.toLocaleString('en-IN')}</span>
+                    <span>{formatCurrency(splitShareSpend, nativeCurrency)}</span>
+                    <span>{formatCurrency(directSpend, nativeCurrency)}</span>
                 </div>
             </div>
 
@@ -92,12 +95,12 @@ export const SpendingHabitsCard: React.FC<SpendingHabitsCardProps> = ({
             {!isGroupView && (
                 <div className="p-3 rounded-xl bg-surface-card-subtle/70 border border-border-subtle flex items-center justify-between gap-3">
                     <div className="min-w-0">
-                        <span className="text-[11px] font-semibold uppercase tracking-[0.05em] text-on-surface-variant font-mono block">
-                            Paid Upfront vs True Share
+                        <span className="text-xs font-medium text-on-surface-variant block">
+                            Paid upfront vs true share
                         </span>
                         <p className="text-xs text-on-surface mt-0.5 tabular-nums">
-                            Paid ₹{outOfPocketPaid.toLocaleString('en-IN')} for ₹
-                            {trueSpend.toLocaleString('en-IN')} personal share
+                            Paid {formatCurrency(outOfPocketPaid, nativeCurrency)} for{' '}
+                            {formatCurrency(trueSpend, nativeCurrency)} personal share
                         </p>
                     </div>
                     <span
@@ -110,9 +113,9 @@ export const SpendingHabitsCard: React.FC<SpendingHabitsCardProps> = ({
                         }`}
                     >
                         {cashflowDiff > 0
-                            ? `+₹${cashflowDiff.toLocaleString('en-IN')}`
+                            ? `+${formatCurrency(cashflowDiff, nativeCurrency)}`
                             : cashflowDiff < 0
-                              ? `-₹${Math.abs(cashflowDiff).toLocaleString('en-IN')}`
+                              ? `-${formatCurrency(Math.abs(cashflowDiff), nativeCurrency)}`
                               : 'Balanced'}
                     </span>
                 </div>
@@ -133,15 +136,15 @@ export const SpendingHabitsCard: React.FC<SpendingHabitsCardProps> = ({
                     {dayOfWeek.map((d) => {
                         const heightPct =
                             d.amount > 0
-                                ? Math.max(12, Math.round((d.amount / maxDowAmount) * 100))
-                                : 4;
+                                ? Math.max(10, Math.round((d.amount / maxDowAmount) * 100))
+                                : 0;
                         const isPeak = peakDay && peakDay.day === d.day && d.amount > 0;
 
                         return (
                             <div
                                 key={d.day}
                                 className="flex flex-col items-center gap-1.5"
-                                title={`${d.day}: ₹${d.amount.toLocaleString('en-IN')} (${d.count} items)`}
+                                title={`${d.day}: ${formatCurrency(d.amount, nativeCurrency)} (${d.count} items)`}
                             >
                                 <span className="text-[10px] font-mono tabular-nums text-on-surface-variant h-3 flex items-center">
                                     {d.amount > 0
@@ -150,19 +153,19 @@ export const SpendingHabitsCard: React.FC<SpendingHabitsCardProps> = ({
                                             : `${Math.round(d.amount)}`
                                         : '0'}
                                 </span>
-                                <div className="w-full h-20 bg-surface-card-subtle rounded-lg flex items-end p-0.5 border border-border-subtle">
-                                    <div
-                                        className={`w-full rounded-md transition-[height] duration-300 ${
-                                            isPeak
-                                                ? 'bg-tertiary'
-                                                : d.isWeekend
-                                                  ? 'bg-secondary'
-                                                  : d.amount > 0
-                                                    ? 'bg-primary'
-                                                    : 'bg-border-strong/50'
-                                        }`}
-                                        style={{ height: `${heightPct}%` }}
-                                    />
+                                <div className="w-full h-20 bg-surface-card-subtle rounded-lg overflow-hidden flex items-end border border-border-subtle">
+                                    {heightPct > 0 && (
+                                        <div
+                                            className={`w-full transition-[height] duration-300 ${
+                                                isPeak
+                                                    ? 'bg-tertiary'
+                                                    : d.isWeekend
+                                                      ? 'bg-secondary'
+                                                      : 'bg-primary'
+                                            }`}
+                                            style={{ height: `${heightPct}%` }}
+                                        />
+                                    )}
                                 </div>
                                 <span
                                     className={`text-[11px] font-mono ${

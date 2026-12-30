@@ -32,8 +32,8 @@ export interface SlidingTabsProps<T extends string = string> {
 }
 
 const SIZE_CLASSES: Record<NonNullable<SlidingTabsProps['size']>, string> = {
-    xs: 'min-h-6.5 py-0.5 px-2 text-[10px] gap-1',
-    sm: 'min-h-7.5 py-1 px-2.5 text-[11px] gap-1',
+    xs: 'min-h-7 py-0.5 px-2 text-[11px] gap-1',
+    sm: 'min-h-8 py-1 px-2.5 text-xs gap-1',
     md: 'min-h-9 py-1.5 px-3 text-xs gap-1.5',
     lg: 'min-h-10 py-1.5 px-3 text-xs gap-1.5',
 };
@@ -54,20 +54,20 @@ const INDICATOR_ROUNDED_CLASSES: Record<NonNullable<SlidingTabsProps['rounded']>
 
 const TONE_INDICATOR_CLASSES: Record<SlidingTabTone, string> = {
     primary:
-        'bg-primary/15 backdrop-blur-md border border-primary/25 shadow-[0_2px_10px_rgba(6,95,70,0.12),inset_0_1px_0_rgba(255,255,255,0.68)]',
+        'bg-primary/10 border border-primary/25 shadow-2xs',
     secondary:
-        'bg-secondary/15 backdrop-blur-md border border-secondary/30 shadow-[0_2px_10px_rgba(15,118,110,0.12),inset_0_1px_0_rgba(255,255,255,0.68)]',
+        'bg-secondary/10 border border-secondary/25 shadow-2xs',
     negative:
-        'bg-negative/12 backdrop-blur-md border border-negative/25 shadow-[0_2px_10px_rgba(190,18,60,0.12),inset_0_1px_0_rgba(255,255,255,0.65)]',
+        'bg-negative/10 border border-negative/25 shadow-2xs',
     neutral:
-        'bg-white/75 backdrop-blur-md border border-border-strong/80 shadow-[0_2px_8px_rgba(15,23,42,0.08),inset_0_1px_0_rgba(255,255,255,0.9)]',
+        'bg-surface-card border border-border-strong shadow-2xs',
 };
 
 const TONE_TEXT_CLASSES: Record<SlidingTabTone, string> = {
-    primary: 'text-primary font-bold',
-    secondary: 'text-secondary font-bold',
-    negative: 'text-negative font-bold',
-    neutral: 'text-on-surface font-bold',
+    primary: 'text-primary font-semibold',
+    secondary: 'text-secondary font-semibold',
+    negative: 'text-negative font-semibold',
+    neutral: 'text-on-surface font-semibold',
 };
 
 const GRID_COLS_CLASS: Record<number, string> = {
@@ -154,17 +154,22 @@ export function SlidingTabs<T extends string = string>({
     }, []);
 
     useLayoutEffect(() => {
+        const valueChanged = latestValueRef.current !== value;
         latestValueRef.current = value;
         const shouldSlide = hasInitializedRef.current;
         syncIndicator(value, shouldSlide ? 'slide' : 'snap');
         hasInitializedRef.current = true;
 
         const activeBtn = tabRefs.current[value];
-        if (shouldSlide && scrollable && activeBtn) {
-            activeBtn.scrollIntoView({
+        const trackEl = trackRef.current;
+        if (shouldSlide && valueChanged && scrollable && activeBtn && trackEl) {
+            const targetLeft = Math.max(
+                0,
+                activeBtn.offsetLeft - (trackEl.clientWidth - activeBtn.offsetWidth) / 2
+            );
+            trackEl.scrollTo({
+                left: targetLeft,
                 behavior: 'smooth',
-                block: 'nearest',
-                inline: 'center',
             });
         }
     }, [options, scrollable, syncIndicator, value]);

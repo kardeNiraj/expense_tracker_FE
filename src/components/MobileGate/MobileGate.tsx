@@ -46,47 +46,31 @@ export const MobileGate: React.FC<MobileGateProps> = ({ children, breakpoint = E
                 Using pure CSS responsive classes so resizing responds with ZERO delay
                ========================================================================= */}
             <div
-                className="hidden md:flex min-h-screen w-full relative overflow-hidden bg-neutral-50 text-neutral-900 flex-col items-center justify-center p-6 select-none"
+                className="hidden md:flex min-h-screen w-full relative overflow-hidden bg-surface-canvas text-on-surface flex-col items-center justify-center p-6 select-none"
                 aria-label="Desktop screen blocker"
             >
-                {/* Ambient glow backgrounds using theme primary/secondary colors */}
-                <div className="absolute -top-40 -left-40 w-96 h-96 bg-primary-200/50 rounded-full blur-3xl pointer-events-none animate-pulse" />
-                <div className="absolute -bottom-40 -right-40 w-96 h-96 bg-secondary-200/50 rounded-full blur-3xl pointer-events-none" />
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-primary-100/40 rounded-full blur-3xl pointer-events-none" />
-
-                {/* Subtle grid pattern overlay */}
-                <div
-                    className="absolute inset-0 opacity-[0.04] pointer-events-none"
-                    style={{
-                        backgroundImage: `radial-gradient(circle at 1px 1px, #1a1a1a 1px, transparent 0)`,
-                        backgroundSize: '32px 32px',
-                    }}
-                />
-
                 {/* Main Card */}
-                <div className="relative z-10 max-w-lg w-full bg-white/95 border border-neutral-200/80 backdrop-blur-xl rounded-3xl p-8 shadow-xl shadow-neutral-900/5 text-center">
+                <div className="relative z-10 max-w-lg w-full bg-surface-card border border-border-subtle rounded-2xl p-8 shadow-sm text-center">
 
                     {/* Status Pill Badge */}
-                    <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-primary-50 border border-primary-200 text-primary-700 text-xs font-semibold tracking-wide uppercase mb-6">
-                        <span className="w-2 h-2 rounded-full bg-primary-500 animate-ping" />
-                        <span className="w-1.5 h-1.5 rounded-full bg-primary-500 -ml-3" />
-                        Mobile-Only Experience
+                    <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-surface-card-subtle border border-border-subtle text-primary text-xs font-mono font-medium mb-6">
+                        <span className="w-2 h-2 rounded-full bg-primary" />
+                        Mobile view
                     </div>
 
-                    {/* Animated Phone Graphic */}
-                    <div className="relative mx-auto mb-6 w-24 h-40 rounded-2xl border-4 border-neutral-200 bg-white shadow-md flex flex-col items-center justify-between p-2 group hover:border-primary-400 transition-colors duration-300">
+                    {/* Phone Frame */}
+                    <div className="relative mx-auto mb-6 w-24 h-40 rounded-2xl border-2 border-border-strong bg-surface-card flex flex-col items-center justify-between p-2">
                         {/* Speaker Notch */}
-                        <div className="w-8 h-1 bg-neutral-200 rounded-full group-hover:bg-primary-300 transition-colors" />
+                        <div className="w-8 h-1 bg-border-strong rounded-full" />
 
                         {/* Screen Content Preview */}
-                        <div className="w-full flex-1 my-1.5 bg-neutral-50 rounded-lg flex flex-col items-center justify-center p-2 border border-neutral-200/70">
-                            {/* Animated screen icon */}
+                        <div className="w-full flex-1 my-2 bg-surface-canvas rounded-lg flex flex-col items-center justify-center p-2 border border-border-subtle">
                             <svg
-                                className="w-8 h-8 text-primary-600 animate-bounce"
+                                className="w-7 h-7 text-primary"
                                 fill="none"
                                 viewBox="0 0 24 24"
                                 stroke="currentColor"
-                                strokeWidth="1.8"
+                                strokeWidth="1.6"
                             >
                                 <path
                                     strokeLinecap="round"
@@ -94,19 +78,19 @@ export const MobileGate: React.FC<MobileGateProps> = ({ children, breakpoint = E
                                     d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"
                                 />
                             </svg>
-                            <span className="text-[9px] font-medium text-neutral-500 mt-1">Ready</span>
+                            <span className="text-[10px] font-mono text-on-surface-variant mt-1">Ready</span>
                         </div>
 
                         {/* Home indicator bar */}
-                        <div className="w-10 h-1 bg-neutral-200 rounded-full" />
+                        <div className="w-10 h-1 bg-border-strong rounded-full" />
                     </div>
 
                     {/* Headings */}
-                    <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-900 tracking-tight mb-2">
-                        Please Open on Mobile
+                    <h1 className="text-2xl font-semibold text-on-surface font-headline tracking-tight mb-2">
+                        Open SplitNest on mobile
                     </h1>
-                    <p className="text-neutral-600 text-sm leading-relaxed mb-6">
-                        Expense Tracker is crafted specifically for mobile screens for fast, seamless expense tracking on the go.
+                    <p className="text-on-surface-variant text-sm leading-relaxed mb-6">
+                        SplitNest is laid out for mobile viewports below {breakpoint}px for quick pocket expense tracking.
                     </p>
 
                     {/* Live Responsive Resize Monitor */}
@@ -122,9 +106,9 @@ export const MobileGate: React.FC<MobileGateProps> = ({ children, breakpoint = E
                         </div>
 
                         {/* Progress Bar towards Mobile Width */}
-                        <div className="w-full h-2 bg-neutral-200 rounded-full overflow-hidden">
+                        <div className="w-full h-2 bg-border-subtle rounded-full overflow-hidden">
                             <div
-                                className="h-full bg-gradient-to-r from-primary-500 to-secondary-500 transition-all duration-150 ease-out rounded-full"
+                                className="h-full bg-primary transition-[width] duration-150 ease-out rounded-full"
                                 style={{ width: `${progressPercent}%` }}
                             />
                         </div>
@@ -166,18 +150,18 @@ export const MobileGate: React.FC<MobileGateProps> = ({ children, breakpoint = E
                             <button
                                 onClick={handleCopyUrl}
                                 type="button"
-                                className="mt-2 w-full py-1.5 px-2 rounded-lg bg-white hover:bg-neutral-100 text-neutral-700 text-[11px] font-medium border border-neutral-300 hover:border-primary-400 transition-all flex items-center justify-center gap-1 cursor-pointer shadow-xs"
+                                className="mt-2 w-full py-1.5 px-2 rounded-lg bg-surface-card hover:bg-surface-card-subtle text-on-surface text-[11px] font-medium border border-border-strong hover:border-primary transition-colors flex items-center justify-center gap-1 cursor-pointer"
                             >
                                 {copied ? (
                                     <>
-                                        <svg className="w-3 h-3 text-primary-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <svg className="w-3 h-3 text-primary" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
                                         </svg>
-                                        <span className="text-primary-600 font-semibold">Copied!</span>
+                                        <span className="text-primary font-semibold">Copied</span>
                                     </>
                                 ) : (
                                     <>
-                                        <svg className="w-3 h-3 text-neutral-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <svg className="w-3 h-3 text-on-surface-variant" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
                                         </svg>
                                         <span>Copy App Link</span>
@@ -191,7 +175,7 @@ export const MobileGate: React.FC<MobileGateProps> = ({ children, breakpoint = E
                     <button
                         onClick={() => setPreviewInDesktop(true)}
                         type="button"
-                        className="w-full mt-4 py-2.5 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold shadow-md flex items-center justify-center gap-2 hover:bg-primary-container transition-all cursor-pointer"
+                        className="w-full mt-4 py-2.5 px-4 rounded-xl bg-primary text-on-primary text-xs font-semibold flex items-center justify-center gap-2 hover:bg-primary-container transition-colors cursor-pointer"
                     >
                         <AppIcon name="smartphone" className="text-[18px]" />
                         <span>Preview in Mobile Frame</span>
@@ -210,7 +194,7 @@ export const MobileGate: React.FC<MobileGateProps> = ({ children, breakpoint = E
                 <div className="hidden md:flex fixed inset-0 z-50 bg-neutral-900/90 py-6 px-4 flex-col items-center justify-center">
                     <div className="w-full max-w-[420px] mb-2 flex items-center justify-between text-xs text-white/80 px-2">
                         <span className="flex items-center gap-1.5 font-medium">
-                            <span className="w-2 h-2 rounded-full bg-primary-fixed animate-pulse" />
+                            <span className="w-2 h-2 rounded-full bg-primary-fixed" />
                             Mobile Simulator Mode
                         </span>
                         <button

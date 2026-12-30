@@ -19,8 +19,11 @@ import {
 } from '../../api';
 import { AppIcon, Avatar, QRCode, RoomStatusBadge, RoomLifecycleActions, SlidingTabs } from '../../components';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { buildGroupInviteUrl, parseGroupInviteCode } from '../../utils/qr';
 import { shouldAnimateCard } from '../../utils/animationSanity';
+import { getCurrencyMeta } from '../../utils/currencyUtils';
+import { formatCurrency } from '../../utils/formatters';
 
 const QrScannerModal = lazy(() => import('../../components/QRScanner/QrScannerModal'));
 
@@ -61,6 +64,15 @@ export const GroupsPage: React.FC = () => {
         memberName: string;
         isClaimed: boolean;
     } | null>(null);
+    useBodyScrollLock(
+        Boolean(
+            showCreateModal ||
+                showJoinModal ||
+                showEditRoomModal ||
+                confirmLeaveGroupId ||
+                confirmRemoveMember
+        )
+    );
 
     // Create Room State
     const [newName, setNewName] = useState('');
@@ -510,9 +522,9 @@ export const GroupsPage: React.FC = () => {
 
             {/* Your Rooms List */}
             <div className="space-y-2.5">
-                <div className="flex items-center justify-between px-0.5">
-                    <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-on-surface-variant">
-                        Your Rooms ({groups.length})
+                <div data-tour="groups-list-header" className="flex items-center justify-between px-0.5">
+                    <span className="text-xs font-semibold text-on-surface-variant">
+                        Your rooms ({groups.length})
                     </span>
                 </div>
 
@@ -536,7 +548,7 @@ export const GroupsPage: React.FC = () => {
                                         : tab.charAt(0) + tab.slice(1).toLowerCase(),
                                 badge: (
                                     <span
-                                        className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono transition-colors duration-200 ${
+                                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono transition-colors duration-200 ${
                                             isSelected
                                                 ? 'bg-primary/15 text-primary'
                                                 : 'bg-surface-container-high text-on-surface-variant'
@@ -579,7 +591,7 @@ export const GroupsPage: React.FC = () => {
                                 setActiveGroupId(g.groupId);
                                 showToast(`Switched to "${g.name}"`, g.icon || 'groups');
                             }}
-                            className={`w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${shouldAnimate ? 'animate-card-enter' : ''} ${
+                            className={`w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${shouldAnimate ? 'animate-card-enter' : ''} ${
                                 isActive
                                     ? 'bg-primary/8 border-primary/45 shadow-xs'
                                     : isMuted
@@ -623,7 +635,7 @@ export const GroupsPage: React.FC = () => {
                                     </div>
                                     <span className="text-[11px] text-on-surface-variant block truncate mt-0.5">
                                         {g.memberCount} members • {g.myMemberName || user?.name}
-                                        {g.targetBudget ? ` • Target: ₹${g.targetBudget.toLocaleString('en-IN')}` : ''}
+                                        {g.targetBudget ? ` • Target: ${formatCurrency(g.targetBudget, user?.nativeCurrency || 'INR')}` : ''}
                                         {roomStatus === 'ACTIVE' && (g.roomCode || g.inviteCode) ? (
                                             <>
                                                 {' '}
@@ -648,12 +660,12 @@ export const GroupsPage: React.FC = () => {
             {formerGroups.length > 0 && (
                 <div className="space-y-2.5">
                     <div className="flex items-center justify-between px-0.5">
-                        <span className="text-[11px] font-mono font-bold uppercase tracking-wider text-on-surface-variant flex items-center gap-1.5">
+                        <span className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
                             <AppIcon name="schedule" className="text-[14px] text-primary" />
-                            <span>Past Rooms ({formerGroups.length})</span>
+                            <span>Past rooms ({formerGroups.length})</span>
                         </span>
-                        <span className="text-[10px] text-on-surface-variant">
-                            Read-Only History
+                        <span className="text-[11px] text-on-surface-variant">
+                            Read-only history
                         </span>
                     </div>
 
@@ -671,7 +683,7 @@ export const GroupsPage: React.FC = () => {
                                     setActiveGroupId(g.groupId);
                                     showToast(`Viewing archived history for "${g.name}"`, 'schedule');
                                 }}
-                                className={`w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-all cursor-pointer ${shouldAnimate ? 'animate-card-enter' : ''} ${
+                                className={`w-full p-3.5 rounded-2xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${shouldAnimate ? 'animate-card-enter' : ''} ${
                                     isActive
                                         ? 'bg-primary/8 border-primary/45 shadow-xs'
                                         : 'bg-surface-container-low/70 border-outline-variant/30 hover:border-outline-variant/60'
@@ -705,7 +717,7 @@ export const GroupsPage: React.FC = () => {
                                             Joined as {g.myMemberName || user?.name} •{' '}
                                             {g.leftReason === 'REMOVED' ? 'Removed' : 'Left'}
                                             {g.leftAt
-                                                ? ` on ${new Date(g.leftAt).toLocaleDateString('en-IN', {
+                                                ? ` on ${new Date(g.leftAt).toLocaleDateString(undefined, {
                                                       day: 'numeric',
                                                       month: 'short',
                                                       year: 'numeric',
@@ -734,8 +746,8 @@ export const GroupsPage: React.FC = () => {
                             <AppIcon name="schedule" className="text-[20px]" />
                         </div>
                         <div className="min-w-0 flex-1 space-y-1">
-                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary block">
-                                Historical Archive • Read-Only
+                            <span className="text-xs font-medium text-primary block">
+                                Historical archive · Read-only
                             </span>
                             <h2 className="text-base font-bold text-on-surface font-headline truncate">
                                 {activeGroup.name}
@@ -748,7 +760,7 @@ export const GroupsPage: React.FC = () => {
                                 . All expenses, splits, and settlements recorded prior to{' '}
                                 <strong className="text-on-surface">
                                     {activeGroup.leftAt
-                                        ? new Date(activeGroup.leftAt).toLocaleString('en-IN', {
+                                        ? new Date(activeGroup.leftAt).toLocaleString(undefined, {
                                               day: 'numeric',
                                               month: 'short',
                                               year: 'numeric',
@@ -791,8 +803,8 @@ export const GroupsPage: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2 mb-1">
-                                    <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-primary block">
-                                        Room Details
+                                    <span className="text-xs font-medium text-primary block">
+                                        Room details
                                     </span>
                                     <RoomStatusBadge
                                         status={activeGroup.status || 'ACTIVE'}
@@ -808,7 +820,7 @@ export const GroupsPage: React.FC = () => {
                                 {activeGroup.targetBudget ? (
                                     <div className="flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 text-[11px] font-semibold w-fit">
                                         <AppIcon name="savings" className="text-[14px]" />
-                                        <span>Target Budget: ₹{activeGroup.targetBudget.toLocaleString('en-IN')}</span>
+                                        <span>Target Budget: {formatCurrency(activeGroup.targetBudget, user?.nativeCurrency || 'INR')}</span>
                                         {activeGroup.isOwner && (
                                             <button
                                                 type="button"
@@ -1141,8 +1153,8 @@ export const GroupsPage: React.FC = () => {
 
                                         {/* Existing Tokens List */}
                                         <div className="space-y-1.5">
-                                            <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-on-surface-variant block">
-                                                Issued Invites
+                                            <span className="text-xs font-medium text-on-surface-variant block">
+                                                Issued invites
                                             </span>
                                             {groupInvitesQuery.isLoading ? (
                                                 <p className="text-[11px] text-on-surface-variant py-2">
@@ -1166,12 +1178,12 @@ export const GroupsPage: React.FC = () => {
                                                                         {inv.label || 'Invite link'}
                                                                     </span>
                                                                     {inv.isPrimary && (
-                                                                        <span className="px-1.5 py-0.2 rounded bg-primary/12 text-primary text-[9px] font-bold uppercase">
+                                                                        <span className="px-1.5 py-0.5 rounded bg-primary/12 text-primary text-[10px] font-semibold">
                                                                             Primary
                                                                         </span>
                                                                     )}
                                                                     <span
-                                                                        className={`px-1.5 py-0.2 rounded text-[9px] font-bold uppercase ${
+                                                                        className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
                                                                             inv.status === 'ACTIVE'
                                                                                 ? 'bg-status-settled-bg text-status-settled-text'
                                                                                 : inv.status === 'REVOKED'
@@ -1192,7 +1204,7 @@ export const GroupsPage: React.FC = () => {
                                                                         ? ` • Exp ${new Date(
                                                                               inv.expiresAt
                                                                           ).toLocaleDateString(
-                                                                              'en-IN',
+                                                                              undefined,
                                                                               {
                                                                                   day: 'numeric',
                                                                                   month: 'short',
@@ -1259,8 +1271,8 @@ export const GroupsPage: React.FC = () => {
                             {activeGroup.isOwner && (
                                 <div className="p-2.5 rounded-xl bg-surface-card-subtle border border-border-subtle flex items-center justify-between gap-2">
                                     <div className="min-w-0">
-                                        <span className="text-[10px] font-mono uppercase tracking-wider text-on-surface-variant block">
-                                            Room Admin Passcode
+                                        <span className="text-xs font-medium text-on-surface-variant block">
+                                            Room admin passcode
                                         </span>
                                         <span className="font-mono text-sm font-bold text-on-surface tracking-wide select-all">
                                             {activeGroup.adminPasscode
@@ -1521,7 +1533,7 @@ export const GroupsPage: React.FC = () => {
                     <form
                         onSubmit={handleCreateRoom}
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/30 p-5 pb-safe shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto"
+                        className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/30 p-5 pb-safe shadow-2xl space-y-3.5 max-h-[90vh] overflow-y-auto overscroll-contain"
                     >
                         <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
                             <h3 className="text-base font-bold text-on-surface font-headline">
@@ -1568,7 +1580,7 @@ export const GroupsPage: React.FC = () => {
                                 htmlFor="create-room-target-budget"
                                 className="text-[11px] font-semibold text-on-surface-variant flex items-center justify-between"
                             >
-                                <span>Target Budget (₹)</span>
+                                <span>Target Budget ({getCurrencyMeta(user?.nativeCurrency || 'INR').symbol})</span>
                                 <span className="text-[10px] text-on-surface-variant/70 font-normal">Optional</span>
                             </label>
                             <input
@@ -1579,7 +1591,7 @@ export const GroupsPage: React.FC = () => {
                                 value={newTargetBudget}
                                 onChange={(e) => setNewTargetBudget(e.target.value)}
                                 placeholder="e.g. 50000"
-                                aria-label="Target Budget in Rupees"
+                                aria-label="Target Budget"
                                 className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs text-on-surface font-mono focus:outline-none focus:border-primary"
                             />
                         </div>
@@ -1685,7 +1697,7 @@ export const GroupsPage: React.FC = () => {
                 >
                     <div
                         onClick={(e) => e.stopPropagation()}
-                        className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/30 p-5 pb-safe shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+                        className="w-full max-w-md bg-surface-container-lowest rounded-t-3xl sm:rounded-3xl border border-outline-variant/30 p-5 pb-safe shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto overscroll-contain"
                     >
                         <div className="flex items-center justify-between pb-2 border-b border-outline-variant/20">
                             <h3 className="text-base font-bold text-on-surface font-headline">
@@ -1878,7 +1890,7 @@ export const GroupsPage: React.FC = () => {
                             >
                                 <span className="flex items-center gap-1">
                                     <AppIcon name="savings" className="text-[14px] text-primary" />
-                                    <span>Target Budget (₹)</span>
+                                    <span>Target Budget ({getCurrencyMeta(user?.nativeCurrency || 'INR').symbol})</span>
                                 </span>
                                 <span className="text-[10px] text-on-surface-variant/70 font-normal">Optional</span>
                             </label>
@@ -1890,7 +1902,7 @@ export const GroupsPage: React.FC = () => {
                                 value={editTargetBudget}
                                 onChange={(e) => setEditTargetBudget(e.target.value)}
                                 placeholder="e.g. 50000"
-                                aria-label="Target Budget in Rupees"
+                                aria-label="Target Budget"
                                 className="w-full h-10 px-3.5 rounded-xl bg-surface-container-low border border-outline-variant/40 text-xs font-mono"
                             />
                             <p className="text-[10px] text-on-surface-variant/75">

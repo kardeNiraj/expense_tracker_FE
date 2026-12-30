@@ -7,6 +7,8 @@ import {
     markFullTourCompleted,
     type TourSectionId,
 } from '../components/Tour/tourSteps';
+import { markReleaseSeen } from '../components/Tour/whatsNewRelease';
+import { APP_VERSION } from '../config/appInfo';
 import { ENV } from '../config';
 import { queryKeys } from '../api';
 import { ApiError } from '../api/client';
@@ -45,7 +47,11 @@ import {
     setActiveAdminToken,
     subscribeToAccessErrors,
 } from '../utils/deviceIdentity';
-import { resetPushSyncSession, syncExistingPushSubscription } from '../utils/pushNotifications';
+import {
+    disablePushNotifications,
+    resetPushSyncSession,
+    syncExistingPushSubscription,
+} from '../utils/pushNotifications';
 import {
     clearPersistedClaim,
     getTabFromPathname,
@@ -106,6 +112,7 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const [tourRun, setTourRun] = useState(false);
     const [activeTourSection, setActiveTourSection] = useState<TourSectionId>('full');
     const [isTourGuideOpen, setIsTourGuideOpen] = useState(false);
+    const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
     const tourLaunchTimerRef = useRef<number | null>(null);
 
     const authConfigQuery = useAuthConfig(true);
@@ -189,7 +196,9 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         if (groupsQuery.isFetched && groups.length === 0 && formerGroups.length === 0) {
             setActiveGroupIdStorage(null);
-            setSelectedGroupId(null);
+            if (selectedGroupId !== null) {
+                queueMicrotask(() => setSelectedGroupId(null));
+            }
             return;
         }
         if (
@@ -199,8 +208,8 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ) {
             if (groupsQuery.isFetched) {
                 const fallbackId = groups[0]?.groupId || null;
-                setSelectedGroupId(fallbackId);
                 setActiveGroupIdStorage(fallbackId);
+                queueMicrotask(() => setSelectedGroupId(fallbackId));
             }
             return;
         }
@@ -621,12 +630,20 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         return subscribeToUserAuthExpired(() => {
             clearAllUserAuthStorage();
             clearPersistedClaim();
+            resetPushSyncSession();
+            void disablePushNotifications({ markPaused: false });
             setHasUserSession(false);
             setSelectedGroupId(null);
             queryClient.removeQueries({ queryKey: authQueryKeys.me() });
             queryClient.removeQueries({ queryKey: groupQueryKeys.all() });
             queryClient.removeQueries({ queryKey: groupQueryKeys.former() });
-            showToast('Account not found or session expired. Please register or sign in.', 'login');
+            queryClient.removeQueries({ queryKey: ['personal'] });
+            queryClient.removeQueries({ queryKey: ['loans'] });
+            queryClient.removeQueries({ queryKey: ['splits'] });
+            queryClient.removeQueries({ queryKey: ['spendings'] });
+            queryClient.removeQueries({ queryKey: ['analytics'] });
+            queryClient.removeQueries({ queryKey: ['trip-info'] });
+            showToast('Session expired or revoked on this device. Please sign in again.', 'login');
         });
     }, [queryClient, showToast]);
 
@@ -711,11 +728,21 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const blockedPeopleForDevice = useMemo(() => deviceState?.blockedPeople || [], [deviceState]);
 
     const openTourGuide = useCallback(() => {
+        setIsWhatsNewOpen(false);
         setIsTourGuideOpen(true);
     }, []);
 
     const closeTourGuide = useCallback(() => {
         setIsTourGuideOpen(false);
+    }, []);
+
+    const openWhatsNewModal = useCallback(() => {
+        setIsTourGuideOpen(false);
+        setIsWhatsNewOpen(true);
+    }, []);
+
+    const closeWhatsNewModal = useCallback(() => {
+        setIsWhatsNewOpen(false);
     }, []);
 
     const startTour = useCallback(
@@ -725,21 +752,29 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 tourLaunchTimerRef.current = null;
             }
             setIsTourGuideOpen(false);
+            setIsWhatsNewOpen(false);
             setTourRun(false);
 
             const sectionMeta = TOUR_SECTIONS.find((s) => s.id === sectionId);
             const targetTab: AppTab | undefined =
-                sectionId === 'full'
-                    ? ['admin', 'about', 'privacy', 'terms', 'groups'].includes(activeTabRef.current)
-                        ? 'dashboard'
-                        : undefined
-                    : sectionMeta?.targetTab;
+                sectionId === 'whats_new'
+                    ? 'dashboard'
+                    : sectionId === 'full'
+                      ? ['admin', 'about', 'privacy', 'terms', 'groups'].includes(
+                            activeTabRef.current
+                        )
+                          ? 'dashboard'
+                          : undefined
+                      : sectionMeta?.targetTab;
 
             const needsTabSwitch = Boolean(targetTab && activeTabRef.current !== targetTab);
             if (targetTab && needsTabSwitch) {
                 activeTabRef.current = targetTab;
                 setActiveTabState(targetTab);
                 pushTabPath(targetTab);
+                if (typeof window !== 'undefined') {
+                    window.scrollTo({ top: 0, behavior: 'auto' });
+                }
             }
 
             setActiveTourSection(sectionId);
@@ -758,6 +793,10 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setTourRun(false);
         if (sectionId === 'full') {
             markFullTourCompleted();
+            // New users already start on the current release, so avoid showing the upgrade sheet afterward
+            markReleaseSeen(APP_VERSION);
+        } else if (sectionId === 'whats_new') {
+            markReleaseSeen(APP_VERSION);
         }
     }, []);
 
@@ -819,6 +858,9 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             isTourGuideOpen,
             openTourGuide,
             closeTourGuide,
+            isWhatsNewOpen,
+            openWhatsNewModal,
+            closeWhatsNewModal,
             startTour,
             finishTour,
         }),
@@ -879,6 +921,9 @@ export const ExpenseProvider: React.FC<{ children: React.ReactNode }> = ({ child
             isTourGuideOpen,
             openTourGuide,
             closeTourGuide,
+            isWhatsNewOpen,
+            openWhatsNewModal,
+            closeWhatsNewModal,
             startTour,
             finishTour,
         ]

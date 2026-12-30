@@ -6,6 +6,7 @@ import {
     type ParsedUpiQr,
 } from '../../utils/qr';
 import { triggerHaptic } from '../../utils/haptics';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 import { AppIcon } from '../Icon/AppIcon';
 
 export interface QrScannerModalProps {
@@ -448,7 +449,7 @@ const QrScannerContent: React.FC<QrScannerContentProps> = ({
         <div className="fixed inset-0 z-70 flex items-end sm:items-center justify-center sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-200">
             <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
 
-            <div className="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface animate-in slide-in-from-bottom duration-200">
+            <div className="relative z-10 w-full max-w-sm max-h-[92vh] overflow-y-auto overscroll-contain bg-surface-container-lowest border-t sm:border border-outline-variant/30 rounded-t-3xl sm:rounded-3xl p-5 pb-safe shadow-2xl space-y-4 text-on-surface animate-in slide-in-from-bottom duration-200">
                 <div className="w-12 h-1 bg-outline-variant/40 rounded-full mx-auto -mt-1 mb-1 sm:hidden" />
 
                 {/* Header */}
@@ -495,8 +496,8 @@ const QrScannerContent: React.FC<QrScannerContentProps> = ({
 
                         {cameraStatus === 'starting' && (
                             <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white text-xs gap-2">
-                                <AppIcon name="photo_camera" className="text-[28px] animate-pulse" />
-                                <span>Starting rear camera...</span>
+                                <AppIcon name="photo_camera" className="text-[28px]" />
+                                <span>Starting rear camera</span>
                             </div>
                         )}
 
@@ -609,6 +610,8 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
     title,
     subtitle,
 }) => {
+    useBodyScrollLock(isOpen);
+
     if (!isOpen) return null;
 
     const resolvedTitle =

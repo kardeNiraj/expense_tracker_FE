@@ -151,11 +151,13 @@ export function AnalyticsPage() {
                 data &&
                 summary && (
                     <>
-                        <AnalyticsHeroSection
-                            summary={summary}
-                            isGroupView={isGroupView}
-                            nativeCurrency={user?.nativeCurrency || 'INR'}
-                        />
+                        <div data-tour="analytics-hero">
+                            <AnalyticsHeroSection
+                                summary={summary}
+                                isGroupView={isGroupView}
+                                nativeCurrency={user?.nativeCurrency || 'INR'}
+                            />
+                        </div>
                         <CurrencyBreakdownStrip
                             byCurrency={data.byCurrency}
                             nativeCurrency={user?.nativeCurrency || 'INR'}
@@ -168,18 +170,21 @@ export function AnalyticsPage() {
                                 selectedCategory={selectedCategory}
                                 onSelectCategory={setSelectedCategory}
                                 isGroupView={isGroupView}
+                                nativeCurrency={user?.nativeCurrency || 'INR'}
                             />
                         </div>
 
                         <DailyTrendCard
                             dailyTrend={data.dailyTrend}
                             avgDailySpend={summary.avgDailySpend}
+                            nativeCurrency={user?.nativeCurrency || 'INR'}
                         />
 
                         <MonthlyTrendCard
                             monthlyTrend={data.monthlyTrend}
                             selectedMonth={selectedMonth}
                             onSelectMonth={handleSelectMonth}
+                            nativeCurrency={user?.nativeCurrency || 'INR'}
                         />
 
                         <SpendingHabitsCard
@@ -189,6 +194,7 @@ export function AnalyticsPage() {
                             trueSpend={summary.trueSpend}
                             dayOfWeek={data.dayOfWeek}
                             isGroupView={isGroupView}
+                            nativeCurrency={user?.nativeCurrency || 'INR'}
                         />
 
                         {isGroupView && data.memberBreakdown.length > 0 && (
@@ -196,6 +202,7 @@ export function AnalyticsPage() {
                                 members={data.memberBreakdown}
                                 canInspectMember={canSwitchScope}
                                 onSelectMember={handleSelectPerson}
+                                nativeCurrency={user?.nativeCurrency || 'INR'}
                             />
                         )}
 
@@ -203,12 +210,14 @@ export function AnalyticsPage() {
                             settlements={data.settlementsOverview}
                             isGroupView={isGroupView}
                             onGoToOverview={() => setActiveTab('dashboard')}
+                            nativeCurrency={user?.nativeCurrency || 'INR'}
                         />
 
                         <BreakdownLedgerCard
                             transactions={data.transactions}
                             selectedCategory={selectedCategory}
                             onClearCategory={() => setSelectedCategory(null)}
+                            nativeCurrency={user?.nativeCurrency || 'INR'}
                         />
                     </>
                 )

@@ -683,6 +683,60 @@ export interface TestPushResponse {
     message: string;
 }
 
+export interface AdminBroadcastRecord {
+    broadcastId: string;
+    scopeKey: string;
+    groupName: string;
+    title: string;
+    releaseVersion: string | null;
+    delivered: number;
+    targeted: number;
+    sentCount: number;
+    sentAt: string;
+    actorName: string;
+}
+
+export interface AdminBroadcastSummary {
+    configured: boolean;
+    scopeKey: string;
+    groupName: string;
+    eligibleSubscriptions: number;
+    uniqueUsers: number;
+    duplicateForVersion: {
+        releaseVersion: string;
+        sentAt: string;
+        delivered: number;
+        targeted: number;
+        sendCount: number;
+    } | null;
+    recentBroadcasts: AdminBroadcastRecord[];
+}
+
+export interface SendAdminBroadcastPayload {
+    title: string;
+    body: string;
+    releaseVersion?: string;
+    groupId?: string | null;
+    excludeSelf?: boolean;
+    allowResend?: boolean;
+}
+
+export interface SendAdminBroadcastResponse {
+    configured: boolean;
+    broadcastId?: string;
+    scopeKey: string;
+    groupName: string;
+    releaseVersion: string | null;
+    targeted: number;
+    uniqueUsers: number;
+    delivered: number;
+    pruned: number;
+    failed: number;
+    sendCount?: number;
+    sentAt: string | null;
+    message: string;
+}
+
 // Auth & Multi-Room / Group Types
 export type AuthProvider = 'email' | 'google' | 'pin';
 

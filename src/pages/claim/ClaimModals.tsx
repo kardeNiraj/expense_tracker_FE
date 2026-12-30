@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 import { AppIcon, Avatar } from '../../components';
+import { useBodyScrollLock } from '../../utils/scrollLock';
 
 interface ClaimConfirmModalProps {
     person: string;
@@ -24,6 +25,7 @@ export const ClaimConfirmModal: React.FC<ClaimConfirmModalProps> = ({
     onRequestApproval,
     onClose,
 }) => {
+    useBodyScrollLock(true);
     const showApprovalFlow = requiresApproval || isLocked;
 
     return (
@@ -143,6 +145,7 @@ export const ClaimAdminModal: React.FC<ClaimAdminModalProps> = ({
     onSubmit,
     onClose,
 }) => {
+    useBodyScrollLock(true);
     const inputId = useId();
 
     return (

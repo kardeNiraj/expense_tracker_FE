@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Avatar } from '../../../components/Avatar';
 import { AppIcon } from '../../../components';
-import { ENV } from '../../../config';
+import { formatCurrency } from '../../../utils/formatters';
 import type { AdminPersonStat, AdminUpdateDevicePayload } from '../../../api/types';
 
 interface PersonClaimsOverviewCardProps {
@@ -9,6 +9,7 @@ interface PersonClaimsOverviewCardProps {
     currentDeviceId: string;
     busyPerson: string | null;
     busyDeviceId: string | null;
+    nativeCurrency?: string;
     onToggleLock: (person: string, locked: boolean) => void;
     onUpdateDevice: (deviceId: string, updates: AdminUpdateDevicePayload) => void;
 }
@@ -18,6 +19,7 @@ export const PersonClaimsOverviewCard: React.FC<PersonClaimsOverviewCardProps> =
     currentDeviceId,
     busyPerson,
     busyDeviceId,
+    nativeCurrency = 'INR',
     onToggleLock,
     onUpdateDevice,
 }) => {
@@ -41,7 +43,7 @@ export const PersonClaimsOverviewCard: React.FC<PersonClaimsOverviewCardProps> =
 
                     const summaryMeta = [
                         `${stat.activeDeviceCount} ${stat.activeDeviceCount === 1 ? 'device' : 'devices'}`,
-                        `${ENV.CURRENCY_SYMBOL}${Math.round(stat.trueSpend).toLocaleString('en-IN')}`,
+                        formatCurrency(Math.round(stat.trueSpend), nativeCurrency),
                         stat.blockedForPersonCount > 0 ? `${stat.blockedForPersonCount} blocked` : null,
                     ]
                         .filter(Boolean)

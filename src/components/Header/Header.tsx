@@ -18,6 +18,7 @@ import { triggerHaptic } from '../../utils/haptics';
 import { AppIcon } from '../Icon/AppIcon';
 import { pushTabPath } from '../../context/expenseStorage';
 import { computePersonalPairwiseBalances } from '../../utils/pairwiseNetting';
+import { formatCurrency } from '../../utils/formatters';
 import type { ParsedUpiQr } from '../../utils/qr';
 
 const QrScannerModal = lazy(() => import('../QRScanner/QrScannerModal'));
@@ -97,9 +98,10 @@ export const Header: React.FC = () => {
                 splitIds: isMulti ? matchedGroup.allSplits.map((s) => s.splitId) : undefined,
                 amount: parsed.amount || matchedGroup.netAmount,
                 toUpiId: parsed.upiId,
+                nativeCurrency: user?.nativeCurrency || 'INR',
                 isPaymentSent: matchedGroup.allPaymentSent,
                 description: matchedGroup.hasMutualOffset
-                    ? `Net after ₹${matchedGroup.offsetAmount.toLocaleString('en-IN')} offset (${matchedGroup.allSplits.length} splits)`
+                    ? `Net after ${formatCurrency(matchedGroup.offsetAmount, user?.nativeCurrency || 'INR')} offset (${matchedGroup.allSplits.length} splits)`
                     : isMulti
                       ? `Consolidated payoff (${matchedGroup.allSplits.length} splits)`
                       : matchedGroup.youOweSplits[0]?.description || 'Split due',
@@ -158,13 +160,13 @@ export const Header: React.FC = () => {
         <>
             {showRoomMenu && (
                 <div
-                    className="fixed inset-0 z-35 bg-black/20 backdrop-blur-[1px]"
+                    className="fixed inset-0 z-35 bg-black/20 backdrop-blur-[1px] touch-none"
                     onClick={() => setShowRoomMenu(false)}
                     aria-hidden="true"
                 />
             )}
 
-            <header className="fixed top-0 inset-x-0 z-40 pt-safe bg-surface/90 backdrop-blur-xl border-b border-outline-variant/20 shadow-[0_1px_8px_rgba(0,0,0,0.03)]">
+            <header className="fixed top-0 inset-x-0 z-40 pt-safe bg-surface-card/95 backdrop-blur-md border-b border-border-subtle">
                 <div className="max-w-md mx-auto h-16 px-4 flex items-center justify-between gap-2.5 relative">
                     {/* SplitNest Brand + Active Room Switcher */}
                     <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -203,14 +205,12 @@ export const Header: React.FC = () => {
                             />
                             <div className="flex flex-col min-w-0">
                                 <div className="flex items-center gap-1.5">
-                                    <span className="text-[9.5px] font-bold tracking-[0.14em] uppercase text-primary font-mono leading-none">
+                                    <span className="text-[11px] font-medium text-primary font-mono leading-none">
                                         SplitNest
                                     </span>
                                     <span
                                         className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                                            isTripInfoFetching
-                                                ? 'bg-primary animate-ping'
-                                                : isHealthy
+                                            isTripInfoFetching || isHealthy
                                                 ? 'bg-primary'
                                                 : 'bg-tertiary'
                                         }`}
@@ -252,20 +252,20 @@ export const Header: React.FC = () => {
                                 exit={{ opacity: 0, y: -8, scale: 0.96 }}
                                 transition={SPRING_SNAPPY}
                                 style={{ transformOrigin: 'top left' }}
-                                className="absolute left-4 top-[calc(100%-2px)] w-[min(320px,calc(100vw-2rem))] rounded-2xl bg-surface-container-lowest border border-outline-variant/40 shadow-2xl overflow-hidden z-50"
+                                className="absolute left-4 top-[calc(100%-2px)] w-[min(320px,calc(100vw-2rem))] rounded-2xl bg-surface-card border border-border-strong shadow-lg overflow-hidden z-50"
                                 role="menu"
                                 aria-label="Room Switcher"
                             >
-                            <div className="px-3.5 py-2.5 bg-surface-container-low/70 border-b border-outline-variant/20 flex items-center justify-between">
-                                <span className="text-[11px] font-bold uppercase tracking-wider text-on-surface-variant font-mono">
-                                    Your Rooms ({groups.length})
+                            <div className="px-3.5 py-2.5 bg-surface-canvas border-b border-border-subtle flex items-center justify-between">
+                                <span className="text-xs font-medium text-on-surface-variant font-mono">
+                                    Your rooms ({groups.length})
                                 </span>
-                                <span className="text-[10px] text-primary font-semibold">
+                                <span className="text-[11px] text-primary font-medium">
                                     Tap to switch
                                 </span>
                             </div>
 
-                            <div className="max-h-72 overflow-y-auto p-1.5 space-y-1">
+                            <div className="max-h-72 overflow-y-auto overscroll-contain p-1.5 space-y-1">
                                 {groups.map((g) => {
                                     const isActive = g.groupId === activeGroup?.groupId;
                                     return (
@@ -303,7 +303,7 @@ export const Header: React.FC = () => {
                                                             {g.name}
                                                         </span>
                                                         <span
-                                                            className={`px-1.5 py-0.2 rounded text-[9px] font-bold shrink-0 ${
+                                                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
                                                                 g.isOwner
                                                                     ? 'bg-secondary-fixed text-on-secondary-fixed'
                                                                     : 'bg-surface-container-high text-on-surface-variant'
@@ -314,7 +314,7 @@ export const Header: React.FC = () => {
                                                         {(g.status || 'ACTIVE').toUpperCase() !==
                                                             'ACTIVE' && (
                                                             <span
-                                                                className={`px-1.5 py-0.2 rounded text-[9px] font-bold shrink-0 ${
+                                                                className={`px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
                                                                     (
                                                                         g.status || ''
                                                                     ).toUpperCase() === 'ARCHIVED'
@@ -347,8 +347,8 @@ export const Header: React.FC = () => {
 
                                 {formerGroups.length > 0 && (
                                     <div className="pt-1.5 mt-1 border-t border-outline-variant/20 space-y-1">
-                                        <span className="px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider text-on-surface-variant block">
-                                            Past Rooms (Read-Only)
+                                        <span className="px-2 py-0.5 text-[11px] font-mono font-medium text-on-surface-variant block">
+                                            Past rooms (read-only)
                                         </span>
                                         {formerGroups.map((g) => {
                                             const isActive = g.groupId === activeGroup?.groupId;
@@ -383,7 +383,7 @@ export const Header: React.FC = () => {
                                                                 <span className="text-xs font-bold truncate">
                                                                     {g.name}
                                                                 </span>
-                                                                <span className="px-1.5 py-0.2 rounded bg-surface-container-high text-on-surface-variant text-[9px] font-bold shrink-0">
+                                                                <span className="px-1.5 py-0.5 rounded bg-surface-container-high text-on-surface-variant text-[10px] font-semibold shrink-0">
                                                                     Read-Only
                                                                 </span>
                                                             </div>
@@ -466,14 +466,14 @@ export const Header: React.FC = () => {
                                     triggerHaptic('light');
                                     setShowSyncModal(true);
                                 }}
-                                className={`h-8 px-2.5 rounded-full border text-[11px] font-mono font-bold flex items-center gap-1 cursor-pointer transition-all active:scale-95 ${
+                                className={`h-8 px-2.5 rounded-lg border text-[11px] font-mono font-medium flex items-center gap-1 cursor-pointer transition-colors active:scale-[0.98] ${
                                     !isOnline
-                                        ? 'bg-tertiary-container/30 border-tertiary/40 text-tertiary'
+                                        ? 'bg-tertiary/10 border-tertiary/30 text-tertiary'
                                         : isSyncing
-                                        ? 'bg-primary-fixed/40 border-primary/40 text-primary animate-pulse'
+                                        ? 'bg-primary/10 border-primary/30 text-primary'
                                         : hasBackoff
-                                        ? 'bg-indigo-500/15 border-indigo-500/35 text-indigo-700 dark:text-indigo-300'
-                                        : 'bg-primary-fixed/40 border-primary/40 text-primary'
+                                        ? 'bg-surface-card-subtle border-border-strong text-on-surface'
+                                        : 'bg-primary/10 border-primary/30 text-primary'
                                 }`}
                                 title="Tap to view sync status & per-split queue"
                             >
@@ -519,8 +519,8 @@ export const Header: React.FC = () => {
                                     : isSwitcherUnlocked
                                     ? 'bg-primary-fixed/35 border-primary/40 text-on-primary-fixed shadow-xs'
                                     : isDeviceClaimed
-                                    ? 'bg-surface-container hover:bg-surface-container-high border-outline-variant/30'
-                                    : 'bg-primary/10 border-primary/40 text-primary animate-pulse'
+                                    ? 'bg-surface-card-subtle hover:bg-border-subtle/50 border-border-subtle'
+                                    : 'bg-primary/10 border-primary/30 text-primary'
                             }`}
                             title={
                                 activeTab === 'profile'
@@ -533,14 +533,14 @@ export const Header: React.FC = () => {
                                 <Avatar name={activePerson} size="sm" />
                                 {isSwitcherUnlocked ? (
                                     <span
-                                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-primary text-on-primary ring-1.5 ring-surface flex items-center justify-center shadow-2xs"
+                                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-primary text-on-primary ring-2 ring-surface flex items-center justify-center shadow-2xs"
                                         title="Admin Mode Active"
                                     >
                                         <AppIcon name="admin_panel_settings" className="text-[8.5px] leading-none" />
                                     </span>
                                 ) : isDeviceClaimed ? (
                                     <span
-                                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-secondary text-on-secondary ring-1.5 ring-surface flex items-center justify-center shadow-2xs"
+                                        className="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 rounded-full bg-secondary text-on-secondary ring-2 ring-surface flex items-center justify-center shadow-2xs"
                                         title={`Device locked to ${claimedPerson}`}
                                     >
                                         <AppIcon name="lock" className="text-[8px] leading-none" />

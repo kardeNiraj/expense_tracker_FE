@@ -251,7 +251,7 @@ export const ProfilePushControl: React.FC<ProfilePushControlProps> = ({
                                 Push Alerts &amp; Reminders
                             </span>
                             {push.isPushActive && push.isAdminSubscribed && (
-                                <span className="px-1.5 py-0.2 rounded-md bg-primary-fixed text-on-primary-fixed text-[9px] font-bold">
+                                <span className="px-1.5 py-0.5 rounded-md bg-primary-fixed text-on-primary-fixed text-[10px] font-semibold">
                                     Admin
                                 </span>
                             )}

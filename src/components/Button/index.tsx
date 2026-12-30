@@ -32,18 +32,18 @@ function Button({
 
     const getVariantClasses = () => {
         if (hasError) {
-            return 'bg-gradient-to-r from-tertiary-500 to-tertiary-600 hover:from-tertiary-600 hover:to-tertiary-700 text-white shadow-lg shadow-tertiary-500/25 ring-2 ring-tertiary-400/40 active:scale-[0.99]';
+            return 'bg-tertiary hover:bg-tertiary-container text-white active:scale-[0.98]';
         }
 
         if (isCurrentlyLoading) {
-            return 'bg-gradient-to-r from-primary-600 to-secondary-700 text-white/90 shadow-md shadow-primary-500/15 cursor-wait';
+            return 'bg-primary text-white/90 cursor-wait';
         }
 
         if (disabled) {
-            return 'bg-neutral-200 text-neutral-400 border border-neutral-300/80 cursor-not-allowed opacity-75 shadow-none';
+            return 'bg-surface-card-subtle text-on-surface-variant/60 border border-border-subtle cursor-not-allowed opacity-75';
         }
 
-        return 'bg-gradient-to-r from-primary-500 to-secondary-600 hover:from-primary-600 hover:to-secondary-700 active:scale-[0.99] text-white shadow-lg shadow-primary-500/25';
+        return 'bg-primary hover:bg-primary-container active:scale-[0.98] text-white shadow-xs';
     };
 
     return (
@@ -52,7 +52,7 @@ function Button({
             disabled={isEffectivelyDisabled}
             aria-busy={isCurrentlyLoading}
             aria-disabled={isEffectivelyDisabled}
-            className={`w-full py-3.5 px-4 rounded-xl font-semibold text-sm transition-all duration-200 flex items-center justify-center gap-2 select-none cursor-pointer ${getVariantClasses()} ${className}`}
+            className={`w-full py-3.5 px-4 rounded-xl font-semibold text-sm transition-[background-color,transform,opacity] duration-150 flex items-center justify-center gap-2 select-none cursor-pointer ${getVariantClasses()} ${className}`}
             {...rest}
         >
             {/* Loading Spinner */}
@@ -82,7 +82,7 @@ function Button({
             {/* Error Alert Icon */}
             {hasError && !isCurrentlyLoading && (
                 <svg
-                    className="h-4 w-4 text-white -ml-0.5 mr-1.5 shrink-0 animate-pulse"
+                    className="h-4 w-4 text-white -ml-0.5 mr-1.5 shrink-0"
                     fill="none"
                     viewBox="0 0 24 24"
                     stroke="currentColor"

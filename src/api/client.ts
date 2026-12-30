@@ -118,6 +118,7 @@ async function parseErrorResponse(response: Response): Promise<ApiError> {
         code === 'USER_NOT_FOUND' ||
         code === 'TOKEN_EXPIRED' ||
         code === 'INVALID_TOKEN' ||
+        code === 'SESSION_REVOKED' ||
         (response.status === 401 && (!code || code === 'UNAUTHORIZED'))
     ) {
         notifyUserAuthExpired();

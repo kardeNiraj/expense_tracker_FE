@@ -84,7 +84,7 @@ export const CurrencyPickerSheet: React.FC<CurrencyPickerSheetProps> = ({
                 </div>
             </div>
 
-            <div className="p-2 overflow-y-auto space-y-1">
+            <div className="p-2 overflow-y-auto overscroll-contain space-y-1">
                 {filtered.map((c) => {
                     const isSelected = c.code === normSelected;
                     const isNative = c.code === normNative;
@@ -112,7 +112,7 @@ export const CurrencyPickerSheet: React.FC<CurrencyPickerSheetProps> = ({
                                             ({c.symbol})
                                         </span>
                                         {isNative && (
-                                            <span className="text-[9px] px-1.5 py-0.2 rounded-full bg-secondary/15 text-secondary font-bold">
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-semibold">
                                                 Native
                                             </span>
                                         )}
@@ -211,7 +211,7 @@ export const TravelCurrencyBar: React.FC<TravelCurrencyBarProps> = ({
                                 <span className="truncate">
                                     {detectedLocation.countryName}
                                 </span>
-                                <span className="text-[9px] px-1.5 py-0.2 rounded-md bg-surface-container font-mono uppercase">
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-surface-container font-mono uppercase">
                                     {detectedLocation.detectionMethod === 'GPS'
                                         ? 'GPS'
                                         : detectedLocation.detectionMethod === 'TIMEZONE'

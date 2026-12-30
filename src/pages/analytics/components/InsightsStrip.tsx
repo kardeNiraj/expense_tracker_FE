@@ -25,8 +25,8 @@ export const InsightsStrip: React.FC<InsightsStripProps> = ({ insights }) => {
 
     return (
         <div className="space-y-2">
-            <h2 className="label-pill uppercase text-on-surface-variant px-0.5">
-                Key Insights
+            <h2 className="text-xs font-semibold text-on-surface-variant px-0.5">
+                Key insights
             </h2>
             <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1 snap-x">
                 {insights.map((ins) => {

@@ -1,18 +1,24 @@
 import type { PersonDetail, Split } from '../api/types';
 import { computeGroupPairwiseNetBalances } from './pairwiseNetting';
 import { triggerHaptic } from './haptics';
+import { formatCurrency } from './formatters';
 
 export interface SettlementReportData {
     groupName: string;
     activeSplits: Split[];
     peopleDetails: PersonDetail[];
+    nativeCurrency?: string;
 }
 
 export function generateSettlementReportText({
     groupName,
     activeSplits,
     peopleDetails,
+    nativeCurrency = 'INR',
 }: SettlementReportData): string {
+    const reportCurrency =
+        activeSplits.find((s) => s.nativeCurrency)?.nativeCurrency || nativeCurrency || 'INR';
+    const fmt = (val: number) => formatCurrency(val, reportCurrency);
     const { pairs, cancelledPairs, rawPendingCount } = computeGroupPairwiseNetBalances(
         activeSplits,
         peopleDetails
@@ -35,17 +41,17 @@ export function generateSettlementReportText({
     const medals = ['🥇', '🥈', '🥉'];
     const topSpendersLines = sortedSpenders.map(
         ([name, amount], idx) =>
-            `${medals[idx] || '•'} *${name}*: ₹${Math.round(amount).toLocaleString('en-IN')}`
+            `${medals[idx] || '•'} *${name}*: ${fmt(Math.round(amount))}`
     );
 
-    const dateStr = new Intl.DateTimeFormat('en-IN', {
+    const dateStr = new Intl.DateTimeFormat(undefined, {
         day: 'numeric',
         month: 'short',
         year: 'numeric',
     }).format(new Date());
 
     const header = `🏕️ *${groupName || 'Trip'} — Settlement Report* 🏕️\n📅 _${dateStr}_\n\n` +
-        `📊 *Total Group Spend:* ₹${Math.round(totalTripSpend).toLocaleString('en-IN')} (${activeSplits.length} splits)`;
+        `📊 *Total Group Spend:* ${fmt(Math.round(totalTripSpend))} (${activeSplits.length} splits)`;
 
     const spendersSection =
         topSpendersLines.length > 0
@@ -56,25 +62,25 @@ export function generateSettlementReportText({
     if (rawPendingCount === 0 || activeSplits.length === 0) {
         duesSection = `\n\n🎉 *All balances settled!* No pending dues in this room.`;
     } else if (pairs.length === 0) {
-        duesSection = `\n\n✨ *All pending balances perfectly cancel out to ₹0 pairwise!* No money needs to change hands.`;
+        duesSection = `\n\n✨ *All pending balances perfectly cancel out to ${fmt(0)} pairwise!* No money needs to change hands.`;
     } else {
         const lines = pairs.map((item) => {
             const upiInfo = item.toUpiId ? `\n   💳 *UPI:* \`${item.toUpiId}\`` : '';
             const offsetInfo = item.hasMutualOffset
-                ? ` _(netted from ₹${item.grossFromTo.toLocaleString('en-IN')})_`
+                ? ` _(netted from ${fmt(item.grossFromTo)})_`
                 : '';
-            return `👉 *${item.from}* ➔ *${item.to}*: *₹${item.amount.toLocaleString('en-IN')}*${offsetInfo}${upiInfo}`;
+            return `👉 *${item.from}* ➔ *${item.to}*: *${fmt(item.amount)}*${offsetInfo}${upiInfo}`;
         });
         duesSection = `\n\n⚖️ *Clear-Up Settlements (${pairs.length}):*\n${lines.join('\n\n')}`;
     }
 
     const cancelledSection =
         cancelledPairs.length > 0
-            ? `\n\n🔄 *Auto-Offset to ₹0 (Mutual debts cleared):*\n` +
+            ? `\n\n🔄 *Auto-Offset to ${fmt(0)} (Mutual debts cleared):*\n` +
               cancelledPairs
                   .map(
                       (c) =>
-                          `• *${c.personA}* ↔ *${c.personB}* (₹${c.offsetAmount.toLocaleString('en-IN')} offset)`
+                          `• *${c.personA}* ↔ *${c.personB}* (${fmt(c.offsetAmount)} offset)`
                   )
                   .join('\n')
             : '';
