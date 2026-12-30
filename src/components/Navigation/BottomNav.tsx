@@ -259,9 +259,6 @@ export const BottomNav: React.FC = () => {
             >
                 <div
                     ref={navTrackRef}
-                    role="tablist"
-                    aria-label="Primary Tabs"
-                    aria-orientation="horizontal"
                     className="relative max-w-md mx-auto min-h-16 py-1 px-1.5 flex items-center justify-around"
                 >
                     {/* Active Tab Selection Indicator */}
@@ -496,10 +493,8 @@ export const BottomNav: React.FC = () => {
                                     navTabRefs.current[tab.id] = el;
                                 }}
                                 type="button"
-                                role="tab"
                                 data-tour={`nav-tab-${tab.id}`}
-                                aria-selected={isActive}
-                                tabIndex={isActive || activeTab === 'add' ? 0 : -1}
+                                aria-current={isActive ? 'page' : undefined}
                                 title={tab.title}
                                 onClick={() => handleTabClick(tab.id)}
                                 onKeyDown={(e) => handleNavKeyDown(e, index)}

@@ -187,11 +187,6 @@ export const Header: React.FC = () => {
                                     ? `SplitNest • ${tripTitle} — Tap to switch rooms or share QR`
                                     : `SplitNest • ${tripTitle} — Tap to invite members`
                             }
-                            aria-label={
-                                isAuthenticated && (groups.length > 0 || formerGroups.length > 0)
-                                    ? 'Switch room'
-                                    : 'Invite trip members'
-                            }
                             aria-expanded={
                                 isAuthenticated && (groups.length > 0 || formerGroups.length > 0)
                                     ? showRoomMenu
@@ -201,8 +196,16 @@ export const Header: React.FC = () => {
                             <img
                                 src="/pwa-192x192.png"
                                 alt="SplitNest"
+                                width={36}
+                                height={36}
+                                decoding="async"
                                 className="w-9 h-9 rounded-xl object-cover shadow-2xs shrink-0 ring-1 ring-outline-variant/20"
                             />
+                            <span className="sr-only">
+                                {isAuthenticated && (groups.length > 0 || formerGroups.length > 0)
+                                    ? 'Switch room: '
+                                    : 'Invite trip members: '}
+                            </span>
                             <div className="flex flex-col min-w-0">
                                 <div className="flex items-center gap-1.5">
                                     <span className="text-[11px] font-medium text-primary font-mono leading-none">
@@ -527,7 +530,6 @@ export const Header: React.FC = () => {
                                     ? 'Back to Overview'
                                     : 'Profile, Settings & App Controls'
                             }
-                            aria-label="Open Profile and Settings"
                         >
                             <div className="relative flex items-center">
                                 <Avatar name={activePerson} size="sm" />
@@ -550,6 +552,7 @@ export const Header: React.FC = () => {
                             <span className="truncate max-w-[72px]">
                                 {activePerson}
                             </span>
+                            <span className="sr-only"> — Open Profile and Settings</span>
                             <AppIcon
                                 name={activeTab === 'profile' ? 'close' : 'settings'}
                                 className="text-on-surface-variant text-[14px]"

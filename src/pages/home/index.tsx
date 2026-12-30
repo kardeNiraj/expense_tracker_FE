@@ -1309,9 +1309,9 @@ export function Dashboard() {
                                     <div className="flex items-center gap-2.5 min-w-0">
                                         <Avatar name={group.to} size="md" />
                                         <div className="min-w-0">
-                                            <h4 className="font-semibold text-[15px] text-on-surface truncate leading-snug">
+                                            <h3 className="font-semibold text-[15px] text-on-surface truncate leading-snug">
                                                 {group.to}
-                                            </h4>
+                                            </h3>
                                             <p className="text-xs text-on-surface-variant truncate">
                                                 {primaryDesc}
                                             </p>
@@ -1700,9 +1700,9 @@ export function Dashboard() {
                                     <div className="flex items-center gap-2.5 min-w-0">
                                         <Avatar name={group.from} size="md" />
                                         <div className="min-w-0">
-                                            <h4 className="font-semibold text-[15px] text-on-surface truncate leading-snug">
+                                            <h3 className="font-semibold text-[15px] text-on-surface truncate leading-snug">
                                                 {group.from} owes you
-                                            </h4>
+                                            </h3>
                                             <p className="text-xs text-on-surface-variant truncate">
                                                 {primaryDesc}
                                             </p>
@@ -1957,9 +1957,9 @@ export function Dashboard() {
                                         </div>
                                         <div className="min-w-0">
                                             <div className="flex items-center gap-1.5 flex-wrap">
-                                                <h4 className="font-bold text-sm text-on-surface truncate">
+                                                <h3 className="font-bold text-sm text-on-surface truncate">
                                                     {activePerson} ↔ {pair.counterparty}
-                                                </h4>
+                                                </h3>
                                                 <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-bold font-mono shrink-0">
                                                     Net {formatCurrency(0, userNativeCurrency)}
                                                 </span>
@@ -2160,7 +2160,7 @@ export function Dashboard() {
                                     <span>{category}</span>
                                     <span
                                         className={`text-[10px] font-mono ${
-                                            isSelected ? 'text-on-primary/80 font-bold' : 'text-on-surface-variant/75'
+                                            isSelected ? 'text-on-primary/80 font-bold' : 'text-on-surface-variant'
                                         }`}
                                     >
                                         {count}
@@ -2262,9 +2262,9 @@ export function Dashboard() {
 
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-center gap-1.5 min-w-0">
-                                                    <h4 className="font-semibold text-[14px] text-on-surface truncate leading-snug">
+                                                    <h3 className="font-semibold text-[14px] text-on-surface truncate leading-snug">
                                                         {item.description}
-                                                    </h4>
+                                                    </h3>
                                                     {item.isSplitShare && (
                                                         <span className="px-1.5 py-0.5 rounded-md bg-surface-card-subtle text-primary border border-border-subtle text-[10px] leading-none font-mono font-medium shrink-0">
                                                             Split

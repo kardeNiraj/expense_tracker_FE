@@ -28,6 +28,10 @@ export const AppBootSplash: React.FC<{ label?: string }> = ({
             <img
                 src="/pwa-192x192.png"
                 alt="SplitNest"
+                width={84}
+                height={84}
+                fetchPriority="high"
+                decoding="async"
                 className="w-21 h-21 rounded-[22px] shadow-[0_14px_32px_rgba(6,95,70,0.16)] object-cover"
             />
             <div>

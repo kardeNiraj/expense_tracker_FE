@@ -33,9 +33,9 @@ export const AmbientBudgetCard: React.FC<AmbientBudgetCardProps> = ({
                         <AppIcon name="savings" className="text-[20px]" />
                     </div>
                     <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-on-surface truncate">
+                        <h3 className="text-xs font-bold text-on-surface truncate">
                             Target Budget Pacing
-                        </h4>
+                        </h3>
                         <p className="text-[11px] text-on-surface-variant leading-snug">
                             Set a room budget to monitor your burn-rate &amp; spending pace.
                         </p>
